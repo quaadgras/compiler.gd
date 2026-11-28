@@ -59,7 +59,7 @@ const (
 	inlineBigFunctionMaxCost    = 20                   // Max cost of inlinee when inlining into a "big" function.
 	inlineC23MaxBudget          = 200                  // Max cost of an internal/c23 inlinee (isC23), into any function.
 	inlineHintMaxBudget         = inlineMaxBudget      // gd: Max cost of an inlinee marked go:inline, as C's inline functions are: no more than any function's, unless -d=inlinehint says so. (Four times that, as GCC gives a function declared inline, made Godot's core 78% bigger and 1% faster: what is inlined takes its checks with it.)
-	inlineAlwaysMaxBudget       = 20000                // gd: Max cost of an inlinee marked go:alwaysinline.
+	inlineAlwaysMaxBudget       = 80                   // gd: Max cost of an inlinee marked go:alwaysinline: Go's own (Godot's _FORCE_INLINE_ at 20000 was +74 MB, 18%, for no speed its GDScript test shows; -d=inlinealways=20000 asks for that).
 	inlineClosureCalledOnceCost = 10 * inlineMaxBudget // if a closure is just called once, inline it.
 )
 
