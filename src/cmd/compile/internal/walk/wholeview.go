@@ -6,6 +6,7 @@ package walk
 
 import (
 	"go/constant"
+	"strings"
 
 	"cmd/compile/internal/base"
 	"cmd/compile/internal/ir"
@@ -172,6 +173,14 @@ func markWholeView(gd *base.Invocation, fn *ir.Func, ro *ir.ReassignOracle, n *i
 			// points to src (its conversion was checked).
 			n.CUnchecked = true
 		}
+		if gd.CObjects && !n.CRecheck && !n.CUnchecked && gd.Debug.NoCSubobject == 0 && cSubobject(src, off, n.Type().Elem()) && off+size <= cWhole(src) && !cHasUnion(n.Type().Elem()) {
+			// In a package of C's, a view of a part of what the
+			// pointer points to that is of the part's own type: a
+			// base of a class, a member, an element. Its words are
+			// what the conversion of the pointer claimed them for,
+			// as that type has them.
+			n.CUnchecked = true
+		}
 		// C's types are not compared yet: a union is words that
 		// its members are converted over. What the compiler writes
 		// itself is not: the adapter of a method for a value that
@@ -317,6 +326,77 @@ func cAddInside(gd *base.Invocation, n *ir.BinaryExpr) bool {
 	}
 	types.CalcSize(gd, src)
 	return src.Size() > 0 && off+c >= 0 && off+c < src.Size()
+}
+
+// cSubobject reports whether t has, at offset off, a value of type elem:
+// t itself, or a field or an element of it, as deep as it takes.
+func cSubobject(t *types.Type, off int64, elem *types.Type) bool {
+	for depth := 0; depth < 64; depth++ {
+		if off == 0 && types.Identical(t, elem) {
+			return true
+		}
+		switch {
+		case t.IsStruct():
+			var in *types.Field
+			for _, f := range t.Fields() {
+				if f.Offset <= off && off < f.Offset+f.Type.Size() {
+					in = f
+					break
+				}
+			}
+			if in == nil {
+				return false
+			}
+			t, off = in.Type, off-in.Offset
+		case t.IsArray():
+			es := t.Elem().Size()
+			if es == 0 {
+				return false
+			}
+			t, off = t.Elem(), off%es
+		default:
+			return false
+		}
+	}
+	return false
+}
+
+// cWhole returns how much of a value of type t is in its object for
+// sure: a struct that ends in a large array may be allocated without
+// the array's end (runtime's cShortOK), and the bytes from the array on
+// are its own check's to say.
+func cWhole(t *types.Type) int64 {
+	if t.IsStruct() && t.NumFields() > 0 {
+		last := t.Field(t.NumFields() - 1)
+		if last.Type.IsArray() && last.Type.Size() >= 64<<10 {
+			return last.Offset
+		}
+		if last.Type.IsStruct() {
+			return last.Offset + cWhole(last.Type)
+		}
+	}
+	return t.Size()
+}
+
+// cHasUnion reports whether t is or has a union of C's (a struct of its
+// bytes, or of a c23.UnionRef), which the runtime converts to where the
+// member asked for is.
+func cHasUnion(t *types.Type) bool {
+	for depth := 0; t.IsArray() && depth < 64; depth++ {
+		t = t.Elem()
+	}
+	if t.Sym() != nil && t.Sym().Name == "UnionRef" {
+		return true
+	}
+	if !t.IsStruct() {
+		return false
+	}
+	for _, f := range t.Fields() {
+		if f.Note != "" && strings.Contains(f.Note, "union") || cHasUnion(f.Type) {
+			return true
+		}
+	}
+	return false
 }
 
 // viewOfVar reports whether n, which is converted to a pointer, is the

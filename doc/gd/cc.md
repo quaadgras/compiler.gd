@@ -536,6 +536,20 @@ memory-safe `unsafe` (`unsafe.md`, "Compatible types", is the first):
   (the runtime stops the program if it would). The call is not a place
   where the goroutine stops, so the frame has no map for it.
   `-d=nockeep=1` makes them ordinary calls.
+- **A view of a part of what a pointer points to, as its own type, is
+  not checked** (walk's `cSubobject`): `(Base *)derived`, `&s.member`
+  as a pointer of the member's type, an element of an array member. The
+  pointer that it is made of was converted to its type, which claimed
+  the words of the part for what the part's type has there; the view
+  asks for nothing else. Not where the part is, or has, a union with
+  pointers (the runtime converts those to where the member is), nor
+  from the large array at the end of a struct that may be allocated
+  short (`cShortOK`), nor for a conversion that walk asked to be checked
+  whole. A downcast, or a view as any other type, is checked as before.
+  Godot does C++'s upcasts everywhere, each of them a call of the
+  runtime's: without them its text was 228 MB and is 209 MB, and its
+  GDScript test runs 5% fewer instructions. `-d=nocsubobject=1` checks
+  them.
 - **`memcpy`, `memmove` and `memset` stay in the objects they are
   given**, both of them for a copy, or the program stops (`checkptr:
   memory copied or set past the end of its object`), and what they
