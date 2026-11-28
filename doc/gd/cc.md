@@ -546,10 +546,17 @@ memory-safe `unsafe` (`unsafe.md`, "Compatible types", is the first):
   from the large array at the end of a struct that may be allocated
   short (`cShortOK`), nor for a conversion that walk asked to be checked
   whole. A downcast, or a view as any other type, is checked as before.
-  Godot does C++'s upcasts everywhere, each of them a call of the
-  runtime's: without them its text was 228 MB and is 209 MB, and its
-  GDScript test runs 5% fewer instructions. `-d=nocsubobject=1` checks
-  them.
+  The part's type is compared by its name where the types are not one,
+  as each unit of a package that cmd/cc translated (`cc -units`) has its
+  own copy of the types of the others (`cSameType`). Godot does C++'s
+  upcasts everywhere, each of them a call of the runtime's: without
+  them its text was 228 MB and is 197 MB, and its GDScript test runs
+  15% fewer instructions. `-d=nocsubobject=1` checks them.
+- **A variable's own pointer word, as an `unsafe.Pointer`, is not
+  checked**: `*(*unsafe.Pointer)(unsafe.Pointer(&f))` of a local `f` of
+  a pointer type or a func type, which is how cmd/cc's code gives
+  `c23.FuncInto` the function a descriptor is for: 286,660 calls of the
+  runtime in Godot's initialization.
 - **`memcpy`, `memmove` and `memset` stay in the objects they are
   given**, both of them for a copy, or the program stops (`checkptr:
   memory copied or set past the end of its object`), and what they

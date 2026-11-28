@@ -181,6 +181,12 @@ func markWholeView(gd *base.Invocation, fn *ir.Func, ro *ir.ReassignOracle, n *i
 			// as that type has them.
 			n.CUnchecked = true
 		}
+		if gd.CObjects && !n.CRecheck && !n.CUnchecked && off == 0 && n.Type().Elem().IsUnsafePtr() && src.IsPtrShaped() && viewOfVar(n.X) {
+			// A variable's own pointer word, as an unsafe.Pointer:
+			// cmd/cc's code for the descriptor of a function takes
+			// a func value's word so (c23.FuncInto).
+			n.CUnchecked = true
+		}
 		// C's types are not compared yet: a union is words that
 		// its members are converted over. What the compiler writes
 		// itself is not: the adapter of a method for a value that
@@ -332,7 +338,7 @@ func cAddInside(gd *base.Invocation, n *ir.BinaryExpr) bool {
 // t itself, or a field or an element of it, as deep as it takes.
 func cSubobject(t *types.Type, off int64, elem *types.Type) bool {
 	for depth := 0; depth < 64; depth++ {
-		if off == 0 && types.Identical(t, elem) {
+		if off == 0 && cSameType(t, elem) {
 			return true
 		}
 		switch {
@@ -359,6 +365,18 @@ func cSubobject(t *types.Type, off int64, elem *types.Type) bool {
 		}
 	}
 	return false
+}
+
+// cSameType reports whether a and b are one type: identical, or named
+// the same in the same package, as a unit of a package that cmd/cc
+// translated has its own copy of a type that another unit declares
+// (cmd/cc's names of C's types end in a hash of the type).
+func cSameType(a, b *types.Type) bool {
+	if types.Identical(a, b) {
+		return true
+	}
+	sa, sb := a.Sym(), b.Sym()
+	return sa != nil && sb != nil && sa.Name == sb.Name && sa.Pkg != nil && sb.Pkg != nil && sa.Pkg.Path == sb.Pkg.Path && a.Size() == b.Size()
 }
 
 // cWhole returns how much of a value of type t is in its object for
