@@ -198,6 +198,18 @@ func (g *gen) tlv1(e expr, forAddr bool) lval {
 	case *member:
 		xt := e.x.ty()
 		g.mirror(xt) // its record's fields are named
+		if q := punnedStruct(e); q != nil {
+			// ((T *)q)->f, q a pointer to another struct in which f
+			// lies: a common initial sequence (FreeType's
+			// AF_LATIN_CONSTANT on CJK metrics, which are smaller than
+			// Latin's). The field at its offset from q, so that only it,
+			// not all of T, has to be in q's object.
+			p := g.unsafePtr(g.rv(q), q.ty())
+			if e.f.off != 0 {
+				p = fmt.Sprintf("unsafe.Add(%s, %d)", p, e.f.off)
+			}
+			return lval{x: fmt.Sprintf("(*(*%s)(%s))", g.mirror(e.t), p), t: e.t}
+		}
 		var base string
 		if isLvalue(e.x) {
 			base = g.tlv(e.x, forAddr).x
@@ -2128,4 +2140,29 @@ func (g *gen) tallocCall(c *call, to *ctype) (string, bool) {
 		return fmt.Sprintf("c23.ReallocOf1[%s](%s, uint64(%s))", m, g.retype(g.rv(c.args[0]), g.gt(c.args[0].ty()), "*"+m), g.rv(c.args[1])), true
 	}
 	return "", false
+}
+
+// punnedStruct returns q of a member access ((T *)q)->f in which q points
+// to a struct other than T and f, an ordinary member of T's, lies within
+// q's struct; nil otherwise.
+func punnedStruct(e *member) expr {
+	d, ok := e.x.(*deref)
+	if !ok || e.f.bits >= 0 {
+		return nil
+	}
+	c, ok := d.x.(*cast)
+	if !ok || !c.x.ty().isPtr() {
+		return nil
+	}
+	t, s := d.t.unqual(), c.x.ty().elem.unqual()
+	if t.kind != kStruct || s.kind != kStruct || t.rec == s.rec {
+		return nil
+	}
+	if t.rec.union || s.rec.union || t.rec.bytes || s.rec.bytes || !t.rec.complete || !s.rec.complete {
+		return nil
+	}
+	if e.f.off+e.t.sizeof() > s.rec.size {
+		return nil
+	}
+	return c.x
 }
