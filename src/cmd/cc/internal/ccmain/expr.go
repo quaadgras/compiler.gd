@@ -794,7 +794,11 @@ func (p *parser) castExpr() expr {
 		// and clang do), not with the declaration this is in.
 		typeVLA := append([]stmt(nil), p.pendingVLA[n:]...)
 		p.pendingVLA = p.pendingVLA[:n]
-		x := p.rvalue(p.castExpr())
+		x := p.castExpr()
+		if t.kind != kVoid || x.ty().kind != kVoid {
+			// (A void operand is what (void) takes as it is.)
+			x = p.rvalue(x)
+		}
 		if len(p.pendingVLA) > n {
 			// The operand's own.
 			x = &seqExpr{node{x.ty(), x.at()}, append([]stmt(nil), p.pendingVLA[n:]...), x}
