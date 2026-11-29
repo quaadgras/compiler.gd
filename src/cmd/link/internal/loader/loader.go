@@ -192,6 +192,9 @@ type Loader struct {
 	// and line numbers and no inlined calls for the functions that are
 	// not the runtime's (ld/pcln.go).
 	LeanTab bool
+	// LeanC is the same for the functions of C's only (abi.FuncFlagC):
+	// what the linker's -s -w implies.
+	LeanC bool
 
 	objs        []*oReader
 	extStart    Sym   // from this index on, the symbols are externally defined

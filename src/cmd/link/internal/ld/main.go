@@ -93,7 +93,7 @@ func setupFlags(ctxt *Link) {
 	fs.BoolVar(&ctxt.flagMsan, "msan", false, "enable MSan interface")
 	fs.BoolVar(&ctxt.flagAsan, "asan", false, "enable ASan interface")
 	fs.BoolVar(&ctxt.flagAslr, "aslr", true, "enable ASLR for buildmode=c-shared on windows")
-	fs.BoolVar(&ctxt.flagLean, "lean", false, "gd: leave out of the function table what only tracebacks use (file and line numbers, inlined calls, and the names of functions of C's, which are their package's ?), but for the runtime's functions")
+	fs.Var(&ctxt.flagLean, "lean", "gd: leave out of the function table what only tracebacks use (file and line numbers, inlined calls, and the names of functions of C's, which are their package's ?), but for the runtime's functions; -s -w does so for the functions of C's, unless -lean=false")
 
 	fs.StringVar(&ctxt.flagFieldTrack, "k", "", "set field tracking `symbol`")
 	fs.StringVar(&ctxt.flagLibGCC, "libgcc", "", "compiler support lib for internal linking; use \"none\" to disable")
@@ -385,6 +385,12 @@ func Main(arch *sys.Arch, theArch Arch, args []string, workDir string, status *i
 			ctxt.FlagW = true // default to -w in c-shared mode on darwin, see #61229
 		}
 	}
+	// gd: a binary that is stripped of its symbols and its DWARF has
+	// no use for what the function table says of C's functions to
+	// tracebacks only, which is most of the table of a large program
+	// of C's or C++'s. Go's functions keep theirs: a program asks for
+	// its own files and lines (runtime.Caller).
+	ctxt.leanC = ctxt.flagLean == ternaryFlagUnset && ctxt.FlagS && ctxt.FlagW
 
 	if !buildcfg.Experiment.RegabiWrappers {
 		ctxt.abiInternalVer = 0

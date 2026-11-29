@@ -731,7 +731,12 @@ func ignoreFuncData(ldr *loader.Loader, s loader.Sym, j int, fdSym loader.Sym) b
 // own functions keep them.
 func leanFunc(ldr *loader.Loader, s loader.Sym) bool {
 	if !ldr.LeanTab {
-		return false
+		if !ldr.LeanC {
+			return false
+		}
+		if fi := ldr.FuncInfo(s); !fi.Valid() || fi.FuncFlag()&abi.FuncFlagC == 0 {
+			return false
+		}
 	}
 	pkg := ldr.SymPkg(s)
 	return pkg != "runtime" && !strings.HasPrefix(pkg, "runtime/") && !strings.HasPrefix(pkg, "internal/runtime/")

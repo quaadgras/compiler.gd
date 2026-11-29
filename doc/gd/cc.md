@@ -615,7 +615,9 @@ memory-safe `unsafe` (`unsafe.md`, "Compatible types", is the first):
   the stack, with the functions that called it, what the word was and
   what it was claimed as, by a conversion to which type): where to make
   memory anew instead of using it again as something else (a build
-  without `-lean` names the functions).
+  without `-lean` names the functions: the linker's `-s -w` implies
+  it for C's functions, and `-s -w -lean=false` keeps their names,
+  files and lines).
 - **A string, a slice or an interface of Go's** in C's memory is
   claimed as what it is: each of its words for that word of that type,
   the length as much as the pointer, and nothing else may be over one.
