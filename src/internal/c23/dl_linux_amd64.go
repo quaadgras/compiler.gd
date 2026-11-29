@@ -6,6 +6,7 @@ package c23
 
 import (
 	"fmt"
+	"internal/abi"
 	"math"
 	"reflect"
 	"sync"
@@ -196,6 +197,7 @@ func (p *nativePlan) call(fn uintptr, how callHow, args []reflect.Value) []refle
 		}
 	}
 	var ptrs []unsafe.Pointer
+	var unions []unionArg
 	callback := false
 	var put func(v reflect.Value, variadic bool)
 	put = func(v reflect.Value, variadic bool) {
@@ -221,6 +223,11 @@ func (p *nativePlan) call(fn uintptr, how callHow, args []reflect.Value) []refle
 			putFloat(math.Float64bits(v.Float()))
 		case reflect.Pointer, reflect.UnsafePointer:
 			a := v.UnsafePointer()
+			if a != nil {
+				if u, ok := unionsAt(a); ok {
+					unions = append(unions, u)
+				}
+			}
 			if a != nil {
 				if callbackFuncAt((*Void)(a)) != nil {
 					// A callback, which native code keeps:
@@ -258,7 +265,13 @@ func (p *nativePlan) call(fn uintptr, how callHow, args []reflect.Value) []refle
 	if how&keeps != 0 || callback {
 		retain(ptrs)
 	}
+	for _, u := range unions {
+		u.toBytes()
+	}
 	nativeCall(&f)
+	for _, u := range unions {
+		u.fromBytes()
+	}
 	keep(args)
 	if how&procAddr != 0 && f.r0 != 0 && len(ptrs) > 0 {
 		// A function that a GetProcAddress gives is named by
@@ -582,4 +595,117 @@ func (p *callbackPlan) run(f *callbackFrame) {
 	default:
 		panic(fmt.Sprintf("c23: a function given to native code returns a %v (%v)", p.result, p.fn.Type()))
 	}
+}
+
+// Unions in what native code is given: a union of C's whose members
+// have pointers is its bytes and a UnionRef to its value, which C uses
+// (UnionBox). Native code knows the bytes only: before a call that is
+// given a pointer to memory with unions in it, their values are put in
+// their bytes (runtime.c23UnionToBytes), and after it, their values are
+// their bytes as native code left them (runtime.c23UnionFromBytes):
+// XNextEvent fills an XEvent, XSendEvent sends one that C filled.
+
+// A unionSite is a union in a type: its bytes and its UnionRef, at
+// offsets.
+type unionSite struct {
+	bytes, n, ref uintptr
+}
+
+// A unionArg is the object that a pointer that native code is given
+// points into, and the unions in it: the pointer's type is no help (a
+// call through a C function pointer has *Void for every pointer), the
+// object's is (runtime.c23ObjectType).
+type unionArg struct {
+	p     unsafe.Pointer
+	sites []unionSite
+}
+
+//go:nocheckptr
+func (u unionArg) toBytes() {
+	for _, s := range u.sites {
+		rtUnionToBytes((*unsafe.Pointer)(unsafe.Add(u.p, s.ref)), unsafe.Add(u.p, s.bytes), s.n)
+	}
+}
+
+//go:nocheckptr
+func (u unionArg) fromBytes() {
+	for _, s := range u.sites {
+		rtUnionFromBytes((*unsafe.Pointer)(unsafe.Add(u.p, s.ref)), unsafe.Add(u.p, s.bytes), s.n)
+	}
+}
+
+//go:linkname rtObjectType runtime.c23ObjectType
+func rtObjectType(p unsafe.Pointer) (*abi.Type, uintptr)
+
+// unionsAt returns the unions of the object that p points into, if it
+// has any.
+//
+//go:nocheckptr
+func unionsAt(p unsafe.Pointer) (unionArg, bool) {
+	t, base := rtObjectType(p)
+	if t == nil {
+		return unionArg{}, false
+	}
+	var sites []unionSite
+	if v, ok := unionSitesByType.Load(t); ok {
+		sites = v.([]unionSite)
+	} else {
+		var e any
+		(*abi.EmptyInterface)(unsafe.Pointer(&e)).Type = t
+		sites = unionSitesOf(reflect.TypeOf(e))
+		unionSitesByType.Store(t, sites)
+	}
+	if len(sites) == 0 {
+		return unionArg{}, false
+	}
+	return unionArg{unsafe.Pointer(base), sites}, true
+}
+
+var unionSitesByType sync.Map // *abi.Type -> []unionSite
+
+//go:linkname rtUnionToBytes runtime.c23UnionToBytes
+func rtUnionToBytes(slot *unsafe.Pointer, b unsafe.Pointer, n uintptr)
+
+//go:linkname rtUnionFromBytes runtime.c23UnionFromBytes
+func rtUnionFromBytes(slot *unsafe.Pointer, b unsafe.Pointer, n uintptr)
+
+var (
+	unionRefType = reflect.TypeFor[UnionRef]()
+	unionSites   sync.Map // reflect.Type -> []unionSite
+)
+
+// unionSitesOf returns the unions in t: t itself, if it is a union's
+// mirror (b, its bytes, and p, its UnionRef), and those in its fields
+// and in the elements of its arrays (up to a few).
+func unionSitesOf(t reflect.Type) []unionSite {
+	if v, ok := unionSites.Load(t); ok {
+		return v.([]unionSite)
+	}
+	var sites []unionSite
+	var walk func(t reflect.Type, off uintptr, depth int)
+	walk = func(t reflect.Type, off uintptr, depth int) {
+		if depth > 4 || len(sites) > 64 {
+			return
+		}
+		switch t.Kind() {
+		case reflect.Struct:
+			if b, ok := t.FieldByName("b"); ok {
+				if p, ok := t.FieldByName("p"); ok && p.Type == unionRefType && b.Type.Kind() == reflect.Array && b.Type.Elem().Kind() == reflect.Uint8 {
+					sites = append(sites, unionSite{off + b.Offset, uintptr(b.Type.Len()), off + p.Offset})
+					return
+				}
+			}
+			for i := 0; i < t.NumField(); i++ {
+				f := t.Field(i)
+				walk(f.Type, off+f.Offset, depth+1)
+			}
+		case reflect.Array:
+			for i := 0; i < t.Len() && i < 16; i++ {
+				walk(t.Elem(), off+uintptr(i)*t.Elem().Size(), depth+1)
+			}
+		}
+	}
+	walk(t, 0, 0)
+	unionSites.Store(t, sites)
+	return sites
 }

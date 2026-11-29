@@ -132,6 +132,9 @@ func c23UnionBox(slot *unsafe.Pointer, typ *_type) unsafe.Pointer {
 		switch {
 		case old.typ == typ:
 			c23Memmove(v, ov, typ.Size_)
+		case old.typ == cUnionBytesType():
+			// Bytes that native code wrote (c23UnionFromBytes).
+			c23Memmove(v, add(ov, goarch.PtrSize), min(typ.Size_, *(*uintptr)(ov)))
 		case cIsPointer(old.typ) && cIsPointer(typ):
 			if p := *(*unsafe.Pointer)(ov); p != nil {
 				if typ.Kind() == abi.Pointer {
@@ -156,6 +159,72 @@ func c23UnionBox(slot *unsafe.Pointer, typ *_type) unsafe.Pointer {
 	}
 	*slot = x
 	return v
+}
+
+// Native code (a library that dlopen loaded) knows a union as its bytes
+// only: it reads what is in them and writes them (XNextEvent fills an
+// XEvent), and knows nothing of the union's value. So a call of native
+// code given a union has its value put in its bytes first
+// (c23UnionToBytes), and after it, the union's value is its bytes
+// (c23UnionFromBytes): a value of "bytes", which the next use of the
+// union as a member copies (c23UnionBox).
+
+// cUnionBytes is the type of a union value that is bytes: a header,
+// then their number, then them.
+type cUnionBytes struct{ n uintptr }
+
+func cUnionBytesType() *_type {
+	var v any = cUnionBytes{}
+	return efaceOf(&v)._type
+}
+
+// c23UnionToBytes puts the value of the union whose pointer is at slot
+// in its n bytes at b, if it has one.
+//
+//go:linkname c23UnionToBytes
+func c23UnionToBytes(slot *unsafe.Pointer, b unsafe.Pointer, n uintptr) {
+	h := cUnionValue(*slot)
+	if h == nil || h.back != unsafe.Pointer(slot) {
+		return
+	}
+	v := add(unsafe.Pointer(h), cUnionHeader)
+	if h.typ == cUnionBytesType() {
+		c23Memmove(b, add(v, goarch.PtrSize), min(n, *(*uintptr)(v)))
+		return
+	}
+	c23Memmove(b, v, min(n, h.typ.Size_))
+}
+
+// c23UnionFromBytes makes the value of the union whose pointer is at
+// slot its n bytes at b, as they are now.
+//
+//go:linkname c23UnionFromBytes
+func c23UnionFromBytes(slot *unsafe.Pointer, b unsafe.Pointer, n uintptr) {
+	if !cUnionsUsed {
+		cUnionsUsed = true
+	}
+	const word = goarch.PtrSize
+	x := mallocC(cUnionHeader + word + n)
+	if x == nil {
+		throw("out of memory")
+	}
+	s := spanOfUnchecked(uintptr(x))
+	cb := s.cBitsOf()
+	w := (uintptr(x) - s.base()) / word
+	ids := s.cIDsOf()
+	if ids == nil {
+		ids = s.newCIDs()
+	}
+	atomic.Store(ids.word(w), cUnionValueID)
+	cClassSet(cb, w, 1, cTyped)
+	cClassSet(cb, w+1, 1, cUntyped)
+	h := (*cUnionHdr)(x)
+	h.typ, h.back = cUnionBytesType(), unsafe.Pointer(slot)
+	v := add(x, cUnionHeader)
+	*(*uintptr)(v) = n
+	c23Memmove(add(v, word), b, n)
+	publicationBarrier()
+	*slot = x
 }
 
 // cIsPointer reports whether t is a pointer type.
@@ -504,4 +573,34 @@ func cUnionGlobalAt(a uintptr) (cUnionGlobal, bool) {
 		}
 	}
 	return cUnionGlobal{}, false
+}
+
+// c23ObjectType returns the type of the object of Go's that p points
+// into, and where the value of that type that p is in begins: a
+// variable of the stack or the data, or an object of the heap, which
+// records its type. Or nil, for memory that has none (what malloc gave,
+// native code's). For internal/c23, which finds the unions in what
+// native code is given (unionArg).
+//
+//go:linkname c23ObjectType
+func c23ObjectType(p unsafe.Pointer) (*_type, uintptr) {
+	a := uintptr(p) &^ cPtrBits
+	if a < minLegalPointer {
+		return nil, 0
+	}
+	if base, _, typ, typed, state := checkptrVar(a); state == varFound {
+		if typed && typ != nil {
+			return typ, base
+		}
+		return nil, 0
+	}
+	if s := spanOfHeap(a); s != nil && !s.isUserArenaChunk && !s.spanclass.c() {
+		base := s.base() + s.objIndex(a)*s.elemsize
+		typ, tbase := checkptrObjectType(s, base)
+		if typ == nil || a < tbase || typ.Size_ == 0 {
+			return nil, 0
+		}
+		return typ, tbase + (a-tbase)/typ.Size_*typ.Size_
+	}
+	return nil, 0
 }
