@@ -9,7 +9,6 @@ import (
 	"internal/abi"
 	"os"
 	"reflect"
-	"sync"
 	"unsafe"
 )
 
@@ -141,6 +140,9 @@ func FuncOf[F any](p *Void) F {
 	fn := funcAt(p)
 	f, ok := fn.f.(F)
 	if !ok {
+		if nf, ok := fn.f.(nativeFunc); ok {
+			return nativeAs[F](nf)
+		}
 		if g, ok := adapt[F](fn.f); ok {
 			return g
 		}
@@ -424,19 +426,10 @@ func intArgValue(a any) (int64, bool) {
 	return 0, false
 }
 
-// dlfcn.h: C compiled by cmd/cc cannot load native code, so dlopen
-// fails, as for a library not found.
+// dlfcn.h is dl_linux_amd64.go's, and elsewhere dl_other.go's.
 
-func Dlopen(path *Void, flags int32) *Void { return (*Void)(nil) }
-func Dlsym(h, name *Void) *Void            { return (*Void)(nil) }
-func Dlclose(h *Void) int32                { return 0 }
-
-var (
-	dlMsgOnce sync.Once
-	dlMsg     *Void
-)
-
-func Dlerror() *Void {
-	dlMsgOnce.Do(func() { dlMsg = CString("dynamic loading is not supported by cmd/cc") })
-	return dlMsg
+// A nativeFunc is a function of native code that dlsym gave: the Func
+// that a C pointer to it points to holds one (FuncOf, nativeAs).
+type nativeFunc struct {
+	addr uintptr
 }

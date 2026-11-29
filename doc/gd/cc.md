@@ -757,6 +757,22 @@ dlopen, dlsym, dlclose and dlerror are the runtime's
   in one with cgo a second libc upset the first (threads that
   runtime/cgo started and that ended kept new ones from starting).
 
+C that cc compiles calls them as it calls any function through a
+pointer (`internal/c23/dl_linux_amd64.go`). `dlsym` returns a C pointer
+to a `Func` that holds a `nativeFunc`, the address, and `FuncOf[F]`, the
+call through a pointer, makes once for the address and the call's type
+F a function that puts F's arguments where the convention has them:
+integers, booleans and pointers (their address, without the bits that no
+address has) in the integer registers, floats in the vector ones, the
+rest on the stack, a variadic call's floats as doubles and AL set; and
+the result back as F's. A pointer that dlsym gave, passed to native
+code, is its address. Not yet: structs by value, and a pointer to a
+function of the program's passed to native code, which would have to be
+callable from it (a callback). `dlerror`'s message is copied into C's
+memory. What native code returns a pointer to is its own memory, which
+the checks do not know yet. `testdata/native` is compared with gcc, in a
+static program and in one with cgo (`TestNative`).
+
 ## What Go may rely on, with no checks
 
 Plain Go code that uses C's memory through the generated mirror types
