@@ -921,8 +921,11 @@ func c23Convert(p unsafe.Pointer, elem *_type, n uintptr) {
 // out of it, 1 if in it, 2 if at its end. It is for arithmetic on an
 // intptr_t that is a pointer, whose result is a pointer still if it
 // stays there, with cEnd if it is the end (internal/c23's intcap.go).
+// It does not grow the stack, which would leave p and r addresses of the
+// old one (cObjectOf).
 //
 //go:linkname c23InObject
+//go:nosplit
 func c23InObject(p, r uintptr) int {
 	base, size, kind := cObjectOf(cEndAddr(p))
 	switch {
@@ -1414,6 +1417,11 @@ func cRevive(p unsafe.Pointer) unsafe.Pointer {
 // cMoveBounds stops the program if the n bytes at a, which memcpy or
 // memset is given, are not in one object. It returns the span of the
 // object, if it is one of the heap.
+//
+// It does not grow the stack before it has looked a up there, which
+// would leave a an address of the old one (cObjectOf).
+//
+//go:nosplit
 func cMoveBounds(a, n uintptr) *mspan {
 	if a < minLegalPointer || a&(cPoison|cEnd) != 0 {
 		return nil // the copy faults

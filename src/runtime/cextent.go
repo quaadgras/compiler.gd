@@ -33,6 +33,21 @@ import (
 //
 //go:linkname c23Extent
 func c23Extent(p unsafe.Pointer) (before, after uintptr, ok bool) {
+	// (What is looked up is an address: if the stack is copied while
+	// it is, the address is the old stack's, which is no variable now.
+	// What is found is relative to p, which the copy moved: so the
+	// lookup is made again, as checkptrConvC1's.)
+	for {
+		gp := getg()
+		moves := gp.stackMoves
+		before, after, ok = c23Extent1(p)
+		if gp.stackMoves == moves {
+			return
+		}
+	}
+}
+
+func c23Extent1(p unsafe.Pointer) (before, after uintptr, ok bool) {
 	// (A pointer that nothing is loaded through as what its type says
 	// is one to bytes all the same: cRevive.)
 	a := uintptr(cRevive(p))

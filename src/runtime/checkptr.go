@@ -204,6 +204,12 @@ const (
 // cObjectOf returns what the address a is in, for the checks of a
 // package of C's: where it begins and its size, which for an object of
 // C's is what was asked for.
+//
+// It does not grow the stack: a is an address, of the stack too, which
+// a stack that was copied while it was looked up would no longer have
+// (its callers hold a as a uintptr, which the copy does not move).
+//
+//go:nosplit
 func cObjectOf(a uintptr) (base, size uintptr, kind int) {
 	if gp := getg(); gp.stack.lo <= a && a < gp.stack.hi {
 		// A variable of a frame (stackvar.go). What is in none
