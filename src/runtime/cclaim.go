@@ -981,6 +981,15 @@ func c23IntPtr(v uintptr) unsafe.Pointer {
 			addr = datap.text <= v && v < datap.etext
 		}
 	}
+	if addr && cNativeStub(v) {
+		// The entry point of a function of the program's (C's
+		// pointer to a function, cnative.go): what it is to C is
+		// something to call, which is checked as a call (FuncOf),
+		// not memory. A program keeps one as an integer (Godot's
+		// GDScript caches its operators' in its code, an array of
+		// ints).
+		return unsafe.Pointer(v)
+	}
 	if addr {
 		cIntPtrs.Add(1)
 		if debug.cintptr != 0 {

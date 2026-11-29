@@ -467,3 +467,10 @@ func c23NativeOwned(p unsafe.Pointer) bool {
 	_, ok := cNativeExtent(a)
 	return ok
 }
+
+// cNativeStub reports whether v is the address of an entry point that
+// c23NewCallback made: the beginning of one.
+func cNativeStub(v uintptr) bool {
+	cb := &cNativeCallbacks
+	return cb.base != 0 && v-cb.base < uintptr(cb.n)*cNativeStubSize && (v-cb.base)%cNativeStubSize == 0
+}
