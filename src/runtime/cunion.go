@@ -48,10 +48,11 @@ type cUnionHdr struct {
 }
 
 // cUnionNew allocates a union value of typ, zero, for the union whose
-// pointer is at back.
-func cUnionNew(typ *_type, back unsafe.Pointer) unsafe.Pointer {
+// pointer is at back: size bytes, if that is more than typ has (the
+// union's other bytes, which a value made of another member's keeps).
+func cUnionNew(typ *_type, back unsafe.Pointer, size uintptr) unsafe.Pointer {
 	const word = goarch.PtrSize
-	x := mallocC(cUnionHeader + typ.Size_)
+	x := mallocC(cUnionHeader + max(size, typ.Size_))
 	if x == nil {
 		throw("out of memory")
 	}
@@ -125,16 +126,41 @@ func c23UnionBox(slot *unsafe.Pointer, typ *_type) unsafe.Pointer {
 	if old != nil && old.typ == typ && old.back == unsafe.Pointer(slot) {
 		return add(unsafe.Pointer(old), cUnionHeader)
 	}
-	x := cUnionNew(typ, unsafe.Pointer(slot))
+	if typ == cUnionBytesType() {
+		// A copy of a union whose value is bytes (c23UnionClone): its
+		// own bytes, all of them.
+		if old != nil && old.typ == typ {
+			ov := add(unsafe.Pointer(old), cUnionHeader)
+			c23UnionFromBytes(slot, add(ov, goarch.PtrSize), *(*uintptr)(ov))
+		} else {
+			c23UnionFromBytes(slot, nil, 0)
+		}
+		return add(*slot, cUnionHeader)
+	}
+	var od unsafe.Pointer
+	var on uintptr
+	if old != nil {
+		od, on = cUnionData(old)
+	}
+	pointers := old != nil && old.typ != typ && cIsPointer(old.typ) && cIsPointer(typ)
+	size := typ.Size_
+	if old != nil && !pointers {
+		size = max(size, on)
+	}
+	x := cUnionNew(typ, unsafe.Pointer(slot), size)
 	v := add(x, cUnionHeader)
 	if old != nil {
 		ov := add(unsafe.Pointer(old), cUnionHeader)
 		switch {
-		case old.typ == typ:
-			c23Memmove(v, ov, typ.Size_)
-		case old.typ == cUnionBytesType():
-			// Bytes that native code wrote (c23UnionFromBytes).
-			c23Memmove(v, add(ov, goarch.PtrSize), min(typ.Size_, *(*uintptr)(ov)))
+		case !pointers:
+			// The value of the same member, of another (a union
+			// that was copied), or bytes that native code wrote
+			// (c23UnionFromBytes): its bytes, all of them, with
+			// what they were claimed for, as memcpy has them. A
+			// member read after another that native code filled
+			// (an XEvent's xany, then its xconfigure) is what the
+			// bytes are.
+			c23Memmove(v, od, on)
 		case cIsPointer(old.typ) && cIsPointer(typ):
 			if p := *(*unsafe.Pointer)(ov); p != nil {
 				if typ.Kind() == abi.Pointer {
@@ -187,12 +213,8 @@ func c23UnionToBytes(slot *unsafe.Pointer, b unsafe.Pointer, n uintptr) {
 	if h == nil || h.back != unsafe.Pointer(slot) {
 		return
 	}
-	v := add(unsafe.Pointer(h), cUnionHeader)
-	if h.typ == cUnionBytesType() {
-		c23Memmove(b, add(v, goarch.PtrSize), min(n, *(*uintptr)(v)))
-		return
-	}
-	c23Memmove(b, v, min(n, h.typ.Size_))
+	d, dn := cUnionData(h)
+	c23Memmove(b, d, min(n, dn))
 }
 
 // c23UnionFromBytes makes the value of the union whose pointer is at
@@ -225,6 +247,17 @@ func c23UnionFromBytes(slot *unsafe.Pointer, b unsafe.Pointer, n uintptr) {
 	c23Memmove(add(v, word), b, n)
 	publicationBarrier()
 	*slot = x
+}
+
+// cUnionData returns where the value of the union value h is, and its
+// size: all the bytes that it has.
+func cUnionData(h *cUnionHdr) (unsafe.Pointer, uintptr) {
+	v := add(unsafe.Pointer(h), cUnionHeader)
+	if h.typ == cUnionBytesType() {
+		return add(v, goarch.PtrSize), *(*uintptr)(v)
+	}
+	s := spanOfUnchecked(uintptr(unsafe.Pointer(h)))
+	return v, s.cSizeOf(s.objIndex(uintptr(unsafe.Pointer(h)))) - cUnionHeader
 }
 
 // cIsPointer reports whether t is a pointer type.
