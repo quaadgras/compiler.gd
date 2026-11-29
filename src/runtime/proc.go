@@ -341,6 +341,7 @@ func main() {
 
 	printShareStats()
 	cClaimReport()
+	cRepairReport()
 	exit(0)
 	for {
 		var x *int32
@@ -355,6 +356,7 @@ func os_beforeExit(exitCode int) {
 	runExitHooks(exitCode)
 	printShareStats()
 	cClaimReport()
+	cRepairReport()
 	if exitCode == 0 && raceenabled {
 		racefini()
 	}

@@ -651,6 +651,12 @@ func cReclaim(s *mspan, b *cBits, w, a uintptr, have, want, old, id uint32, elem
 	if mode == 2 {
 		throw("checkptr: converted pointer type is not compatible with what the memory was claimed for")
 	}
+	if debug.crepairs != 0 {
+		if mp := getg().m; mp.cRepairElem == nil {
+			mp.cRepairWhy = [2]uint32{old, id}
+			mp.cRepairElem = elem
+		}
+	}
 	if want == cTyped && have >= cUntyped && id < cGoID {
 		// A pointer of another type, or to anything: what it is
 		// as one of this type.

@@ -9,6 +9,7 @@ import (
 	"internal/goarch"
 	"internal/runtime/atomic"
 	"internal/runtime/sys"
+	"internal/stringslite"
 	"unsafe"
 )
 
@@ -70,6 +71,9 @@ func cCanRepair() bool {
 // they are now.
 func cRepair(base, size uintptr) {
 	gp := getg()
+	if debug.crepairs != 0 {
+		cRepairSite(gp)
+	}
 	pc, sp := sys.GetCallerPC(), sys.GetCallerSP()
 	stw := stopTheWorldGC(stwCRepair)
 	systemstack(func() {
@@ -314,4 +318,132 @@ func cRepairWorld(cur *g, pc, sp, lo, hi uintptr) {
 			}
 		}
 	})
+}
+
+// GODEBUG=crepairs=n: where the repairs come from. Each is counted by its
+// place, the first function of its stack that is the program's (not the
+// runtime's or internal/c23's), with what the word was and what it was
+// claimed as by which conversion, and the n places with the most are
+// printed when the program exits: the places to make memory anew in, or
+// to type as it is used, so that it is not claimed again.
+
+const cRepairSiteMax = 1024
+
+type cRepairSiteEntry struct {
+	key   uintptr
+	count uint64
+	why   [2]uint32
+	elem  *_type
+	stack [12]uintptr
+}
+
+var cRepairSites struct {
+	lock    mutex
+	n       int
+	entries [cRepairSiteMax]cRepairSiteEntry
+}
+
+// cRepairSite counts the repair that gp is about to make.
+func cRepairSite(gp *g) {
+	mp := gp.m
+	why, elem := mp.cRepairWhy, mp.cRepairElem
+	mp.cRepairWhy, mp.cRepairElem = [2]uint32{}, nil
+	var pcs [12]uintptr
+	n := callers(2, pcs[:])
+	key := uintptr(0)
+	for _, pc := range pcs[:n] {
+		f := findfunc(pc)
+		if !f.valid() {
+			continue
+		}
+		if cRepairOwn(funcname(f)) {
+			continue
+		}
+		key = pc
+		break
+	}
+	st := &cRepairSites
+	lock(&st.lock)
+	for i := 0; i < st.n; i++ {
+		if e := &st.entries[i]; e.key == key {
+			e.count++
+			unlock(&st.lock)
+			return
+		}
+	}
+	if st.n < cRepairSiteMax {
+		e := &st.entries[st.n]
+		e.key, e.count, e.why, e.elem = key, 1, why, elem
+		copy(e.stack[:], pcs[:n])
+		st.n++
+	}
+	unlock(&st.lock)
+}
+
+// cRepairReport prints the places that repairs were made from most often.
+func cRepairReport() {
+	if debug.crepairs == 0 {
+		return
+	}
+	st := &cRepairSites
+	lock(&st.lock)
+	defer unlock(&st.lock)
+	print("c repairs: ", cRepairs.Load(), " in all, from ", st.n, " places\n")
+	done := make([]bool, st.n)
+	for k := 0; k < int(debug.crepairs) && k < st.n; k++ {
+		best := -1
+		for i := 0; i < st.n; i++ {
+			if !done[i] && (best < 0 || st.entries[i].count > st.entries[best].count) {
+				best = i
+			}
+		}
+		done[best] = true
+		e := &st.entries[best]
+		print("\n", e.count, " repairs: ", cIDName(e.why[0]), " claimed as ", cIDName(e.why[1]))
+		if e.elem != nil {
+			print(", by a conversion to *", toRType(e.elem).string())
+		}
+		print("\n")
+		n := 0
+		for n < len(e.stack) && e.stack[n] != 0 {
+			n++
+		}
+		frames := CallersFrames(e.stack[:n])
+		seen := false
+		for {
+			fr, more := frames.Next()
+			if !seen && !cRepairOwn(fr.Function) {
+				seen = true // the place, and what called it
+			}
+			if seen && fr.Function != "" {
+				print("    ", fr.Function, "\n\t", fr.File, ":", fr.Line, "\n")
+			}
+			if !more {
+				break
+			}
+		}
+	}
+}
+
+// cRepairOwn reports whether the function name is the runtime's or the C
+// library's, which is no place of the program's.
+func cRepairOwn(name string) bool {
+	return stringslite.HasPrefix(name, "runtime.") || stringslite.HasPrefix(name, "internal/c23") || stringslite.HasPrefix(name, "internal/runtime")
+}
+
+// cIDName is the name of what the id of a word stands for.
+func cIDName(id uint32) string {
+	switch {
+	case id == 0:
+		return "nothing typed"
+	case id >= cUnionStartID:
+		return "a union's value"
+	case id == cCapID:
+		return "an intptr_t"
+	}
+	_, t, _ := cLeafOf(id)
+	if t == nil {
+		return "?"
+	}
+	return toRType(t).string()
 }

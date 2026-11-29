@@ -610,7 +610,12 @@ memory-safe `unsafe` (`unsafe.md`, "Compatible types", is the first):
   claims again and takes nothing away, for measuring, and `creclaim=2`
   stops the program instead, with a line that says the word, what it
   was and what it is asked to be. `GODEBUG=cclaims=1` prints the counts
-  when the program exits.
+  when the program exits, and `GODEBUG=crepairs=n` the n places that
+  repairs came from most often (the first function of the program's on
+  the stack, with the functions that called it, what the word was and
+  what it was claimed as, by a conversion to which type): where to make
+  memory anew instead of using it again as something else (a build
+  without `-lean` names the functions).
 - **A string, a slice or an interface of Go's** in C's memory is
   claimed as what it is: each of its words for that word of that type,
   the length as much as the pointer, and nothing else may be over one.
