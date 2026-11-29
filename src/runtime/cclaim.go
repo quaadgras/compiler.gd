@@ -1874,20 +1874,40 @@ func c23Memset1(dst unsafe.Pointer, c byte, n uintptr) {
 //
 //go:nosplit
 func cHeaderOf(a uintptr) (h cHeaderEnt, base, size uintptr, ok bool) {
+	he := cHeaderEntOf(a)
+	if he == nil {
+		return
+	}
+	h = *he // (another lookup may take its place)
+	if h.large {
+		return h, h.base, atomic.Loaduintptr((*uintptr)(unsafe.Pointer(h.sizes))), true
+	}
+	i := uintptr(uint64(a-h.base) * uint64(h.divMul) >> 32)
+	return h, h.base + i*h.elemsize, uintptr(*(*uint16)(unsafe.Pointer(h.sizes + i*2))), true
+}
+
+// cHeaderEntOf returns where the P remembers the span of C's objects
+// that a is in, which it looks up if it does not remember it, or nil if
+// a is in no span of C's. Another lookup may take its place: a caller
+// that does not copy it is one that cannot be preempted, or that looks
+// at its page again when it has what it wants of it.
+//
+//go:nosplit
+func cHeaderEntOf(a uintptr) *cHeaderEnt {
 	pp := getg().m.p.ptr()
 	if pp == nil {
-		return
+		return nil
 	}
 	he := &pp.cHeaders[a/pageSize%uintptr(len(pp.cHeaders))]
 	epoch := cHeaderEpoch.Load()
 	if he.page != a/pageSize || a >= he.limit || he.epoch != epoch {
 		s := spanOfHeap(a)
 		if s == nil || !s.spanclass.c() || s.isUserArenaChunk {
-			return
+			return nil
 		}
 		b := s.cBitsOf()
 		if b == nil {
-			return
+			return nil
 		}
 		*he = cHeaderEnt{
 			page: a / pageSize, epoch: epoch, base: s.base(), limit: s.limit, elemsize: s.elemsize, divMul: s.divMul,
@@ -1899,12 +1919,7 @@ func cHeaderOf(a uintptr) (h cHeaderEnt, base, size uintptr, ok bool) {
 			he.large, he.sizes = true, uintptr(unsafe.Pointer(&s.csize))
 		}
 	}
-	h = *he // (another lookup may take its place)
-	if h.large {
-		return h, h.base, atomic.Loaduintptr((*uintptr)(unsafe.Pointer(h.sizes))), true
-	}
-	i := uintptr(uint64(a-h.base) * uint64(h.divMul) >> 32)
-	return h, h.base + i*h.elemsize, uintptr(*(*uint16)(unsafe.Pointer(h.sizes + i*2))), true
+	return he
 }
 
 // cNoPtrClasses reports whether none of the n words from the w'th of b

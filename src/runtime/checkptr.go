@@ -463,6 +463,11 @@ func checkptrConvC(p unsafe.Pointer, elem *_type, n uintptr) unsafe.Pointer {
 	if cShadowOn && !elem.Pointers() && elem.Align_ > 1 && cShadowClaimScalars(uintptr(p), elem.Size_) {
 		return p
 	}
+	if a := uintptr(p); elem.Pointers() && a >= minLegalPointer && a&(cPtrBits|cPoison) == 0 && cConvFast(a, elem, false) {
+		// (What most conversions are: checkptrConvCMoved's, before
+		// anything else is asked.)
+		return p
+	}
 	return checkptrConvC1(p, elem, false)
 }
 
@@ -470,6 +475,9 @@ func checkptrConvC(p unsafe.Pointer, elem *_type, n uintptr) unsafe.Pointer {
 // compiler knows to be loaded through and nothing else: what is not
 // stored through may have integers where the memory has pointers.
 func checkptrConvCLoad(p unsafe.Pointer, elem *_type, n uintptr) unsafe.Pointer {
+	if a := uintptr(p); elem.Pointers() && a >= minLegalPointer && a&(cPtrBits|cPoison) == 0 && cConvFast(a, elem, true) {
+		return p
+	}
 	return checkptrConvC1(p, elem, true)
 }
 

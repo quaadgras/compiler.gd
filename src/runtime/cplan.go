@@ -27,7 +27,12 @@ type cPlan struct {
 	// (a pointer of a type, a union's): nids of them.
 	cls  *uint64
 	nids uintptr
-	ids  *uint32
+	ids  *cPlanID
+}
+
+// A cPlanID is a word of a plan that has an id, and the id.
+type cPlanID struct {
+	word, id uint32
 }
 
 // classes returns the classes of the cClassPer words from the
@@ -122,11 +127,11 @@ func cPlanOf(elem *_type, c bool) *cPlan {
 		}
 	}
 	if pl.nids != 0 {
-		pl.ids = (*uint32)(persistentalloc(pl.nids*4, 4, &memstats.other_sys))
+		pl.ids = (*cPlanID)(persistentalloc(pl.nids*unsafe.Sizeof(cPlanID{}), 4, &memstats.other_sys))
 		n := uintptr(0)
 		for k := uintptr(0); k < words; k++ {
 			if e := pl.word(k); e.want == cTyped || e.union {
-				*(*uint32)(add(unsafe.Pointer(pl.ids), n*4)) = uint32(k)
+				*(*cPlanID)(add(unsafe.Pointer(pl.ids), n*unsafe.Sizeof(cPlanID{}))) = cPlanID{uint32(k), e.id}
 				n++
 			}
 		}
@@ -256,26 +261,46 @@ func cConvFast(a uintptr, elem *_type, load bool) bool {
 	if plan == nil {
 		return false
 	}
-	h, base, size, ok := cHeaderOf(a)
-	if !ok || a-base > size || elem.Size_ > size-(a-base) {
+	// (What cHeaderOf says, without the copies of what it looked up.)
+	he := cHeaderEntOf(a)
+	if he == nil {
 		return false
 	}
-	b := (*cBits)(unsafe.Pointer(h.bits))
-	w, k := (a-h.base)/word, elem.Size_/word
+	hbase, hbits, hspan := he.base, he.bits, he.span
+	var base, size uintptr
+	if he.large {
+		base, size = hbase, atomic.Loaduintptr((*uintptr)(unsafe.Pointer(he.sizes)))
+	} else {
+		i := uintptr(uint64(a-hbase) * uint64(he.divMul) >> 32)
+		base, size = hbase+i*he.elemsize, uintptr(*(*uint16)(unsafe.Pointer(he.sizes + i*2)))
+	}
+	if he.page != a/pageSize {
+		// (Another lookup took its place meanwhile.)
+		return false
+	}
+	if a-base > size || elem.Size_ > size-(a-base) {
+		return false
+	}
+	b := (*cBits)(unsafe.Pointer(hbits))
+	w, k := (a-hbase)/word, elem.Size_/word
 	if a-base == cUnionHeader && cClass(b, w-cUnionHeader/word) == cTyped {
 		// The value of a union value, if the object is one: of
 		// elem, or the conversion is cUnionConv's.
-		ids := (*mspan)(unsafe.Pointer(h.span)).cIDsOf()
+		ids := (*mspan)(unsafe.Pointer(hspan)).cIDsOf()
 		if ids != nil && atomic.Load(ids.word(w-cUnionHeader/word)) == cUnionValueID && (*cUnionHdr)(unsafe.Pointer(base)).typ != elem {
 			return false
 		}
 	}
-	s := (*mspan)(unsafe.Pointer(h.span))
-	if cClassesIn(b, w, min(k, cClassPer)) == 0 {
+	s := (*mspan)(unsafe.Pointer(hspan))
+	first := cClassesIn(b, w, min(k, cClassPer))
+	if first == 0 {
 		// (If a word after these is claimed, cClaimFresh says so.)
 		return !load && cClaimFresh(s, b, w, a, plan)
 	}
-	for j := uintptr(0); j < k; j += cClassPer {
+	if first != *plan.cls {
+		return false
+	}
+	for j := uintptr(cClassPer); j < k; j += cClassPer {
 		if cClassesIn(b, w+j, min(k-j, cClassPer)) != plan.classes(j/cClassPer) {
 			return false
 		}
@@ -285,8 +310,8 @@ func cConvFast(a uintptr, elem *_type, load bool) bool {
 		return false
 	}
 	for n := uintptr(0); n < plan.nids; n++ {
-		j := uintptr(*(*uint32)(add(unsafe.Pointer(plan.ids), n*4)))
-		if atomic.Load(ids.word(w+j)) != plan.word(j).id {
+		e := (*cPlanID)(add(unsafe.Pointer(plan.ids), n*unsafe.Sizeof(cPlanID{})))
+		if atomic.Load(ids.word(w+uintptr(e.word))) != e.id {
 			return false
 		}
 	}
