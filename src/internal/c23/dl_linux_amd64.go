@@ -9,6 +9,7 @@ import (
 	"math"
 	"reflect"
 	"sync"
+	"sync/atomic"
 	"unsafe"
 )
 
@@ -77,17 +78,14 @@ func Dlopen(path *Void, flags int32) *Void {
 	return (*Void)(unsafe.Pointer(h))
 }
 
-// Dlsym is dlsym(3): a C pointer to the function, which the program
-// calls through as it calls any (FuncOf).
+// Dlsym is dlsym(3): the function's address, which the program calls
+// through as it calls any C pointer to a function (FuncOf, nativeFuncAt).
 //
 //go:nocheckptr
 func Dlsym(h, name *Void) *Void {
 	_ = StringAt(name)
 	a := rtDlsym(uintptr(unsafe.Pointer(h)), (*byte)(unsafe.Pointer(addrOf(unsafe.Pointer(name)))))
-	if a == 0 {
-		return nil
-	}
-	return NewFunc(nativeFunc{a})
+	return (*Void)(unsafe.Pointer(a))
 }
 
 // Dlclose is dlclose(3).
@@ -205,17 +203,6 @@ func (p *nativePlan) call(fn uintptr, args []reflect.Value) []reflect.Value {
 		case reflect.Float64:
 			putFloat(math.Float64bits(v.Float()))
 		case reflect.Pointer, reflect.UnsafePointer:
-			if fp, ok := v.Interface().(*Void); ok && fp != nil && funcs.is(unsafe.Pointer(fp), funcType) {
-				// A C pointer to a function: native code calls
-				// through it, which a function of the
-				// program's cannot be called by yet; one that
-				// dlsym gave is its address.
-				if nf2, ok := (*Func)(unsafe.Pointer(fp)).f.(nativeFunc); ok {
-					putInt(nf2.addr)
-					return
-				}
-				panic("c23: a pointer to a function of the program's passed to native code")
-			}
 			putInt(addrOf(v.UnsafePointer()))
 		case reflect.Interface:
 			if v.IsNil() {
@@ -271,3 +258,240 @@ func (p *nativePlan) call(fn uintptr, args []reflect.Value) []reflect.Value {
 //
 //go:noinline
 func keep(args []reflect.Value) {}
+
+// Callbacks: a C pointer to a function of the program's is, here, the
+// address of an entry point that the runtime made for it
+// (runtime.c23NewCallback), by which native code calls it as a C
+// function of its type: the arguments are taken where the convention
+// has them, the function called, and its result put back. So it is one
+// that native code can call wherever it finds it: an argument, a member
+// of a struct (a z_stream's allocator, a table of listeners), what a
+// callback returns. The entry point and the function are kept until the
+// program exits, as is every C function's. A pointer to a function that
+// native code gives (dlsym's, a GetProcAddress's, a member that it fills
+// in) is the function's address, which the program calls through as
+// through any (nativeFuncAt).
+
+// callbackFrame is runtime's cNativeCallbackFrame.
+type callbackFrame struct {
+	ints   [6]uintptr
+	floats [8]uint64
+	stackp uintptr
+	ctxt   uintptr
+	r0, r1 uintptr
+	f0, f1 uint64
+	call   uintptr
+
+	foreignFS, gslot uintptr
+}
+
+//go:linkname rtNewCallback runtime.c23NewCallback
+func rtNewCallback() (id uint32, addr uintptr)
+
+//go:linkname rtCallbackRegion runtime.c23CallbackRegion
+func rtCallbackRegion() (base, size uintptr)
+
+//go:linkname rtSetCallbackHandler runtime.c23SetCallbackHandler
+func rtSetCallbackHandler(handler func(frame unsafe.Pointer))
+
+//go:linkname rtNativeOwned runtime.c23NativeOwned
+func rtNativeOwned(p unsafe.Pointer) bool
+
+const (
+	callbackChunk  = 1 << 10
+	callbackChunks = 1 << 11 // runtime's cNativeMaxCallbacks / callbackChunk
+)
+
+var (
+	callbackBase, callbackSize uintptr
+	callbackLock               sync.Mutex
+	// The Funcs of the entry points, by number.
+	callbackFuncs [callbackChunks]atomic.Pointer[[callbackChunk]*Func]
+	nativePtrs    sync.Map // native code's functions: uintptr -> *Func
+)
+
+func init() {
+	callbackBase, callbackSize = rtCallbackRegion()
+	rtSetCallbackHandler(callback)
+}
+
+// nativeFuncPtr returns the C pointer to fn: its entry point (memory of
+// the runtime's, which only this makes a pointer to).
+//
+//go:nocheckptr
+func nativeFuncPtr(fn *Func) *Void {
+	if callbackBase == 0 {
+		// Before init (a variable of the library's own that is
+		// initialized to a function): as a Go object, which native
+		// code cannot call.
+		return nil
+	}
+	callbackLock.Lock()
+	id, a := rtNewCallback()
+	c := callbackFuncs[id/callbackChunk].Load()
+	if c == nil {
+		c = new([callbackChunk]*Func)
+		callbackFuncs[id/callbackChunk].Store(c)
+	}
+	c[id%callbackChunk] = fn
+	callbackLock.Unlock()
+	return (*Void)(unsafe.Pointer(a))
+}
+
+// callbackFuncAt returns the Func whose entry point p is, or nil.
+func callbackFuncAt(p *Void) *Func {
+	d := Addr(p) - callbackBase
+	if d >= callbackSize || d%32 != 0 {
+		return nil
+	}
+	id := uint32(d / 32)
+	if c := callbackFuncs[id/callbackChunk].Load(); c != nil {
+		return c[id%callbackChunk]
+	}
+	return nil
+}
+
+// nativeFuncAt returns the Func of native code's function at p, if p is
+// an address of native code's. Else nil.
+//
+//go:nocheckptr
+func nativeFuncAt(p *Void) *Func {
+	a := Addr(p)
+	if fn, ok := nativePtrs.Load(a); ok {
+		return fn.(*Func)
+	}
+	if a == 0 || a&(1<<54|1<<55) != 0 || !rtNativeOwned(unsafe.Pointer(a)) {
+		// (A pointer that C made of an integer is not one to call.)
+		return nil
+	}
+	fn := &Func{f: nativeFunc{a}}
+	actual, _ := nativePtrs.LoadOrStore(a, fn)
+	return actual.(*Func)
+}
+
+// callbackPlans are how the functions are called back: *Func -> *callbackPlan.
+var callbackPlans sync.Map
+
+// callback is what native code that calls an entry point calls.
+func callback(frame unsafe.Pointer) {
+	f := (*callbackFrame)(frame)
+	id := uint32(f.ctxt)
+	fn := callbackFuncs[id/callbackChunk].Load()[id%callbackChunk]
+	plan, ok := callbackPlans.Load(fn)
+	if !ok {
+		plan, _ = callbackPlans.LoadOrStore(fn, callbackPlanOf(fn.f))
+	}
+	plan.(*callbackPlan).run(f)
+}
+
+// A callbackPlan is how a function of the program's is called back.
+type callbackPlan struct {
+	fn     reflect.Value
+	params []reflect.Type
+	result reflect.Type // or nil
+}
+
+func callbackPlanOf(f any) *callbackPlan {
+	if nf, ok := f.(nativeFunc); ok {
+		panic(fmt.Sprintf("c23: native code calls the program's descriptor of its function at %#x", nf.addr))
+	}
+	v := reflect.ValueOf(f)
+	t := v.Type()
+	if t.IsVariadic() {
+		panic(fmt.Sprintf("c23: native code calls a variadic function (%v)", t))
+	}
+	p := &callbackPlan{fn: v}
+	for i := 0; i < t.NumIn(); i++ {
+		p.params = append(p.params, t.In(i))
+	}
+	if t.NumOut() > 1 {
+		panic(fmt.Sprintf("c23: native code calls a function of type %v", t))
+	}
+	if t.NumOut() == 1 {
+		p.result = t.Out(0)
+	}
+	return p
+}
+
+// run calls the function with the arguments of f, and puts its result
+// in f.
+//
+//go:nocheckptr
+func (p *callbackPlan) run(f *callbackFrame) {
+	ni, nf, ns := 0, 0, 0
+	stack := func() uintptr {
+		v := *(*uintptr)(unsafe.Pointer(f.stackp + uintptr(ns)*8))
+		ns++
+		return v
+	}
+	getInt := func() uintptr {
+		if ni < len(f.ints) {
+			ni++
+			return f.ints[ni-1]
+		}
+		return stack()
+	}
+	getFloat := func() uint64 {
+		if nf < len(f.floats) {
+			nf++
+			return f.floats[nf-1]
+		}
+		return uint64(stack())
+	}
+	args := make([]reflect.Value, len(p.params))
+	for i, t := range p.params {
+		v := reflect.New(t).Elem()
+		switch t.Kind() {
+		case reflect.Int8:
+			v.SetInt(int64(int8(getInt())))
+		case reflect.Int16:
+			v.SetInt(int64(int16(getInt())))
+		case reflect.Int32:
+			v.SetInt(int64(int32(getInt())))
+		case reflect.Int, reflect.Int64:
+			v.SetInt(int64(getInt()))
+		case reflect.Uint8:
+			v.SetUint(uint64(uint8(getInt())))
+		case reflect.Uint16:
+			v.SetUint(uint64(uint16(getInt())))
+		case reflect.Uint32:
+			v.SetUint(uint64(uint32(getInt())))
+		case reflect.Uint, reflect.Uint64, reflect.Uintptr:
+			v.SetUint(uint64(getInt()))
+		case reflect.Bool:
+			v.SetBool(getInt()&0xff != 0)
+		case reflect.Float32:
+			v.SetFloat(float64(math.Float32frombits(uint32(getFloat()))))
+		case reflect.Float64:
+			v.SetFloat(math.Float64frombits(getFloat()))
+		case reflect.Pointer, reflect.UnsafePointer:
+			*(*uintptr)(v.Addr().UnsafePointer()) = getInt()
+		default:
+			panic(fmt.Sprintf("c23: native code calls back with a %v (%v)", t, p.fn.Type()))
+		}
+		args[i] = v
+	}
+	out := p.fn.Call(args)
+	if p.result == nil {
+		return
+	}
+	r := out[0]
+	switch r.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		f.r0 = uintptr(r.Int())
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		f.r0 = uintptr(r.Uint())
+	case reflect.Bool:
+		if r.Bool() {
+			f.r0 = 1
+		}
+	case reflect.Float32:
+		f.f0 = uint64(math.Float32bits(float32(r.Float())))
+	case reflect.Float64:
+		f.f0 = math.Float64bits(r.Float())
+	case reflect.Pointer, reflect.UnsafePointer:
+		f.r0 = addrOf(r.UnsafePointer())
+	default:
+		panic(fmt.Sprintf("c23: a function given to native code returns a %v (%v)", p.result, p.fn.Type()))
+	}
+}

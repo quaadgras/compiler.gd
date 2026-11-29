@@ -8,3 +8,6 @@ package runtime
 
 // cNativeExtent: there is no native code but the program's here.
 func cNativeExtent(a uintptr) (after uintptr, ok bool) { return 0, false }
+
+// cNativeStackBounds: there are no native stacks here.
+func cNativeStackBounds(mp *m, sp uintptr) (lo, hi uintptr, ok bool) { return 0, 0, false }

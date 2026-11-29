@@ -758,18 +758,62 @@ dlopen, dlsym, dlclose and dlerror are the runtime's
   runtime/cgo started and that ended kept new ones from starting).
 
 C that cc compiles calls them as it calls any function through a
-pointer (`internal/c23/dl_linux_amd64.go`). `dlsym` returns a C pointer
-to a `Func` that holds a `nativeFunc`, the address, and `FuncOf[F]`, the
-call through a pointer, makes once for the address and the call's type
-F a function that puts F's arguments where the convention has them:
+pointer (`internal/c23/dl_linux_amd64.go`). `dlsym` returns the
+function's address, and `FuncOf[F]`, the call through a pointer, finds
+for an address of native code's a `Func` that holds a `nativeFunc`
+(`nativeFuncAt`), and makes once for the address and the call's type F
+a function that puts F's arguments where the convention has them:
 integers, booleans and pointers (their address, without the bits that no
 address has) in the integer registers, floats in the vector ones, the
 rest on the stack, a variadic call's floats as doubles and AL set; and
-the result back as F's. A pointer that dlsym gave, passed to native
-code, is its address. Not yet: structs by value, and a pointer to a
-function of the program's passed to native code, which would have to be
-callable from it (a callback). `dlerror`'s message is copied into C's
-memory. `testdata/native` is compared with gcc, in a static program and
+the result back as F's. Not yet: structs by value. `dlerror`'s message
+is copied into C's memory.
+
+Native code calls the program's functions back (a comparison for
+qsort, a z_stream's allocator, a Wayland listener, an audio thread's
+body). So that it can call one wherever it finds the pointer (an
+argument, a member of a struct, what a callback returns), a C pointer
+to a function of the program's is, on linux/amd64, the address of an
+entry point that the runtime made for it (`NewFunc`, `nativeFuncPtr`):
+32 bytes of machine code, made at run time a batch at a time, since
+there is no C compiler to make them before, that load the entry point's
+number and jump to `cNativeCallbackEntry` (`runtime/cnative.go`,
+`cnative_amd64.s`). `funcAt` takes the number back from the address
+and finds the `Func`. The entry points are in a range that the runtime
+reserves and counts as its own: C can call through a pointer to one but
+not read it or count from it to another. The entry keeps what C's
+callee keeps, puts the arguments in a frame, puts Go's FS and signal
+mask back if the call it is in changed them, and calls `cgocallback`, as
+cgo's `crosscall2` does. The function then runs on the goroutine that
+made the call of native code (as if back from a system call,
+`cgocallbackg`), with the arguments taken from where the convention
+has them for the function's Go type (`callbackPlan`). An entry point
+and its function are kept until the program exits, like every C
+function.
+
+The entry knows by the stack pointer alone which call of native code it
+is in, before it can look at anything of Go's: the native stacks of all
+the Ms are one reserved range, 8 MB each. At the top of each is the
+record of the calls that the M is in, their frames copied there from
+the goroutine's stack, which a callback may move, and the innermost one.
+A call of native code made by a callback goes on below it, on the same
+native stack, which is the M's g0 stack meanwhile
+(`callbackUpdateSystemStack`).
+
+A thread that native code made (pthread_create's, a library's worker)
+is on no native stack of Go's. `cgocallback` gives it an extra M for the
+callback (`needm`) and takes the M back after (`dropm`), as it does C's
+threads with cgo. Without cgo there are extra Ms once a callback is
+made, as on Windows. The thread's FS is the borrowed libc's, where Go's g
+is not, so the entry points FS at a word of its own frame, which needm
+puts the M's g0 in, and puts the libc's back after. The thread's
+signals stay as native code left them: blocked if it was made in a call
+of native code, which blocks them.
+
+What is passed to native code is not on a goroutine's stack: an
+argument of a call through a pointer escapes, so the compiler puts it on
+the heap, and a callback that moves the stack moves nothing that native
+code has. `testdata/native` is compared with gcc, in a static program and
 in one with cgo (`TestNative`).
 
 What native code gives a pointer to (a string of a library's, a

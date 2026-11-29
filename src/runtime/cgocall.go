@@ -243,6 +243,16 @@ func cgocall(fn, arg unsafe.Pointer) int32 {
 func callbackUpdateSystemStack(mp *m, sp uintptr, signal bool) {
 	g0 := mp.g0
 
+	if lo, hi, ok := cNativeStackBounds(mp, sp); ok && !signal {
+		// Native code that a call of the program's made calls back,
+		// on the M's native stack (cnative.go): what runs on g0 meanwhile
+		// is there. cgocallbackg puts the bounds back after.
+		g0.stack = stack{lo, hi}
+		g0.stackguard0 = lo + stackGuard
+		g0.stackguard1 = g0.stackguard0
+		return
+	}
+
 	if !mp.isextra {
 		// We allocated the stack for standard Ms. Don't replace the
 		// stack bounds with estimated ones when we already initialized

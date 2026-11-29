@@ -62,6 +62,9 @@ var funcType = abi.TypeFor[Func]()
 func NewFunc(f any) *Void {
 	p := (*Func)(newObject(funcType))
 	p.f = f
+	if q := nativeFuncPtr(p); q != nil {
+		return q
+	}
 	return seal(unsafe.Pointer(p))
 }
 
@@ -127,7 +130,15 @@ var funcs seen
 //
 //go:nocheckptr
 func funcAt(p *Void) *Func {
-	fn := (*Func)(unseal(&funcs, p, funcType))
+	fn := callbackFuncAt(p)
+	if fn == nil {
+		fn = (*Func)(unseal(&funcs, p, funcType))
+	}
+	if fn == nil {
+		// A pointer that native code gave (what a library's
+		// GetProcAddress returns, a member that it filled in).
+		fn = nativeFuncAt(p)
+	}
 	if fn == nil {
 		RaiseFault("call through a pointer that is not to a function", uintptr(unsafe.Pointer(p)))
 	}

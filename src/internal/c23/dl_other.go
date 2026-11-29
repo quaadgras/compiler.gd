@@ -28,3 +28,7 @@ func Dlerror() *Void {
 func nativeAs[F any](nf nativeFunc) F {
 	panic("c23: no native code on this platform")
 }
+
+func nativeFuncAt(p *Void) *Func   { return nil }
+func callbackFuncAt(p *Void) *Func { return nil }
+func nativeFuncPtr(fn *Func) *Void { return nil }

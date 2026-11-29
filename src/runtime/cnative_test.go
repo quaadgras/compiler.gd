@@ -122,3 +122,65 @@ func TestCNativeExtent(t *testing.T) {
 	}
 	runtime.KeepAlive(b)
 }
+
+// applyCode is, compiled:
+//
+//	long apply(long (*fn)(long, long), long a, long b) { return fn(a, b) + 1; }
+var applyCode = []byte{
+	0x48, 0x83, 0xec, 0x08, // sub $8, %rsp
+	0x48, 0x89, 0xf8, // mov %rdi, %rax
+	0x48, 0x89, 0xf7, // mov %rsi, %rdi
+	0x48, 0x89, 0xd6, // mov %rdx, %rsi
+	0xff, 0xd0, // call *%rax
+	0x48, 0x83, 0xc0, 0x01, // add $1, %rax
+	0x48, 0x83, 0xc4, 0x08, // add $8, %rsp
+	0xc3, // ret
+}
+
+//go:noinline
+func growNative(n int) int {
+	var pad [256]byte
+	if n == 0 {
+		return int(pad[0])
+	}
+	return growNative(n-1) + int(pad[n%256])
+}
+
+// TestCNativeCallback: native code calls a function of the program's
+// back, on the goroutine, which may grow its stack, collect, and call
+// native code that calls back in turn.
+func TestCNativeCallback(t *testing.T) {
+	apply := runtime.JITCode(applyCode)
+	var depth int
+	var cb uintptr
+	cb = runtime.CNewCallback(func(a [6]uintptr) uintptr {
+		growNative(100)
+		runtime.GC()
+		if depth < 3 {
+			depth++
+			r, _, _ := runtime.CNativeCall(apply, []uintptr{cb, a[0], a[1]}, nil, nil, 0)
+			depth--
+			return r
+		}
+		return a[0] * a[1]
+	})
+	r, _, _ := runtime.CNativeCall(apply, []uintptr{cb, 6, 7}, nil, nil, 0)
+	if r != 6*7+4 {
+		t.Errorf("apply(cb, 6, 7) = %d, want %d", r, 6*7+4)
+	}
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		simple := runtime.CNewCallback(func(a [6]uintptr) uintptr { return a[0] + a[1] })
+		go func() {
+			defer wg.Done()
+			for j := 0; j < 200; j++ {
+				if r, _, _ := runtime.CNativeCall(apply, []uintptr{simple, uintptr(i), uintptr(j)}, nil, nil, 0); r != uintptr(i+j+1) {
+					t.Errorf("apply(simple, %d, %d) = %d", i, j, r)
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+}

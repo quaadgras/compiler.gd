@@ -111,3 +111,136 @@ done:
 	POPQ	BX
 	POPQ	BP
 	RET
+
+// cNativeCallbackEntry is where the entry points that c23NewCallback
+// makes jump to, with the callback's number in R11: native code called
+// them as C calls, by the System V convention. It keeps what C's callee
+// keeps, puts the arguments in a cNativeCallbackFrame, gives Go's FS and
+// signal mask back if the call that it is in changed them, and calls
+// cgocallback with cNativeCallbackGo; then the same back, with the
+// results.
+//
+// The frame: cgocallback's arguments at 0(SP), the callback's frame at
+// 32(SP), 184 bytes.
+TEXT runtime·cNativeCallbackEntry(SB),NOSPLIT|NOFRAME,$0
+	PUSHQ	BP
+	MOVQ	SP, BP
+	PUSHQ	BX
+	PUSHQ	R12
+	PUSHQ	R13
+	PUSHQ	R14
+	PUSHQ	R15
+	SUBQ	$216, SP
+	MOVQ	DI, (32+cNativeCallbackFrame_ints+0)(SP)
+	MOVQ	SI, (32+cNativeCallbackFrame_ints+8)(SP)
+	MOVQ	DX, (32+cNativeCallbackFrame_ints+16)(SP)
+	MOVQ	CX, (32+cNativeCallbackFrame_ints+24)(SP)
+	MOVQ	R8, (32+cNativeCallbackFrame_ints+32)(SP)
+	MOVQ	R9, (32+cNativeCallbackFrame_ints+40)(SP)
+	MOVQ	X0, (32+cNativeCallbackFrame_floats+0)(SP)
+	MOVQ	X1, (32+cNativeCallbackFrame_floats+8)(SP)
+	MOVQ	X2, (32+cNativeCallbackFrame_floats+16)(SP)
+	MOVQ	X3, (32+cNativeCallbackFrame_floats+24)(SP)
+	MOVQ	X4, (32+cNativeCallbackFrame_floats+32)(SP)
+	MOVQ	X5, (32+cNativeCallbackFrame_floats+40)(SP)
+	MOVQ	X6, (32+cNativeCallbackFrame_floats+48)(SP)
+	MOVQ	X7, (32+cNativeCallbackFrame_floats+56)(SP)
+	LEAQ	16(BP), AX
+	MOVQ	AX, (32+cNativeCallbackFrame_stackp)(SP)
+	MOVQ	R11, (32+cNativeCallbackFrame_ctxt)(SP)
+	MOVQ	$0, (32+cNativeCallbackFrame_r0)(SP)
+	MOVQ	$0, (32+cNativeCallbackFrame_r1)(SP)
+	MOVQ	$0, (32+cNativeCallbackFrame_f0)(SP)
+	MOVQ	$0, (32+cNativeCallbackFrame_f1)(SP)
+	MOVQ	$0, (32+cNativeCallbackFrame_call)(SP)
+	MOVQ	$0, (32+cNativeCallbackFrame_foreignFS)(SP)
+	MOVQ	$0, (32+cNativeCallbackFrame_gslot)(SP)
+
+	// The native stack that this is on, if one: the call of the
+	// M's that it is in is at its top (cNativeTop.cur).
+	MOVQ	SP, AX
+	SUBQ	runtime·cNativeRegionLo(SB), AX
+	CMPQ	AX, runtime·cNativeRegionSize(SB)
+	JAE	other
+	SHRQ	$const_cNativeStackShift, AX
+	INCQ	AX
+	SHLQ	$const_cNativeStackShift, AX
+	ADDQ	runtime·cNativeRegionLo(SB), AX
+	MOVQ	-8(AX), R12
+	TESTQ	R12, R12
+	JZ	other
+	MOVQ	R12, (32+cNativeCallbackFrame_call)(SP)
+	CMPQ	cNativeFrame_foreign(R12), $0
+	JEQ	call
+	MOVQ	$0x1002, DI		// ARCH_SET_FS: Go's
+	MOVQ	cNativeFrame_gofs(R12), SI
+	MOVQ	$158, AX		// arch_prctl
+	SYSCALL
+	MOVQ	$2, DI			// SIG_SETMASK: as before the call
+	LEAQ	cNativeFrame_sigold(R12), SI
+	MOVQ	$0, DX
+	MOVQ	$8, R10
+	MOVQ	$14, AX			// rt_sigprocmask
+	SYSCALL
+	JMP	call
+
+other:
+	// A thread that native code made, which cgocallback gives an M.
+	// With cgo's, its FS is its libc's, which has Go's g. Without,
+	// Go's FS is the gslot of the frame meanwhile, with no g in it.
+	CMPB	runtime·iscgo(SB), $0
+	JNE	call
+	MOVQ	$0x1003, DI		// ARCH_GET_FS
+	LEAQ	(32+cNativeCallbackFrame_foreignFS)(SP), SI
+	MOVQ	$158, AX
+	SYSCALL
+	MOVQ	$0x1002, DI		// ARCH_SET_FS: after the g
+	LEAQ	(32+cNativeCallbackFrame_gslot+8)(SP), SI
+	MOVQ	$158, AX
+	SYSCALL
+
+call:
+	MOVQ	$runtime·cNativeCallbackGo<ABIInternal>(SB), AX
+	MOVQ	AX, 0(SP)
+	LEAQ	32(SP), AX
+	MOVQ	AX, 8(SP)
+	MOVQ	$0, 16(SP)
+	CALL	runtime·cgocallback(SB)
+
+	MOVQ	(32+cNativeCallbackFrame_foreignFS)(SP), SI
+	TESTQ	SI, SI
+	JZ	incall
+	MOVQ	$0x1002, DI		// ARCH_SET_FS: the thread's libc's
+	MOVQ	$158, AX
+	SYSCALL
+	JMP	results
+incall:
+	MOVQ	(32+cNativeCallbackFrame_call)(SP), R12
+	TESTQ	R12, R12
+	JZ	results
+	CMPQ	cNativeFrame_foreign(R12), $0
+	JEQ	results
+	MOVQ	$0, DI			// SIG_BLOCK
+	LEAQ	cNativeFrame_sigblock(R12), SI
+	MOVQ	$0, DX
+	MOVQ	$8, R10
+	MOVQ	$14, AX
+	SYSCALL
+	MOVQ	$0x1002, DI		// ARCH_SET_FS: the call's
+	MOVQ	cNativeFrame_tls(R12), SI
+	MOVQ	$158, AX
+	SYSCALL
+
+results:
+	MOVQ	(32+cNativeCallbackFrame_r0)(SP), AX
+	MOVQ	(32+cNativeCallbackFrame_r1)(SP), DX
+	MOVQ	(32+cNativeCallbackFrame_f0)(SP), X0
+	MOVQ	(32+cNativeCallbackFrame_f1)(SP), X1
+	ADDQ	$216, SP
+	POPQ	R15
+	POPQ	R14
+	POPQ	R13
+	POPQ	R12
+	POPQ	BX
+	POPQ	BP
+	RET

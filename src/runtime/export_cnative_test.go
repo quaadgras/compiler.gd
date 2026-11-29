@@ -99,3 +99,31 @@ func NativeMapping(pages uintptr) (p unsafe.Pointer, pageSize uintptr) {
 
 // C23Extent is c23Extent (cextent.go).
 func C23Extent(p unsafe.Pointer) (before, after uintptr, ok bool) { return c23Extent(p) }
+
+// CNewCallback returns an entry point by which native code calls fn
+// with its integer arguments, which returns the integer result. (The
+// test's handler: in a program of cmd/cc's, internal/c23's.)
+func CNewCallback(fn func(ints [6]uintptr) uintptr) uintptr {
+	lock(&testCallbacks.lock)
+	defer unlock(&testCallbacks.lock)
+	if testCallbacks.fns == nil {
+		testCallbacks.fns = map[uint32]func([6]uintptr) uintptr{}
+		c23SetCallbackHandler(testCallback)
+	}
+	id, p := c23NewCallback()
+	testCallbacks.fns[id] = fn
+	return p
+}
+
+var testCallbacks struct {
+	lock mutex
+	fns  map[uint32]func(ints [6]uintptr) uintptr
+}
+
+func testCallback(frame unsafe.Pointer) {
+	f := (*cNativeCallbackFrame)(frame)
+	lock(&testCallbacks.lock)
+	fn := testCallbacks.fns[uint32(f.ctxt)]
+	unlock(&testCallbacks.lock)
+	f.r0 = fn(f.ints)
+}
