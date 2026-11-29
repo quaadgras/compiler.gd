@@ -1414,15 +1414,15 @@ func cRevive(p unsafe.Pointer) unsafe.Pointer {
 	return p
 }
 
-// cMoveBounds stops the program if the n bytes at a, which memcpy or
+// cMoveBounds stops the program if the n bytes at p, which memcpy or
 // memset is given, are not in one object. It returns the span of the
 // object, if it is one of the heap.
 //
-// It does not grow the stack before it has looked a up there, which
-// would leave a an address of the old one (cObjectOf).
-//
-//go:nosplit
-func cMoveBounds(a, n uintptr) *mspan {
+// (p is a pointer, not its address: a stack that is copied as the
+// function is entered moves it. Its address is looked up in the stack
+// by what does not grow it, cObjectOf.)
+func cMoveBounds(p unsafe.Pointer, n uintptr) *mspan {
+	a := uintptr(p)
 	if a < minLegalPointer || a&(cPoison|cEnd) != 0 {
 		return nil // the copy faults
 	}
@@ -1607,8 +1607,8 @@ func c23Memmove(dst, src unsafe.Pointer, n uintptr) {
 	if cMoveFast(uintptr(dst), uintptr(src), n) {
 		return
 	}
-	ds := cMoveBounds(uintptr(dst), n)
-	ss := cMoveBounds(uintptr(src), n)
+	ds := cMoveBounds(dst, n)
+	ss := cMoveBounds(src, n)
 	// (Nothing to ask where no word that is copied to holds a
 	// pointer: bytes, and words that take the claims of what is
 	// copied.)
@@ -1791,7 +1791,7 @@ func c23Memset(dst unsafe.Pointer, c byte, n uintptr) {
 	dst = cRevive(dst)
 	d := uintptr(dst)
 	poison := false
-	if ds := cMoveBounds(d, n); ds != nil && cMovePtrs(ds, d, n) && cByteOver(d, n) {
+	if ds := cMoveBounds(dst, n); ds != nil && cMovePtrs(ds, d, n) && cByteOver(d, n) {
 		wlo, whi := alignUp(d, word), alignDown(d+n, word)
 		switch {
 		case wlo >= whi:

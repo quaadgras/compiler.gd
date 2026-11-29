@@ -162,6 +162,7 @@ var wantIntrinsics = map[testIntrinsicKey]struct{}{
 	{"amd64", "math/bits", "TrailingZeros64"}:                          struct{}{},
 	{"amd64", "math/bits", "TrailingZeros8"}:                           struct{}{},
 	{"amd64", "runtime", "c23slow"}:                                    struct{}{},
+	{"amd64", "runtime", "checkptrArithmeticC1"}:                       struct{}{},
 	{"amd64", "runtime", "KeepAlive"}:                                  struct{}{},
 	{"amd64", "internal/abi", "NoEscape"}:                              struct{}{},
 	{"amd64", "runtime", "slicebytetostringtmp"}:                       struct{}{},

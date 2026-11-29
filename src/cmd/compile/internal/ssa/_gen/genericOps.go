@@ -632,7 +632,7 @@ var genericOps = []opData{
 	{name: "C23KeepArith", argLength: 3},
 	{name: "C23KeepConvLoad", argLength: 4},
 
-	{name: "KeepAlive", argLength: 2, typ: "Mem", zeroWidth: true},                  // arg[0] is a value that must be kept alive until this mark.  arg[1]=mem, returns mem
+	{name: "KeepAlive", argLength: 2, typ: "Mem", zeroWidth: true}, // arg[0] is a value that must be kept alive until this mark.  arg[1]=mem, returns mem
 
 	// InlMark marks the start of an inlined function body. Its AuxInt field
 	// distinguishes which entry in the local inline tree it is marking.
