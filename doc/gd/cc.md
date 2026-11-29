@@ -769,9 +769,29 @@ the result back as F's. A pointer that dlsym gave, passed to native
 code, is its address. Not yet: structs by value, and a pointer to a
 function of the program's passed to native code, which would have to be
 callable from it (a callback). `dlerror`'s message is copied into C's
-memory. What native code returns a pointer to is its own memory, which
-the checks do not know yet. `testdata/native` is compared with gcc, in a
-static program and in one with cgo (`TestNative`).
+memory. `testdata/native` is compared with gcc, in a static program and
+in one with cgo (`TestNative`).
+
+What native code gives a pointer to (a string of a library's, a
+`z_stream`'s `msg`, a mapped buffer, an out parameter) is its own
+memory, in nothing of Go's: no object of the heap, no variable of a
+stack or the program's data, nothing that the runtime asked the system
+for (`rtMemOwned`), not the shadow (`cNativeOwned`, `runtime/rtmem.go`).
+Only native code can have given C a pointer with such an address, since
+one made from an integer is poisoned. The runtime is told of no bounds
+of it, so it takes those of the mapping that the address is in, which
+the kernel knows (`ioctl(PROCMAP_QUERY)` on `/proc/self/maps`, Linux
+6.11; before that, the page): the bytes from the address to the end of
+the mapping, or to the first that are Go's, since the kernel joins
+mappings that meet (`cNativeExtent`, `rtMemNext`). An address that is
+not mapped, or not readable (a guard page), is no object. So C given a
+native pointer can read and write what native code could, but not go
+through it to Go's memory or off its mapping. That is coarser than an
+object: a pointer into a library's heap is to all of its arena. Exact
+bounds would come from each API's contract (`glMapBufferRange` maps the
+length it is given, `pa_stream_begin_write` says how much in an out
+parameter), kept as objects that the API's release call ends, as
+Fil-C's libc does for system calls; that is for when Godot needs it.
 
 ## What Go may rely on, with no checks
 

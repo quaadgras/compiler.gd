@@ -90,6 +90,52 @@ func rtMemRemove(p unsafe.Pointer, n uintptr) {
 	}
 }
 
+// cNativeOwned reports whether a is an address of memory that native
+// code owns: what a library that was loaded allocated, its data, what
+// the system mapped for it. It is in nothing of Go's: no object of the
+// heap, no variable of a stack or the program's data, nothing that the
+// runtime keeps for itself, not the shadow. A pointer of C's can only
+// have such an address if native code gave it (one made from an
+// integer is poisoned). Its bounds are its mapping's (cNativeExtent).
+func cNativeOwned(a uintptr) bool {
+	if a < minLegalPointer || uint64(a) >= 1<<47 {
+		return false
+	}
+	if uint64(a)-cShadowBase < cShadowBytes {
+		return false
+	}
+	if _, _, kind := cObjectOf(a); kind != cObjNone {
+		return false
+	}
+	return !rtMemOwned(a) && !rtMem.full.Load()
+}
+
+// rtMemNext returns the first address from a to end that is Go's (as
+// rtMemOwned has it), or end.
+func rtMemNext(a, end uintptr) uintptr {
+	if uint64(a) < cShadowBase+cShadowBytes && cShadowBase < uint64(end) {
+		end = max(a, uintptr(cShadowBase))
+	}
+	for datap := &firstmoduledata; datap != nil; datap = datap.next {
+		if datap.etext < end && a < datap.end {
+			end = max(a, datap.etext)
+		}
+	}
+	n := min(rtMem.n.Load(), uint32(len(rtMem.r)))
+	for i := uint32(0); i < n; i++ {
+		if lo, hi := rtMem.r[i].lo.Load(), rtMem.r[i].hi.Load(); lo < end && a < hi {
+			end = max(a, lo)
+		}
+	}
+	for h := alignDown(a, heapArenaBytes); h < end; h += heapArenaBytes {
+		if heapArenaOf(h) != nil {
+			end = max(a, h)
+			break
+		}
+	}
+	return end
+}
+
 // rtMemOwned reports whether a is an address of memory that the runtime
 // keeps for itself, or of the program's own tables and data: not of an
 // object of the heap that is allocated, nor of a variable, which the

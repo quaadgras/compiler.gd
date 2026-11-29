@@ -98,3 +98,27 @@ func TestCNativeCallConcurrent(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// TestCNativeExtent: a pointer to native memory is to the bytes of its
+// mapping, from where it points on; Go's memory is not native memory.
+func TestCNativeExtent(t *testing.T) {
+	p, page := runtime.NativeMapping(3)
+	for _, off := range []uintptr{0, 1, page + 7, 3*page - 1} {
+		_, after, ok := runtime.C23Extent(unsafe.Add(p, off))
+		if !ok || after != 3*page-off {
+			t.Errorf("at %d of a mapping of %d: after %d, %v; want %d", off, 3*page, after, ok, 3*page-off)
+		}
+	}
+	if _, _, ok := runtime.C23Extent(unsafe.Add(p, -1)); ok {
+		t.Errorf("a page that cannot be read is native memory")
+	}
+	if _, _, ok := runtime.C23Extent(unsafe.Add(p, 3*page)); ok {
+		t.Errorf("a page that cannot be read is native memory")
+	}
+	// Of the heap: a span that is no object of C's is not native memory.
+	b := make([]byte, 64)
+	if _, after, ok := runtime.C23Extent(unsafe.Pointer(&b[0])); ok && after > 64 {
+		t.Errorf("a Go object of 64 bytes has %d", after)
+	}
+	runtime.KeepAlive(b)
+}

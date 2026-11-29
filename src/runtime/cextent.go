@@ -97,6 +97,12 @@ func c23Extent1(p unsafe.Pointer) (before, after uintptr, ok bool) {
 	if base, size, kind := cObjectOf(a); kind == cObjData && size != 0 {
 		return a - base, size - (a - base), true
 	}
+	if cNativeOwned(a) {
+		// Memory of native code's: as far as its mapping goes.
+		if after, ok := cNativeExtent(a); ok {
+			return 0, after, true
+		}
+	}
 	return 0, 0, false
 }
 

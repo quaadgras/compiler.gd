@@ -82,3 +82,20 @@ func CallForeign(fn uintptr, ints ...uintptr) uintptr {
 	c23NativeCall(&f)
 	return f.r0
 }
+
+// NativeMapping maps pages bytes of native memory (not the runtime's)
+// with a page that cannot be read on either side, and returns the first
+// byte after the one before.
+func NativeMapping(pages uintptr) (p unsafe.Pointer, pageSize uintptr) {
+	n := (pages + 2) * physPageSize
+	q, err := mmap(nil, n, _PROT_READ|_PROT_WRITE, _MAP_ANON|_MAP_PRIVATE, -1, 0)
+	if err != 0 {
+		panic("mmap")
+	}
+	mprotect(q, physPageSize, _PROT_NONE)
+	mprotect(unsafe.Add(q, n-physPageSize), physPageSize, _PROT_NONE)
+	return unsafe.Add(q, physPageSize), physPageSize
+}
+
+// C23Extent is c23Extent (cextent.go).
+func C23Extent(p unsafe.Pointer) (before, after uintptr, ok bool) { return c23Extent(p) }
