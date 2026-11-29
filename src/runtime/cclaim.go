@@ -283,7 +283,7 @@ func cClaim(s *mspan, i, p uintptr, elem *_type, n uintptr, load, c bool) {
 		w := (a - sbase) / word
 		want, id := uint32(cScalar), uint32(0)
 		if plan != nil {
-			e := &plan.words[(a-p)%elem.Size_/word]
+			e := plan.word((a - p) % elem.Size_ / word)
 			want, id = e.want, e.id
 			if e.union {
 				ids := s.cIDsOf()
