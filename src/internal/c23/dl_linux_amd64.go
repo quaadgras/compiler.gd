@@ -109,17 +109,16 @@ func Dlerror() *Void {
 	return CString(string(unsafe.Slice(p, n)))
 }
 
-// nativeAs returns the function of type F that calls nf.
-func nativeAs[F any](nf nativeFunc) F {
-	t := reflect.TypeFor[F]()
+// nativeAs returns the function of type t that calls nf.
+func nativeAs(nf nativeFunc, t reflect.Type) any {
 	key := nativeKey{nf.addr, t}
 	if f, ok := nativeFuncs.Load(key); ok {
-		return f.(F)
+		return f
 	}
 	plan := planOf(t)
 	f := reflect.MakeFunc(t, func(args []reflect.Value) []reflect.Value {
 		return plan.call(nf.addr, args)
-	}).Interface().(F)
+	}).Interface()
 	nativeFuncs.Store(key, f)
 	return f
 }

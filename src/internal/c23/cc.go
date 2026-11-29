@@ -146,35 +146,50 @@ func funcAt(p *Void) *Func {
 }
 
 // FuncOf returns the Go function of type F that p points to, which a
-// call through a C function pointer calls.
+// call through a C function pointer calls. What is not of type F is made
+// one by funcAs, which is not generic: a program has a FuncOf for each
+// type of the pointers that it calls through (Godot's, two thousand).
+// It is not inlined, either: a copy at each of a program's calls through
+// a pointer would be most of the size of each.
+//
+//go:noinline
 func FuncOf[F any](p *Void) F {
 	fn := funcAt(p)
-	f, ok := fn.f.(F)
-	if !ok {
-		if nf, ok := fn.f.(nativeFunc); ok {
-			return nativeAs[F](nf)
-		}
-		if g, ok := adapt[F](fn.f); ok {
-			return g
-		}
-		var z F
-		RaiseFault(fmt.Sprintf("call of a %T through a pointer to a function of type %T", fn.f, z), Addr(p))
+	if f, ok := fn.f.(F); ok {
+		return f
 	}
-	return f
+	return funcAs(fn, p, (*F)(nil)).(F)
 }
 
-// adapt makes f callable as an F where C allows the call, with a
-// function or a pointer type without a prototype on one side: the
-// arguments (as ...any, or each) are converted to f's parameters.
-func adapt[F any](f any) (F, bool) {
-	var z F
-	ft, fv := reflect.TypeFor[F](), reflect.ValueOf(f)
+// funcAs returns fn's function as one of the type that like, a nil
+// pointer, points to: a call of native code's, or one that C allows with
+// a function or a pointer type without a prototype on one side.
+//
+//go:noinline
+func funcAs(fn *Func, p *Void, like any) any {
+	ft := reflect.TypeOf(like).Elem()
+	if nf, ok := fn.f.(nativeFunc); ok {
+		return nativeAs(nf, ft)
+	}
+	if g, ok := adapt(fn.f, ft); ok {
+		return g
+	}
+	RaiseFault(fmt.Sprintf("call of a %T through a pointer to a function of type %v", fn.f, ft), Addr(p))
+	return nil
+}
+
+// adapt makes f callable as a function of type ft where C allows the
+// call, with a function or a pointer type without a prototype on one
+// side: the arguments (as ...any, or each) are converted to f's
+// parameters.
+func adapt(f any, ft reflect.Type) (any, bool) {
+	fv := reflect.ValueOf(f)
 	gt := fv.Type()
 	anyArgs := reflect.TypeFor[[]any]()
 	fLoose := ft.IsVariadic() && ft.NumIn() == 1 && ft.In(0) == anyArgs
 	gLoose := gt.IsVariadic() && gt.NumIn() == 1 && gt.In(0) == anyArgs
 	if !fLoose && !gLoose || ft.NumOut() != gt.NumOut() || gt.NumOut() == 1 && !convertible(gt.Out(0), ft.Out(0)) {
-		return z, false
+		return nil, false
 	}
 	g := reflect.MakeFunc(ft, func(in []reflect.Value) []reflect.Value {
 		// The arguments, as values.
@@ -226,7 +241,7 @@ func adapt[F any](f any) (F, bool) {
 		}
 		return out
 	})
-	return g.Interface().(F), true
+	return g.Interface(), true
 }
 
 func convertible(a, b reflect.Type) bool {

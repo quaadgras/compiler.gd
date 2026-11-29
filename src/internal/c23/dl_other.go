@@ -6,7 +6,10 @@
 
 package c23
 
-import "sync"
+import (
+	"reflect"
+	"sync"
+)
 
 // dlfcn.h: where the runtime cannot call native code, dlopen fails, as
 // for a library not found.
@@ -25,7 +28,7 @@ func Dlerror() *Void {
 	return dlMsg
 }
 
-func nativeAs[F any](nf nativeFunc) F {
+func nativeAs(nf nativeFunc, t reflect.Type) any {
 	panic("c23: no native code on this platform")
 }
 
