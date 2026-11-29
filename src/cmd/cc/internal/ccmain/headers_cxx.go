@@ -796,39 +796,55 @@ template <class T = void> struct equal_to { constexpr bool operator()(const T &a
 #include <pthread.h>
 #include <utility>
 namespace std {
+// Go's own mutexes (internal/c23's cxxsync.go: libcpkg.go's goTypes), as
+// large as they are and aligned as they are. A header never names their
+// members.
+template <class = void> struct __go_mutex {
+	int __a, __b;
+};
+template <class = void> struct __go_rmutex {
+	int __a, __b, __c;
+	void *__o;
+};
+template <class = void> struct __go_cond {
+	int __a, __b;
+	void *__h, *__t;
+};
+void __go_MutexInit(__go_mutex<> *m);
+void __go_MutexLock(__go_mutex<> *m);
+bool __go_MutexTryLock(__go_mutex<> *m);
+void __go_MutexUnlock(__go_mutex<> *m);
+void __go_RecursiveMutexInit(__go_rmutex<> *m);
+void __go_RecursiveMutexLock(__go_rmutex<> *m);
+bool __go_RecursiveMutexTryLock(__go_rmutex<> *m);
+void __go_RecursiveMutexUnlock(__go_rmutex<> *m);
+void __go_CondInit(__go_cond<> *c);
+void __go_CondWait(__go_cond<> *c, __go_mutex<> *m);
+void __go_CondSignal(__go_cond<> *c);
+void __go_CondBroadcast(__go_cond<> *c);
+class condition_variable;
 class mutex {
-	pthread_mutex_t __m;
+	friend class condition_variable;
+	__go_mutex<> __m;
 
 public:
-	typedef pthread_mutex_t *native_handle_type;
-	mutex() noexcept { pthread_mutex_init(&__m, nullptr); }
-	~mutex() { pthread_mutex_destroy(&__m); }
+	mutex() noexcept { __go_MutexInit(&__m); }
 	mutex(const mutex &) = delete;
 	mutex &operator=(const mutex &) = delete;
-	void lock() { pthread_mutex_lock(&__m); }
-	bool try_lock() { return pthread_mutex_trylock(&__m) == 0; }
-	void unlock() { pthread_mutex_unlock(&__m); }
-	native_handle_type native_handle() { return &__m; }
+	void lock() { __go_MutexLock(&__m); }
+	bool try_lock() { return __go_MutexTryLock(&__m); }
+	void unlock() { __go_MutexUnlock(&__m); }
 };
 class recursive_mutex {
-	pthread_mutex_t __m;
+	__go_rmutex<> __m;
 
 public:
-	typedef pthread_mutex_t *native_handle_type;
-	recursive_mutex() {
-		pthread_mutexattr_t a;
-		pthread_mutexattr_init(&a);
-		pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE);
-		pthread_mutex_init(&__m, &a);
-		pthread_mutexattr_destroy(&a);
-	}
-	~recursive_mutex() { pthread_mutex_destroy(&__m); }
+	recursive_mutex() { __go_RecursiveMutexInit(&__m); }
 	recursive_mutex(const recursive_mutex &) = delete;
 	recursive_mutex &operator=(const recursive_mutex &) = delete;
-	void lock() { pthread_mutex_lock(&__m); }
-	bool try_lock() { return pthread_mutex_trylock(&__m) == 0; }
-	void unlock() { pthread_mutex_unlock(&__m); }
-	native_handle_type native_handle() { return &__m; }
+	void lock() { __go_RecursiveMutexLock(&__m); }
+	bool try_lock() { return __go_RecursiveMutexTryLock(&__m); }
+	void unlock() { __go_RecursiveMutexUnlock(&__m); }
 };
 struct defer_lock_t { explicit defer_lock_t() = default; };
 struct try_to_lock_t { explicit try_to_lock_t() = default; };
@@ -930,16 +946,15 @@ void call_once(once_flag &flag, F &&f, A &&...a) {
 namespace std {
 enum class cv_status { no_timeout, timeout };
 class condition_variable {
-	pthread_cond_t __c;
+	__go_cond<> __c;
 
 public:
-	condition_variable() { pthread_cond_init(&__c, nullptr); }
-	~condition_variable() { pthread_cond_destroy(&__c); }
+	condition_variable() { __go_CondInit(&__c); }
 	condition_variable(const condition_variable &) = delete;
 	condition_variable &operator=(const condition_variable &) = delete;
-	void notify_one() noexcept { pthread_cond_signal(&__c); }
-	void notify_all() noexcept { pthread_cond_broadcast(&__c); }
-	void wait(unique_lock<mutex> &lock) { pthread_cond_wait(&__c, lock.mutex()->native_handle()); }
+	void notify_one() noexcept { __go_CondSignal(&__c); }
+	void notify_all() noexcept { __go_CondBroadcast(&__c); }
+	void wait(unique_lock<mutex> &lock) { __go_CondWait(&__c, &lock.mutex()->__m); }
 	template <class P>
 	void wait(unique_lock<mutex> &lock, P pred) {
 		while (!pred())

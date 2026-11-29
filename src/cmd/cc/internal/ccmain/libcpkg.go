@@ -133,8 +133,11 @@ func goFunc(s *symbol) (string, bool) {
 // members that give it the size and the alignment of the Go type, and
 // never names them.
 var goTypes = map[string]string{
-	"__go_slice": "[]$0",
-	"__go_map":   "map[$0]$1",
+	"__go_slice":  "[]$0",
+	"__go_map":    "map[$0]$1",
+	"__go_mutex":  "c23.CxxMutex", // sync.Mutex
+	"__go_rmutex": "c23.CxxRecursiveMutex",
+	"__go_cond":   "c23.CxxCond",
 }
 
 // goType returns the Go type that the class t is, if it is one of
