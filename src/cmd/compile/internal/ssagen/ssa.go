@@ -4669,8 +4669,15 @@ func (s *state) exprCheckPtr(n ir.Node, checkPtrOK bool) *ssa.Value {
 				// bit of a pointer to the end of its object
 				// (runtime's cEnd), which what is added to it, what
 				// it is compared with and what is taken from it
-				// know nothing of.
-				v = s.newValue2(ssa.OpAnd64, to, v, s.constInt64(to, ssa.CAddr))
+				// know nothing of. An integer that C keeps in a pointer
+				// whose high bits are set ((void *)-1, MAP_FAILED: none
+				// is an address) keeps them all: its bits are its own
+				// (runtime's c23IntPtr adds none to it). (cAddend and
+				// cOffsetOf in ssa know this shape.)
+				addr := s.newValue2(ssa.OpAnd64, to, v, s.constInt64(to, ssa.CAddr))
+				sign := s.newValue2(ssa.OpRsh64x64, to, v, s.constInt64(types.Types[types.TUINT64], 63))
+				tags := s.newValue2(ssa.OpAnd64, to, v, s.newValue2(ssa.OpAnd64, to, sign, s.constInt64(to, ^ssa.CAddr)))
+				v = s.newValue2(ssa.OpOr64, to, addr, tags)
 			}
 			return v
 		}

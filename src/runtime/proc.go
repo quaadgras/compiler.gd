@@ -2039,6 +2039,7 @@ func mexit(osStack bool) {
 
 	sigblock(true)
 	unminit()
+	cNativeMExit(mp)
 
 	// Free the gsignal stack.
 	if mp.gsignal != nil {

@@ -11,3 +11,5 @@ func cNativeExtent(a uintptr) (after uintptr, ok bool) { return 0, false }
 
 // cNativeStackBounds: there are no native stacks here.
 func cNativeStackBounds(mp *m, sp uintptr) (lo, hi uintptr, ok bool) { return 0, 0, false }
+
+func cNativeMExit(mp *m) {}

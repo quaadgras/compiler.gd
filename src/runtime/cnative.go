@@ -90,8 +90,27 @@ type cNativeTop struct {
 var cNativeRegionLo, cNativeRegionSize uintptr
 
 var cNativeRegion struct {
-	next uint32
-	lock mutex
+	next  uint32
+	lock  mutex
+	nfree uint32
+	free  [cNativeSlots]uint32 // the slots of Ms that exited
+}
+
+// cNativeMExit gives back the native stack of mp, which exits. (Its
+// libc's thread pointer is not given to another: what native code keeps
+// in its thread's variables is the thread's that exited.)
+//
+//go:nowritebarrierrec
+func cNativeMExit(mp *m) {
+	top := mp.cNativeStack
+	if top == 0 {
+		return
+	}
+	mp.cNativeStack = 0
+	lock(&cNativeRegion.lock)
+	cNativeRegion.free[cNativeRegion.nfree] = uint32((top - cNativeRegionLo - 1) / cNativeStackSize)
+	cNativeRegion.nfree++
+	unlock(&cNativeRegion.lock)
 }
 
 // cNativeTopOf returns the record of the native stack whose top is top.
@@ -124,6 +143,14 @@ func c23NativeCall(f *cNativeFrame) {
 		// A library of the program's own libc's dlopen
 		// (cdl_system.go): its thread pointer is the M's.
 		f.foreign = 0
+	}
+	if getg().lockedm == 0 {
+		// Native code keeps what is the thread's in its thread's
+		// variables (a GL context that is current, EGL's surface,
+		// errno): the goroutine that calls it is a thread of C's,
+		// one thread from the first call on, until it exits (and the
+		// thread with it, as LockOSThread's).
+		LockOSThread()
 	}
 	mp := acquirem()
 	if f.foreign != 0 && f.fixedTLS == 0 {
@@ -204,6 +231,13 @@ func cNativeStackAlloc() uintptr {
 		}
 		cNativeRegionSize = n
 		cNativeRegionLo = alignUp(uintptr(p), cNativeStackSize)
+	}
+	if n := cNativeRegion.nfree; n > 0 {
+		cNativeRegion.nfree--
+		slot := cNativeRegion.free[n-1]
+		top := cNativeRegionLo + uintptr(slot+1)*cNativeStackSize
+		*cNativeTopOf(top) = cNativeTop{}
+		return top
 	}
 	if cNativeRegion.next == cNativeSlots {
 		throw("runtime: too many threads call native code")

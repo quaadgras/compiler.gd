@@ -9,6 +9,7 @@ package runtime_test
 import (
 	"runtime"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 	"unsafe"
@@ -218,5 +219,26 @@ func TestCNativeCallbackPanic(t *testing.T) {
 		}
 		runtime.GC()
 		growNative(200)
+	}
+}
+
+// TestCNativeCallThread: a goroutine that calls native code stays on its
+// thread after (native code's thread variables are the thread's).
+func TestCNativeCallThread(t *testing.T) {
+	done := make(chan [2]uintptr)
+	go func() {
+		apply := runtime.JITCode(applyCode)
+		tid := func() uintptr { return uintptr(syscall.Gettid()) }
+		cb := runtime.CNewCallback(func(a [6]uintptr) uintptr { return 0 })
+		runtime.CNativeCall(apply, []uintptr{cb, 0, 0}, nil, nil, 0)
+		before := tid()
+		for i := 0; i < 100; i++ {
+			runtime.Gosched()
+			runtime.GC()
+		}
+		done <- [2]uintptr{before, tid()}
+	}()
+	if ids := <-done; ids[0] != ids[1] {
+		t.Errorf("the goroutine moved from thread %d to %d", ids[0], ids[1])
 	}
 }

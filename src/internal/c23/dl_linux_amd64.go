@@ -61,8 +61,17 @@ func rtDlclose(handle uintptr) int32
 func rtDlerror() *byte
 
 // addrOf is the address that C's pointer p is, which native code is
-// given: without the bits that no address has (cEnd, cPoison).
-func addrOf(p unsafe.Pointer) uintptr { return Addr((*Void)(p)) &^ (1<<54 | 1<<55) }
+// given: without the bits that no address has (cEnd, cPoison). A
+// negative integer that C keeps in a pointer ((void *)-1, MAP_FAILED)
+// has no such bits added (runtime.c23IntPtr): it is given as it is, as
+// the compiler converts it to an integer.
+func addrOf(p unsafe.Pointer) uintptr {
+	a := Addr((*Void)(p))
+	if int(a) < 0 {
+		return a
+	}
+	return a &^ (1<<54 | 1<<55)
+}
 
 // Dlopen is dlopen(3). The handle is the native library's, which C
 // only gives back to dlsym and dlclose.

@@ -599,6 +599,14 @@ func cAddend(v *Value) *Value {
 			v = v.Args[1]
 		case OpSub64:
 			v = v.Args[0]
+		case OpOr64:
+			// A pointer converted to an integer (ssagen's): the
+			// address, or with the tags if negative.
+			if a := v.Args[0]; a.Op == OpAnd64 && a.Args[1].Op == OpConst64 && a.Args[1].AuxInt == CAddr {
+				v = a
+			} else {
+				return nil
+			}
 		case OpAnd64:
 			if c := v.Args[1]; c.Op == OpConst64 && c.AuxInt == CAddr {
 				v = v.Args[0]
@@ -1058,6 +1066,13 @@ func cConstOff(q, p *Value) (int64, bool) {
 		case OpAnd64:
 			if c := q.Args[1]; c.Op == OpConst64 && c.AuxInt == CAddr {
 				q = q.Args[0]
+			} else {
+				return 0, false
+			}
+		case OpOr64:
+			// A pointer converted to an integer (ssagen's).
+			if a := q.Args[0]; a.Op == OpAnd64 && a.Args[1].Op == OpConst64 && a.Args[1].AuxInt == CAddr {
+				q = a
 			} else {
 				return 0, false
 			}
