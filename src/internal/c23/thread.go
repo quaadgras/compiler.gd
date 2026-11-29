@@ -25,6 +25,7 @@ func NewTLS(new func() *Void) *TLS { return &TLS{new: new} }
 
 // gSelf returns the calling goroutine's table, which identifies it while
 // it runs.
+//go:nocheckptr
 func GSelf() *gTable {
 	slot := gTableSlot()
 	tb := (*gTable)(*slot)
@@ -48,6 +49,13 @@ func (t *TLS) Get() *Void {
 	tb.tls[t] = p
 	return p
 }
+
+// TLSGet is t's object for the calling goroutine as the T it is: t's
+// initializer (cmd/cc's, for a _Thread_local of type T) made it a new(T),
+// so it is not checked as a conversion of C's is, on every access.
+//
+//go:nocheckptr
+func TLSGet[T any](t *TLS) *T { return (*T)(unsafe.Pointer(t.Get())) }
 
 // Threads: pthread_t is an id.
 

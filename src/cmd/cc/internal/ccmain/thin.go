@@ -176,7 +176,7 @@ func (g *gen) tlv1(e expr, forAddr bool) lval {
 			}
 			if s.tls {
 				// The calling thread's.
-				return lval{x: fmt.Sprintf("(*(*%s)(unsafe.Pointer(%s.Get())))", g.mirror(s.t), g.globalName(s)), t: s.t}
+				return lval{x: fmt.Sprintf("(*c23.TLSGet[%s](%s))", g.mirror(s.t), g.globalName(s)), t: s.t}
 			}
 			return lval{x: g.tglobal(s), t: s.t}
 		}
@@ -998,7 +998,7 @@ func (g *gen) tcompound(e *compoundLit) string {
 	}
 	if s.global {
 		if s.tls {
-			return fmt.Sprintf("(*(*%s)(unsafe.Pointer(%s.Get())))", g.mirror(s.t), g.globalName(s))
+			return fmt.Sprintf("(*c23.TLSGet[%s](%s))", g.mirror(s.t), g.globalName(s))
 		}
 		return g.tglobal(s)
 	}
