@@ -515,6 +515,28 @@ func checkptrConvCMoved(p unsafe.Pointer, elem *_type, load bool) unsafe.Pointer
 	if !tagged && elem.Pointers() && cConvFast(a, elem, load) {
 		return p
 	}
+	if tagged {
+		return checkptrConvCRest(p, elem, load)
+	}
+	// What the rest says of a variable of the data that has a type,
+	// and of an object that Go allocated as a type, is of the types
+	// and of nothing that is in the memory: a conversion that gave
+	// its pointer gives it again (cConvPure).
+	k, ok := cConvPureKey(a, elem, load)
+	if ok && cConvPureHas(&k) {
+		return p
+	}
+	r := checkptrConvCRest(p, elem, load)
+	if r == p && (ok || cConvPureData(a, &k)) {
+		cConvPureAdd(&k)
+	}
+	return r
+}
+
+// checkptrConvCRest is checkptrConvCMoved for a pointer without bits
+// that cConvFast did not take.
+func checkptrConvCRest(p unsafe.Pointer, elem *_type, load bool) unsafe.Pointer {
+	a := uintptr(p)
 	if !elem.Pointers() && elem.Align_ > 1 && !load {
 		// The usual conversion that comes here: to integers, in
 		// words of an object of C's that nothing claimed yet, the
@@ -1380,4 +1402,111 @@ func c23Whole(p unsafe.Pointer, n uintptr) {
 	if base, size, kind := cObjectOf(a); kind != cObjNone && (a-base > size || n > size-(a-base)) {
 		throw("checkptr: a value is copied that its object does not have all of")
 	}
+}
+
+// The conversions of C's pointers whose check is of types only.
+//
+// checkptrConvCMoved looks at the memory that a pointer is converted
+// in: an object of C's has what its words were claimed for, which
+// changes, and a variable of the stack is there for as long as its
+// frame. But two kinds of memory are what their types say for good, and
+// no conversion claims anything in them:
+//
+//   - a variable of the program's data that has a type (a vtable of
+//     C++'s, which every call of a virtual function converts a pointer
+//     into): the check of a conversion at an address in it to a type
+//     says the same each time;
+//   - an object that Go allocated as a type (a variable of C's that is
+//     in the heap): the check of a conversion at an offset in the first
+//     value of that type says the same in every such object.
+//
+// Whether a union is there is of the types too, and of the unions of
+// the data that the runtime was told of, whose number is part of what
+// is kept. So a P keeps the conversions of the two kinds that gave the
+// pointer they were given (cConvPure), and one of them is not checked
+// again. What is kept says nothing of a conversion that a probe makes
+// (mp.cprobe), which is not looked up and not kept.
+type cConvPure struct {
+	at   uintptr // the address in the data, or the type of the object
+	elem uintptr // *_type
+	more uintptr // cConvPureLoad, and: the unions of the data (cConvPureIsData), or the offset and the extent of the object
+}
+
+const (
+	cConvPureLoad   = 1 << 63
+	cConvPureIsData = 1 << 62
+	cConvPureOff    = 1 << 24 // offsets less than this
+	cConvPureExtent = 1 << 36 // extents less than this
+)
+
+// cConvPureKey returns what is kept of the conversion of a to a pointer
+// to elem, and whether a is in an object that Go allocated as a type,
+// in its first value: if not, k is of an address of the data, which a
+// may be or not (cConvPureData).
+func cConvPureKey(a uintptr, elem *_type, load bool) (k cConvPure, object bool) {
+	k.elem = uintptr(unsafe.Pointer(elem))
+	if load {
+		k.more = cConvPureLoad
+	}
+	if getg().m.cprobe {
+		return k, false
+	}
+	s := spanOfHeap(a)
+	if s == nil {
+		k.at = a
+		k.more |= cConvPureIsData | uintptr(cUnionGlobals.n.Load())
+		return k, false
+	}
+	if s.isUserArenaChunk || s.spanclass.c() {
+		return k, false
+	}
+	base := s.base() + s.objIndex(a)*s.elemsize
+	typ, tbase := checkptrObjectType(s, base)
+	if typ == nil || a < tbase {
+		return k, false
+	}
+	off, extent := a-tbase, base+s.elemsize-tbase
+	if off >= cConvPureOff || extent >= cConvPureExtent || elem.Size_ > typ.Size_ || off > typ.Size_-elem.Size_ {
+		return k, false
+	}
+	k.at = uintptr(unsafe.Pointer(typ))
+	k.more |= off | extent<<24
+	return k, true
+}
+
+// cConvPureData reports whether a, which is in no object of the heap,
+// is in a variable of the data that has a type: k is then of it.
+func cConvPureData(a uintptr, k *cConvPure) bool {
+	if k.at != a || k.more&cConvPureIsData == 0 {
+		return false
+	}
+	if gp := getg(); gp.stack.lo <= a && a < gp.stack.hi || gp.m.cprobe {
+		return false
+	}
+	_, _, _, typed, state := checkptrVar(a)
+	return state == varFound && typed
+}
+
+func (pp *p) cConvPureSlot(k *cConvPure) *cConvPure {
+	h := k.at>>3 ^ k.at>>11 ^ k.elem>>5 ^ k.more
+	return &pp.cConvPures[h%uintptr(len(pp.cConvPures))]
+}
+
+// cConvPureHas reports whether the conversion k gave its pointer
+// before.
+func cConvPureHas(k *cConvPure) bool {
+	mp := acquirem()
+	pp := mp.p.ptr()
+	ok := pp != nil && k.at != 0 && *pp.cConvPureSlot(k) == *k
+	releasem(mp)
+	return ok
+}
+
+// cConvPureAdd keeps that the conversion k gave its pointer.
+func cConvPureAdd(k *cConvPure) {
+	mp := acquirem()
+	if pp := mp.p.ptr(); pp != nil && k.at != 0 && !mp.cprobe {
+		*pp.cConvPureSlot(k) = *k
+	}
+	releasem(mp)
 }
