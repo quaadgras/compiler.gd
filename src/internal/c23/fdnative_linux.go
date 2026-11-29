@@ -137,8 +137,7 @@ func systemHas(fd int32) bool {
 
 // NativeFd reports whether fd is a descriptor of native code's: one
 // below fdBase that the system has and C does not. (Go's own are above,
-// but for a few that the program does not name: a process's pidfd.
-// Polling, all that is done with NativeFd's, changes nothing.)
+// but for a few that a C program does not name, a process's pidfd.)
 func NativeFd(fd int32) bool {
 	return fd >= 0 && fd < fdBase && FdFile(fd) == nil && systemHas(fd)
 }
@@ -169,4 +168,41 @@ func NativePoll(fds []NativePollFd, d time.Duration) (int, syscall.Errno) {
 		}
 		return int(n), e
 	}
+}
+
+// NativeFile returns an os.File of a copy of fd, one of native code's,
+// which the caller closes: for what C does with a file that native code
+// gave it (mmap of a Wayland keymap's). Or nil.
+func NativeFile(fd int32) *os.File {
+	d := dupOf(int(fd))
+	if d < 0 {
+		return nil
+	}
+	// Named by what it is, which MAP_SHARED's table of mappings is by.
+	name := "native"
+	var st syscall.Stat_t
+	if syscall.Fstat(d, &st) == nil {
+		name = "/dev/native/" + itoa(uint64(st.Dev)) + ":" + itoa(st.Ino)
+	}
+	return os.NewFile(uintptr(highFD(d)), name)
+}
+
+func itoa(u uint64) string {
+	var b [20]byte
+	i := len(b)
+	for {
+		i--
+		b[i] = byte('0' + u%10)
+		if u /= 10; u == 0 {
+			return string(b[i:])
+		}
+	}
+}
+
+// NativeClose closes fd, one of native code's (that it gave C to close).
+func NativeClose(fd int32) syscall.Errno {
+	if err := syscall.Close(int(fd)); err != nil {
+		return err.(syscall.Errno)
+	}
+	return 0
 }

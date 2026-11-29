@@ -47,6 +47,14 @@ func Write(fd int32, buf *c23.Void, n uint64) int64 {
 }
 
 func Close(fd int32) int32 {
+	if c23.NativeFd(fd) {
+		// Native code's, that it gave C (a Wayland keymap's).
+		if e := c23.NativeClose(fd); e != 0 {
+			c23.SetErrno(int32(e))
+			return -1
+		}
+		return 0
+	}
 	if err := c23.FdClose(fd); err != nil {
 		c23.SetErrnoOf(err)
 		return -1

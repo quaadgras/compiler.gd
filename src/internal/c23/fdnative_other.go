@@ -7,6 +7,7 @@
 package c23
 
 import (
+	"os"
 	"syscall"
 	"time"
 )
@@ -25,3 +26,6 @@ type NativePollFd struct {
 }
 
 func NativePoll(fds []NativePollFd, d time.Duration) (int, syscall.Errno) { return 0, syscall.ENOSYS }
+
+func NativeFile(fd int32) *os.File       { return nil }
+func NativeClose(fd int32) syscall.Errno { return syscall.EBADF }

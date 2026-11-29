@@ -40,6 +40,12 @@ func Mmap(addr *c23.Void, length uint64, prot, flags, fd int32, off int64) *c23.
 		return newMapping(length, page)
 	}
 	f := c23.FdOS(fd)
+	if f == nil && c23.NativeFd(fd) {
+		// Native code's (a Wayland keymap's): mapped the same.
+		if f = c23.NativeFile(fd); f != nil {
+			defer f.Close()
+		}
+	}
 	if f == nil {
 		return mapFailed
 	}

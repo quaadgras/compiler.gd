@@ -8,12 +8,14 @@
 #include <poll.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/select.h>
 #include <unistd.h>
 
 typedef int (*pipe_fn)(int *);
 typedef long (*write_fn)(int, const void *, unsigned long);
 typedef long (*read_fn)(int, void *, unsigned long);
+typedef int (*open_fn)(const char *, int, ...);
 
 int main(void) {
 	void *libc = dlopen("libc.so.6", RTLD_NOW);
@@ -66,5 +68,15 @@ int main(void) {
 	k = nread(z, elf, 4);
 	printf("native read C's file: %ld %c%c%c\n", k, elf[1], elf[2], elf[3]);
 	close(z);
+
+	// A file that native code opened (as Wayland gives a keymap),
+	// mapped and closed by C.
+	open_fn nopen = (open_fn)dlsym(libc, "open");
+	int nz = nopen("/proc/self/exe", O_RDONLY);
+	char *m = mmap(NULL, 4096, PROT_READ, MAP_PRIVATE, nz, 0);
+	printf("mmap of native's: %d %c%c%c\n", m != MAP_FAILED, m[1], m[2], m[3]);
+	munmap(m, 4096);
+	int c = close(nz);
+	printf("close of native's: %d, again: %d\n", c, close(nz));
 	return 0;
 }
