@@ -455,6 +455,16 @@ func (ip *initParser) element(t *ctype, off int64, f *field, afterDesignator boo
 			// A flexible array member: as long as its initializer.
 			t = arrayOf(t.elem, -1)
 		}
+		if p.cxx && t.kind == kStruct && hasUserCtor(t) {
+			// C++: a class with constructors, list-initialized
+			// (Godot's Vector<String> of { "a", "b" }), as T{...} is.
+			at := p.here()
+			l := p.braceList()
+			tu := t.unqual()
+			pr := &classPR{node{tu, at}, func(dst expr) expr { return p.listInit(dst, tu, l, at) }}
+			ip.add(initItem{off: off, t: t, x: p.rvalue(pr)})
+			return
+		}
 		ip.reset(t, off)
 		ip.braced(t, off)
 		return
@@ -501,6 +511,14 @@ func (ip *initParser) element(t *ctype, off int64, f *field, afterDesignator boo
 			}
 			if et := e.ty(); et.kind == kStruct && compatible(et.unqual(), t.unqual()) {
 				ip.add(initItem{off: off, t: t, x: p.rvalue(e)})
+				return
+			}
+			if p.cxx && hasUserCtor(t) {
+				// C++: a class with constructors is not an aggregate,
+				// and no braces are elided into it: it is
+				// copy-initialized from e, by a converting constructor
+				// (Godot's UniRange names, Strings of U"...").
+				ip.add(initItem{off: off, t: t, x: p.rvalue(p.construct(t.unqual(), []expr{e}, e.at(), false))})
 				return
 			}
 			ip.pending = e
