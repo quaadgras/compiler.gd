@@ -161,6 +161,9 @@ func c23UnionBox(slot *unsafe.Pointer, typ *_type) unsafe.Pointer {
 			// (an XEvent's xany, then its xconfigure) is what the
 			// bytes are.
 			c23Memmove(v, od, on)
+			if old.typ == cUnionBytesType() && typ.Pointers() {
+				cUnionNativePtrs(uintptr(v), uintptr(od), min(on, typ.Size_))
+			}
 		case cIsPointer(old.typ) && cIsPointer(typ):
 			if p := *(*unsafe.Pointer)(ov); p != nil {
 				if typ.Kind() == abi.Pointer {
@@ -185,6 +188,39 @@ func c23UnionBox(slot *unsafe.Pointer, typ *_type) unsafe.Pointer {
 	}
 	*slot = x
 	return v
+}
+
+// cUnionNativePtrs is for the n bytes at d, the value of a member that
+// a union got from its bytes at s, which native code wrote
+// (c23UnionFromBytes): where the member has a pointer, the bytes are
+// the pointer that native code put there, as they are in a struct that
+// it fills, and not an integer that the program made a pointer of,
+// which c23Memmove took them for. A pointer to native memory is kept as
+// it is; one to what the program has is what its conversion to the
+// member's type gives (cConvProbe).
+func cUnionNativePtrs(d, s, n uintptr) {
+	const word = goarch.PtrSize
+	for off := uintptr(0); off+word <= n; off += word {
+		dc, did := cWordOf(d + off)
+		if dc < cUntyped || dc == cUnknown {
+			continue
+		}
+		p := *(*uintptr)(unsafe.Pointer(s + off))
+		if p < minLegalPointer || p&(cPoison|cEnd) != 0 {
+			continue
+		}
+		nv := p
+		if _, _, kind := cObjectOf(p); kind != cObjNone && dc == cTyped {
+			if did >= cGoID {
+				continue
+			}
+			nv = cConvProbe(p, did)
+		}
+		mp := acquirem()
+		cShadeWord(p)
+		*(*uintptr)(unsafe.Pointer(d + off)) = nv
+		releasem(mp)
+	}
 }
 
 // Native code (a library that dlopen loaded) knows a union as its bytes
