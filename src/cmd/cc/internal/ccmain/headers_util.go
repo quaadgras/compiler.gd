@@ -40,6 +40,13 @@ void vwarnx(const char *fmt, va_list ap);
 [[noreturn]] void verrx(int eval, const char *fmt, va_list ap);
 #endif
 `
+	sysHeaders["execinfo.h"] = `#ifndef __CC_EXECINFO_H
+#define __CC_EXECINFO_H
+int backtrace(void **buffer, int size);
+char **backtrace_symbols(void *const *buffer, int size);
+void backtrace_symbols_fd(void *const *buffer, int size, int fd);
+#endif
+`
 	sysHeaders["libgen.h"] = `#ifndef __CC_LIBGEN_H
 #define __CC_LIBGEN_H
 char *basename(char *path);
@@ -371,6 +378,8 @@ int iconv_close(iconv_t cd);
 		"err": "err.Err", "verr": "err.Verr", "errx": "err.Errx", "verrx": "err.Verrx",
 		// libgen.h
 		"basename": "libgen.Basename", "dirname": "libgen.Dirname",
+		// execinfo.h
+		"backtrace": "execinfo.Backtrace", "backtrace_symbols": "execinfo.BacktraceSymbols", "backtrace_symbols_fd": "execinfo.BacktraceSymbolsFd",
 		// fnmatch.h, glob.h
 		"fnmatch": "fnmatch.Fnmatch", "glob": "glob.Glob", "globfree": "glob.Globfree",
 		// search.h

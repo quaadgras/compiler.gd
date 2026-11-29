@@ -314,7 +314,7 @@ var depsRules = `
 	  internal/c23/utmpx,
 	  internal/c23/wctype,
 	  internal/c23/wordexp
-	< internal/c23/ftw, internal/c23/libgen, internal/c23/stdlib, internal/c23/threads
+	< internal/c23/execinfo, internal/c23/ftw, internal/c23/libgen, internal/c23/stdlib, internal/c23/threads
 	< internal/c23/wchar;
 
 	internal/c23, internal/c23/sys/ioctl
