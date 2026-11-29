@@ -76,8 +76,9 @@ func (p *parser) blockItem() []stmt {
 		p.usingDecl()
 		return nil
 	}
-	if p.is("[") && p.isAt(1, "[") {
-		// Attributes, of a declaration or a statement.
+	if p.is("[") && p.isAt(1, "[") || p.is("__attribute__") || p.is("__attribute") {
+		// Attributes, of a declaration or a statement (C23's
+		// [[fallthrough]]; and GNU's __attribute__((fallthrough));).
 		save := p.pos
 		p.attributes()
 		if p.accept(";") {
