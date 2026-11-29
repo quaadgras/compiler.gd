@@ -703,6 +703,7 @@ type m struct {
 	locks           int32
 	cKeep           int32 // in a check of C's pointer that keeps the registers (ckeep_amd64.s): the stack may not move
 	cNativeStack    uintptr // the top of the stack that native code called on this M runs on (cnative.go), or 0
+	cForeignTLS     uintptr // the thread pointer of the libc of dlopen's libraries that this M calls them with (cdl.go), or 0
 	dying           int32
 	profilehz       int32
 	spinning        bool // m is out of work and is actively looking for work

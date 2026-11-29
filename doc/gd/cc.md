@@ -719,6 +719,44 @@ unions, memory that malloc was given no type for, arrays summed from
 one past their end, and a handle that C keeps, across collections
 (`TestInterop`).
 
+## Native code: calls and dlopen (linux/amd64)
+
+A program of cc's calls a native library's functions with no C
+compiler and no runtime/cgo. `runtime.c23NativeCall` makes the call that
+a `cNativeFrame` describes, by the System V convention: the integer and
+vector registers, the arguments of the stack, AL for a variadic callee,
+and the results (`runtime/cnative.go`, `cnative_amd64.s`). It is made as
+a system call is, the P let go and the stack kept where it is, on a
+stack of 8 MB that each M makes the first time it calls native code
+(without cgo an M's system stack is 16 KB). Pointers that the arguments
+hold are passed as cgo passes them: they are to stay alive until the
+call returns, and a library that keeps one is the exception that the
+program has to know of.
+
+dlopen, dlsym, dlclose and dlerror are the runtime's
+(`c23Dlopen` and the others):
+
+- In a program with cgo, linked with a libc, they are that libc's: the
+  runtime finds them as a debugger does, by the program's `DT_DEBUG`, the
+  loader's list of what it loaded and their symbol tables
+  (`cdl_system.go`). A library's function runs on the thread pointer
+  that the M has, its libc's.
+- In a static program, with no libc, they are graphics.gd's borrowed
+  loader, in Go (`cdl.go`): the first dlopen maps a small helper program
+  (linked against the host's glibc or musl, embedded in
+  `cdl_helper_amd64.go`) and the host's dynamic loader into the
+  process, and jumps to the loader with an initial stack as the kernel
+  makes one; the helper's main starts 63 threads that park, each with a
+  thread pointer of that libc's, and calls back with the dl functions,
+  and the callback returns to where the jump was made. A call of a
+  library's function runs with the M's one of those thread pointers in
+  FS, where Go keeps its own TLS, and with the asynchronous signals
+  blocked, whose handlers find the goroutine by FS (two system calls
+  each way, for now). An M after the first 63 is given a thread that the
+  helper makes for it. The helper is only for a program with no libc:
+  in one with cgo a second libc upset the first (threads that
+  runtime/cgo started and that ended kept new ones from starting).
+
 ## What Go may rely on, with no checks
 
 Plain Go code that uses C's memory through the generated mirror types

@@ -22,6 +22,29 @@ TEXT runtime·cNativeTramp(SB),NOSPLIT|NOFRAME,$0
 	MOVQ	DI, R12		// the frame
 	MOVQ	SP, R13		// the system stack, to return to
 
+	// A callee of a library of dlopen's: its libc's thread pointer,
+	// with the asynchronous signals blocked while it is in FS.
+	CMPQ	cNativeFrame_foreign(R12), $0
+	JEQ	native
+	CMPQ	cNativeFrame_gofs(R12), $0
+	JNE	block
+	MOVQ	$0x1003, DI		// ARCH_GET_FS: the thread's libc's
+	LEAQ	cNativeFrame_gofs(R12), SI
+	MOVQ	$158, AX		// arch_prctl
+	SYSCALL
+block:
+	MOVQ	$0, DI			// SIG_BLOCK
+	LEAQ	cNativeFrame_sigblock(R12), SI
+	LEAQ	cNativeFrame_sigold(R12), DX
+	MOVQ	$8, R10
+	MOVQ	$14, AX			// rt_sigprocmask
+	SYSCALL
+	MOVQ	$0x1002, DI		// ARCH_SET_FS
+	MOVQ	cNativeFrame_tls(R12), SI
+	MOVQ	$158, AX		// arch_prctl
+	SYSCALL
+native:
+
 	MOVQ	cNativeFrame_stacktop(R12), AX
 	TESTQ	AX, AX
 	JZ	args
@@ -65,6 +88,20 @@ regs:
 	MOVQ	DX, cNativeFrame_r1(R12)
 	MOVQ	X0, cNativeFrame_f0(R12)
 	MOVQ	X1, cNativeFrame_f1(R12)
+
+	CMPQ	cNativeFrame_foreign(R12), $0
+	JEQ	done
+	MOVQ	$0x1002, DI		// ARCH_SET_FS: Go's again
+	MOVQ	cNativeFrame_gofs(R12), SI
+	MOVQ	$158, AX
+	SYSCALL
+	MOVQ	$2, DI			// SIG_SETMASK
+	LEAQ	cNativeFrame_sigold(R12), SI
+	MOVQ	$0, DX
+	MOVQ	$8, R10
+	MOVQ	$14, AX
+	SYSCALL
+done:
 
 	MOVQ	R13, SP
 	POPQ	R15

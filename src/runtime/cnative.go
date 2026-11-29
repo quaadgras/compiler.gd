@@ -34,15 +34,28 @@ const cNativeStackSize = 8 << 20
 // registers that the convention passes them in, those that it passes on
 // the stack, and the results.
 type cNativeFrame struct {
-	fn       uintptr     // what is called
-	ints     [6]uintptr  // RDI, RSI, RDX, RCX, R8, R9
-	floats   [8]uint64   // XMM0-XMM7, their low eight bytes
-	nfloat   uintptr     // AL: how many vector registers a variadic callee is given
-	stackp   *uintptr    // the arguments of the stack, the first at the lowest address
-	nstack   uintptr     // how many there are
-	stacktop uintptr     // the top of the native stack (c23NativeCall's)
-	r0, r1   uintptr     // RAX, RDX
-	f0, f1   uint64      // XMM0, XMM1
+	fn       uintptr    // what is called
+	ints     [6]uintptr // RDI, RSI, RDX, RCX, R8, R9
+	floats   [8]uint64  // XMM0-XMM7, their low eight bytes
+	nfloat   uintptr    // AL: how many vector registers a variadic callee is given
+	stackp   *uintptr   // the arguments of the stack, the first at the lowest address
+	nstack   uintptr    // how many there are
+	stacktop uintptr    // the top of the native stack (c23NativeCall's)
+	r0, r1   uintptr    // RAX, RDX
+	f0, f1   uint64     // XMM0, XMM1
+
+	// If foreign is set, the callee is of a library that dlopen
+	// loaded (cdl.go), whose code wants its libc's thread pointer in
+	// FS: the call is made with the M's, tls, and the asynchronous
+	// signals blocked, since the handlers find the goroutine by FS.
+	// gofs is Go's FS, put back after: 0 if it is what FS holds when
+	// the call is made (a program with cgo's, whose FS is its libc's).
+	foreign  uintptr
+	tls      uintptr
+	fixedTLS uintptr // the thread pointer to call with, if not the M's
+	gofs     uintptr
+	sigblock uint64 // the signals blocked
+	sigold   uint64 // the mask before
 }
 
 // cNativeTramp is the call itself (cnative_amd64.s): asmcgocall calls it
@@ -53,13 +66,47 @@ func cNativeTramp()
 //
 //go:linkname c23NativeCall
 func c23NativeCall(f *cNativeFrame) {
-	mp := getg().m
+	// What is the M's is looked at with the goroutine kept on it: a
+	// goroutine that moved to another M meanwhile would run the call
+	// with the other's stack and thread pointers. releasem lets it be
+	// preempted again, at entersyscall at the soonest, which is nosplit
+	// and keeps it on the M until the call returns.
+	if f.foreign != 0 && iscgo {
+		// A library of the program's own libc's dlopen
+		// (cdl_system.go): its thread pointer is the M's.
+		f.foreign = 0
+	}
+	mp := acquirem()
+	if f.foreign != 0 && f.fixedTLS == 0 {
+		// The M's thread pointer of the libraries' libc, which
+		// getting may block: with the goroutine let go meanwhile,
+		// and kept by the M that it is on when it comes back.
+		for mp.cForeignTLS == 0 {
+			releasem(mp)
+			tls := cdlNewTLS()
+			mp = acquirem()
+			if mp.cForeignTLS == 0 {
+				mp.cForeignTLS = tls
+			} else {
+				cdlPutTLS(tls)
+			}
+		}
+	}
 	if mp.cNativeStack == 0 {
 		systemstack(func() {
 			mp.cNativeStack = cNativeStackAlloc()
 		})
 	}
 	f.stacktop = mp.cNativeStack
+	if f.foreign != 0 {
+		f.tls = mp.cForeignTLS
+		if f.fixedTLS != 0 {
+			f.tls = f.fixedTLS
+		}
+		f.gofs = cdlGoFS(mp)
+		f.sigblock = cdlBlocked
+	}
+	releasem(mp)
 	entersyscall()
 	osPreemptExtEnter(mp)
 	asmcgocall(unsafe.Pointer(abi.FuncPCABI0(cNativeTramp)), unsafe.Pointer(f))

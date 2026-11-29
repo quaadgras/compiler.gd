@@ -45,3 +45,40 @@ func JITCode(code []byte) uintptr {
 
 // VDSOClockGettime is the address of the vDSO's clock_gettime.
 func VDSOClockGettime() uintptr { return vdsoClockgettimeSym }
+
+func cdlCString(s string) *byte {
+	b := make([]byte, len(s)+1)
+	copy(b, s)
+	return &b[0]
+}
+
+// Dlopen is dlopen of the borrowed loader (cdl.go).
+func Dlopen(path string, mode int32) uintptr { return c23Dlopen(cdlCString(path), mode) }
+
+// Dlsym is dlsym.
+func Dlsym(h uintptr, name string) uintptr { return c23Dlsym(h, cdlCString(name)) }
+
+// Dlerror is dlerror, as a Go string.
+func Dlerror() string { return GoStringAt(uintptr(unsafe.Pointer(c23Dlerror()))) }
+
+// GoStringAt is the C string at p.
+func GoStringAt(p uintptr) string {
+	if p == 0 {
+		return ""
+	}
+	n := 0
+	for *(*byte)(unsafe.Pointer(p + uintptr(n))) != 0 {
+		n++
+	}
+	return string(unsafe.Slice((*byte)(unsafe.Pointer(p)), n))
+}
+
+// CallForeign calls fn, of a library that Dlopen loaded.
+func CallForeign(fn uintptr, ints ...uintptr) uintptr {
+	var f cNativeFrame
+	f.fn = fn
+	copy(f.ints[:], ints)
+	f.foreign = 1
+	c23NativeCall(&f)
+	return f.r0
+}
