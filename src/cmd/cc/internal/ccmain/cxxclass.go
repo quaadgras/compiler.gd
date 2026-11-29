@@ -1422,6 +1422,29 @@ func (p *parser) cxxMember(x expr, arrow bool, at pos) expr {
 		}
 		p.expect("(")
 		p.expect(")")
+		if ci := classOf(t); ci != nil && t.kind == kStruct && !p.exactObject(x) {
+			if dtor := ci.scope.vars["~"+t.rec.tag]; dtor != nil && dtor.virtual {
+				// Of what a pointer or a reference refers to, whose
+				// class has a virtual destructor: the destructor of
+				// the class that the object is, in its table (as
+				// delete's is, without freeing it). memdelete<T>'s
+				// p->~T() destroys what a Ref<T> holds so.
+				if slot, ok := ci.vslot[dtor]; ok {
+					this := p.addressOf(x, at)
+					var list []stmt
+					if !noEffects(this) {
+						tmp := p.newLocalOrStatic("this", this.ty().unqual(), at)
+						tv := &varRef{node{tmp.t, at}, tmp}
+						list = append(list, &exprStmt{&assign{node{tmp.t, at}, "=", tv, this, tmp.t}})
+						this = tv
+					}
+					dtor.used = true
+					p.use(dtor)
+					list = append(list, &exprStmt{&call{node{tVoid, at}, p.virtualFn(this, slot, dtor.t, at), dtor.t.fn, []expr{this}}})
+					return &stmtExpr{node{tVoid, at}, &block{list: list}, nil}
+				}
+			}
+		}
 		if d := p.destroy(x, at); d != nil {
 			return &stmtExpr{node{tVoid, at}, &block{list: []stmt{d}}, nil}
 		}
