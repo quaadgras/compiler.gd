@@ -7,6 +7,7 @@ package c23
 import (
 	"sync"
 	"sync/atomic"
+	"unsafe"
 )
 
 // What cmd/cc's <mutex> and <condition_variable> are: std::mutex,
@@ -21,15 +22,18 @@ import (
 type CxxMutex = sync.Mutex
 
 // A CxxRecursiveMutex is a std::recursive_mutex: the goroutine (a C++
-// thread) that holds it locks it again by counting.
+// thread) that holds it locks it again by counting. owner is the address
+// of its table (GSelf), which it keeps while it holds the mutex: an
+// address, not a pointer, which would be converted and stored with
+// checks on every lock.
 type CxxRecursiveMutex struct {
 	mu    sync.Mutex
 	count int32
-	owner atomic.Pointer[gTable]
+	owner atomic.Uintptr
 }
 
 func (m *CxxRecursiveMutex) Lock() {
-	self := GSelf()
+	self := uintptr(unsafe.Pointer(GSelf()))
 	if m.owner.Load() == self {
 		m.count++
 		return
@@ -40,7 +44,7 @@ func (m *CxxRecursiveMutex) Lock() {
 }
 
 func (m *CxxRecursiveMutex) TryLock() bool {
-	self := GSelf()
+	self := uintptr(unsafe.Pointer(GSelf()))
 	if m.owner.Load() == self {
 		m.count++
 		return true
@@ -57,7 +61,7 @@ func (m *CxxRecursiveMutex) Unlock() {
 	if m.count--; m.count > 0 {
 		return
 	}
-	m.owner.Store(nil)
+	m.owner.Store(0)
 	m.mu.Unlock()
 }
 
