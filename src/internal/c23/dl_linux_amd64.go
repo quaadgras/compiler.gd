@@ -85,6 +85,9 @@ func Dlopen(path *Void, flags int32) *Void {
 func Dlsym(h, name *Void) *Void {
 	_ = StringAt(name)
 	a := rtDlsym(uintptr(unsafe.Pointer(h)), (*byte)(unsafe.Pointer(addrOf(unsafe.Pointer(name)))))
+	if a != 0 {
+		nativeNames.LoadOrStore(a, string(StringAt(name)))
+	}
 	return (*Void)(unsafe.Pointer(a))
 }
 
@@ -116,8 +119,12 @@ func nativeAs(nf nativeFunc, t reflect.Type) any {
 		return f
 	}
 	plan := planOf(t)
+	var how callHow
+	if name, ok := nativeNames.Load(nf.addr); ok {
+		how = howOf(name.(string))
+	}
 	f := reflect.MakeFunc(t, func(args []reflect.Value) []reflect.Value {
-		return plan.call(nf.addr, args)
+		return plan.call(nf.addr, how, args)
 	}).Interface()
 	nativeFuncs.Store(key, f)
 	return f
@@ -157,7 +164,7 @@ func planOf(t reflect.Type) *nativePlan {
 // call calls the native function at fn with args.
 //
 //go:nocheckptr
-func (p *nativePlan) call(fn uintptr, args []reflect.Value) []reflect.Value {
+func (p *nativePlan) call(fn uintptr, how callHow, args []reflect.Value) []reflect.Value {
 	var f nativeFrame
 	f.fn = fn
 	f.foreign = 1
@@ -179,6 +186,8 @@ func (p *nativePlan) call(fn uintptr, args []reflect.Value) []reflect.Value {
 			stack = append(stack, uintptr(bits))
 		}
 	}
+	var ptrs []unsafe.Pointer
+	callback := false
 	var put func(v reflect.Value, variadic bool)
 	put = func(v reflect.Value, variadic bool) {
 		switch v.Kind() {
@@ -202,7 +211,17 @@ func (p *nativePlan) call(fn uintptr, args []reflect.Value) []reflect.Value {
 		case reflect.Float64:
 			putFloat(math.Float64bits(v.Float()))
 		case reflect.Pointer, reflect.UnsafePointer:
-			putInt(addrOf(v.UnsafePointer()))
+			a := v.UnsafePointer()
+			if a != nil {
+				if callbackFuncAt((*Void)(a)) != nil {
+					// A callback, which native code keeps:
+					// what it is given with it is its own.
+					callback = true
+				} else {
+					ptrs = append(ptrs, a)
+				}
+			}
+			putInt(addrOf(a))
 		case reflect.Interface:
 			if v.IsNil() {
 				putInt(0)
@@ -227,8 +246,16 @@ func (p *nativePlan) call(fn uintptr, args []reflect.Value) []reflect.Value {
 		f.nstack = uintptr(len(stack))
 	}
 	f.nfloat = uintptr(nf)
+	if how&keeps != 0 || callback {
+		retain(ptrs)
+	}
 	nativeCall(&f)
 	keep(args)
+	if how&procAddr != 0 && f.r0 != 0 && len(ptrs) > 0 {
+		// A function that a GetProcAddress gives is named by
+		// the string that it was given, the last pointer.
+		nativeNames.LoadOrStore(f.r0, string(StringAt((*Void)(ptrs[len(ptrs)-1]))))
+	}
 	if p.result == nil {
 		return nil
 	}
@@ -251,6 +278,59 @@ func (p *nativePlan) call(fn uintptr, args []reflect.Value) []reflect.Value {
 		panic(fmt.Sprintf("c23: a native function returns a %v (%v)", p.result, p.t))
 	}
 	return []reflect.Value{r}
+}
+
+// Native code keeps some of what it is given past the call: a Wayland
+// proxy's listener and its data, a libdecor frame's, an input context's
+// callbacks, a debug messenger's (the survey of Godot's Linux code is in
+// doc/gd/cc.md). C's memory is the collector's, which does not see what
+// native code keeps: what such a call is given is kept alive until the
+// program exits (retain). Which calls those are is said by their name
+// (howOf), or by what they are given: a call given one of the program's
+// functions keeps it, to call it back, and what is given with it, its
+// data (pa_context_set_state_callback, glDebugMessageCallback). Calls
+// that copy what they are given (pa_stream_write, XChangeProperty,
+// glBufferData) keep nothing.
+
+// nativeNames are the names of native functions: dlsym's, and those that
+// a GetProcAddress gave: uintptr -> string.
+var nativeNames sync.Map
+
+// A callHow says what a native function does with its arguments.
+type callHow uint8
+
+const (
+	keeps    callHow = 1 << iota // keeps what its pointers point to
+	procAddr                     // returns the function that its last pointer names
+)
+
+// howOf says how the native function name treats its arguments.
+func howOf(name string) callHow {
+	switch name {
+	case "wl_proxy_add_listener", "wl_proxy_add_dispatcher", "wl_proxy_set_user_data",
+		"libdecor_new", "libdecor_decorate",
+		"XCreateIC", "XSetICValues", "XSetIMValues", "XRegisterIMInstantiateCallback",
+		"vkCreateDebugUtilsMessengerEXT", "vkCreateDebugReportCallbackEXT":
+		return keeps
+	case "eglGetProcAddress", "glXGetProcAddress", "glXGetProcAddressARB",
+		"vkGetInstanceProcAddr", "vkGetDeviceProcAddr":
+		return procAddr
+	}
+	return 0
+}
+
+var (
+	retainedLock sync.Mutex
+	retained     = map[unsafe.Pointer]struct{}{}
+)
+
+// retain keeps what ptrs point to alive until the program exits.
+func retain(ptrs []unsafe.Pointer) {
+	retainedLock.Lock()
+	for _, p := range ptrs {
+		retained[p] = struct{}{}
+	}
+	retainedLock.Unlock()
 }
 
 // keep keeps args alive until here: what the native code was given.

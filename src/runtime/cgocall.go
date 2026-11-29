@@ -246,7 +246,11 @@ func callbackUpdateSystemStack(mp *m, sp uintptr, signal bool) {
 	if lo, hi, ok := cNativeStackBounds(mp, sp); ok && !signal {
 		// Native code that a call of the program's made calls back,
 		// on the M's native stack (cnative.go): what runs on g0 meanwhile
-		// is there. cgocallbackg puts the bounds back after.
+		// is there. cgocallbackg puts the bounds back after, or a
+		// panic out of the callback (cNativeUnwind).
+		if g0.stack.hi != hi {
+			mp.cG0Stack = g0.stack
+		}
 		g0.stack = stack{lo, hi}
 		g0.stackguard0 = lo + stackGuard
 		g0.stackguard1 = g0.stackguard0
@@ -748,6 +752,10 @@ func cgocallbackg(fn, frame unsafe.Pointer, ctxt uintptr) {
 	gp.m.g0.stackguard0 = oldStack.lo + stackGuard
 	gp.m.g0.stackguard1 = gp.m.g0.stackguard0
 	gp.m.g0StackAccurate = oldAccurate
+	if _, _, ok := cNativeStackBounds(gp.m, oldStack.hi); !ok {
+		// Off the native stack again (cnative.go).
+		gp.m.cG0Stack = stack{}
+	}
 }
 
 func cgocallbackg1(fn, frame unsafe.Pointer, ctxt uintptr) {
@@ -859,6 +867,17 @@ func unwindm(restore *bool) {
 		mp := acquirem()
 		sched := &mp.g0.sched
 		sched.sp = *(*uintptr)(unsafe.Pointer(sched.sp + alignUp(sys.MinFrameSize, sys.StackAlign)))
+		if mp.cG0Stack.hi != 0 {
+			// Out of the callbacks of native code (cnative.go)
+			// that had g0 be the native stack: its own again.
+			if _, _, ok := cNativeStackBounds(mp, sched.sp); !ok {
+				g0 := mp.g0
+				g0.stack = mp.cG0Stack
+				g0.stackguard0 = g0.stack.lo + stackGuard
+				g0.stackguard1 = g0.stackguard0
+				mp.cG0Stack = stack{}
+			}
+		}
 
 		// Do the accounting that cgocall will not have a chance to do
 		// during an unwind.

@@ -72,6 +72,20 @@ static cmp_fn choose(int names) { return names ? by_name : by_value; }
 typedef int (*create_fn)(unsigned long *, const void *, void *(*)(void *), void *);
 typedef int (*join_fn)(unsigned long, void **);
 
+static volatile int go;
+
+// What a thread of libc's runs, given what only native code keeps: the
+// program has no pointer to it, and collects meanwhile (retain, in
+// internal/c23/dl_linux_amd64.go).
+static void *kept(void *arg) {
+	while (!go)
+		;
+	long *v = arg;
+	long *r = malloc(sizeof *r);
+	*r = v[0] + v[99];
+	return r;
+}
+
 // What a thread of libc's runs: native code's, with no M of Go's.
 static void *worker(void *arg) {
 	long *n = arg;
@@ -160,5 +174,22 @@ int main(void) {
 		printf("thread %d: %ld\n", i, *(long *)r);
 		free(r);
 	}
+
+	unsigned long t;
+	for (int i = 0; i < 1; i++) {
+		long *v = malloc(100 * sizeof *v);
+		v[0] = 1000, v[99] = 234;
+		create(&t, NULL, kept, v);
+	}
+	long sum = 0;
+	for (int i = 0; i < 2000; i++) {
+		long *junk = malloc(100000 * sizeof *junk);
+		junk[i % 100000] = i;
+		sum += junk[i % 100000];
+	}
+	go = 1;
+	void *kr;
+	join(t, &kr);
+	printf("kept: %ld (%ld)\n", *(long *)kr, sum);
 	return 0;
 }

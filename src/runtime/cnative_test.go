@@ -184,3 +184,39 @@ func TestCNativeCallback(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+// TestCNativeCallbackPanic: a panic in a callback goes on past the call
+// of native code that it is in, and the M calls native code again after.
+func TestCNativeCallbackPanic(t *testing.T) {
+	apply := runtime.JITCode(applyCode)
+	var depth int
+	var cb uintptr
+	cb = runtime.CNewCallback(func(a [6]uintptr) uintptr {
+		if depth < int(a[1]) {
+			depth++
+			r, _, _ := runtime.CNativeCall(apply, []uintptr{cb, a[0], a[1]}, nil, nil, 0)
+			return r
+		}
+		if a[0] == 1 {
+			panic("from the callback")
+		}
+		return 7
+	})
+	for _, nest := range []uintptr{0, 2} {
+		func() {
+			defer func() {
+				if r := recover(); r != "from the callback" {
+					t.Errorf("recovered %v", r)
+				}
+			}()
+			depth = 0
+			runtime.CNativeCall(apply, []uintptr{cb, 1, nest}, nil, nil, 0)
+		}()
+		depth = 0
+		if r, _, _ := runtime.CNativeCall(apply, []uintptr{cb, 0, 0}, nil, nil, 0); r != 8 {
+			t.Errorf("after a panic (nested %d): %d, want 8", nest, r)
+		}
+		runtime.GC()
+		growNative(200)
+	}
+}

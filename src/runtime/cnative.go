@@ -392,7 +392,33 @@ func cNativeCallbackGo(frame unsafe.Pointer) {
 	if h == nil {
 		throw("runtime: native code calls an entry point that nothing handles")
 	}
+	done := false
+	defer func() {
+		if !done {
+			cNativeUnwind((*cNativeCallbackFrame)(frame))
+		}
+	}()
 	h(frame)
+	done = true
+}
+
+// cNativeUnwind ends the call of native code that a callback that
+// panics is in: the panic goes on past it (as past C's frames, with
+// cgo's), and the M is in the call outside it, if any, or in none.
+// unwindm, the next deferred call, puts g0's stack pointer back, and its
+// own stack's bounds with it if that is off the native stack.
+func cNativeUnwind(f *cNativeCallbackFrame) {
+	mp := getg().m
+	if f.call == nil || mp.cNativeStack == 0 {
+		return
+	}
+	top := cNativeTopOf(mp.cNativeStack)
+	call := uintptr(unsafe.Pointer(f.call))
+	if call == uintptr(unsafe.Pointer(&top.frames[cNativeMaxDepth-1])) {
+		top.cur = 0
+	} else {
+		top.cur = call + unsafe.Sizeof(cNativeFrame{})
+	}
 }
 
 // c23NativeOwned reports whether p is an address of native memory that
