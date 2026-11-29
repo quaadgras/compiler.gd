@@ -224,3 +224,21 @@ func TestDlopenCallbackThread(t *testing.T) {
 }
 
 var threadSink, resultSink *[16]uintptr
+
+// TestDlopenProgname: what libraries take the program's name from (Mesa
+// does), which musl's start sets, is set however the program started.
+func TestDlopenProgname(t *testing.T) {
+	libc := runtime.Dlopen("libc.so.6", rtldNow)
+	if libc == 0 {
+		libc = dlopenOrSkip(t, "libc.so")
+	}
+	p := runtime.Dlsym(libc, "program_invocation_name")
+	if p == 0 {
+		t.Skip("no program_invocation_name")
+	}
+	if name := *(*uintptr)(unsafe.Pointer(p)); name == 0 {
+		t.Errorf("program_invocation_name is nil")
+	} else if s := runtime.GoStringAt(name); !strings.HasSuffix(s, ".test") {
+		t.Errorf("program_invocation_name = %q", s)
+	}
+}

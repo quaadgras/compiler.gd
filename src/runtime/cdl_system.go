@@ -79,12 +79,49 @@ func cdlSystem() bool {
 		}
 	}
 	cdl.dlopen, cdl.dlsym, cdl.dlclose, cdl.dlerror = found[0], found[1], found[2], found[3]
+	cdlProgname(rdebug)
 	return true
+}
+
+// cdlProgname gives musl's names of the program (program_invocation_name
+// and program_invocation_short_name, which libraries look at: Mesa's
+// driver configuration takes the program's name from them) argv[0], if
+// they are nil: a program that Go's linker linked starts at Go's entry,
+// and musl's __libc_start_main, which sets them, never runs.
+func cdlProgname(rdebug uintptr) {
+	if argc < 1 {
+		return
+	}
+	full := argv_index(argv, 0)
+	short := full
+	for p := full; *p != 0; p = add1(p) {
+		if *p == '/' {
+			short = add1(p)
+		}
+	}
+	for lm := *(*uintptr)(unsafe.Pointer(rdebug + 8)); lm != 0; lm = *(*uintptr)(unsafe.Pointer(lm + 24)) {
+		base, ld := *(*uintptr)(unsafe.Pointer(lm)), *(*uintptr)(unsafe.Pointer(lm + 16))
+		f, s := cdlSym(base, ld, "__progname_full", 1), cdlSym(base, ld, "__progname", 1)
+		if f == 0 || s == 0 {
+			continue
+		}
+		if *(**byte)(unsafe.Pointer(f)) == nil {
+			*(**byte)(unsafe.Pointer(f)) = full
+		}
+		if *(**byte)(unsafe.Pointer(s)) == nil {
+			*(**byte)(unsafe.Pointer(s)) = short
+		}
+		return
+	}
 }
 
 // cdlLookup returns the address of the function name that the object
 // loaded at base, whose dynamic section is ld, defines, or 0.
-func cdlLookup(base, ld uintptr, name string) uintptr {
+func cdlLookup(base, ld uintptr, name string) uintptr { return cdlSym(base, ld, name, 2) }
+
+// cdlSym returns the address of the symbol name, of ELF type stt
+// (STT_FUNC 2, STT_OBJECT 1), that the object defines, or 0.
+func cdlSym(base, ld uintptr, name string, stt uint8) uintptr {
 	if ld == 0 {
 		return 0
 	}
@@ -117,7 +154,7 @@ func cdlLookup(base, ld uintptr, name string) uintptr {
 	match := func(i uint32) uintptr {
 		s := symtab + uintptr(i)*24 // Elf64_Sym
 		shndx, value := *(*uint16)(unsafe.Pointer(s + 6)), *(*uintptr)(unsafe.Pointer(s + 8))
-		if shndx == 0 || value == 0 || *(*uint8)(unsafe.Pointer(s + 4))&0xf != 2 { // STT_FUNC
+		if shndx == 0 || value == 0 || *(*uint8)(unsafe.Pointer(s + 4))&0xf != stt {
 			return 0
 		}
 		p := strtab + uintptr(u32(s))
