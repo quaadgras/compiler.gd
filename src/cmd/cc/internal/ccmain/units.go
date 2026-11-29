@@ -162,6 +162,18 @@ func (g *gen) unitRecordName(t *ctype, kw, tag, layout string) string {
 		fmt.Fprintf(&shape, "%s|%d|%d", tag, t.rec.size, t.rec.align)
 		for _, f := range t.rec.fields {
 			fmt.Fprintf(&shape, "|%d:%d:%v", f.off, f.t.sizeof(), f.t.isPtr())
+			// What its pointers point to: a unit's my_main_controller,
+			// whose buffer is uint8_t **[10] in libjpeg-turbo's 8-bit
+			// copy and int16_t **[10] in its 12-bit one, is another
+			// type, whose pointers are typed otherwise.
+			ft := f.t
+			for ft.kind == kArray && ft.elem != nil {
+				shape.WriteString("[]")
+				ft = ft.elem
+			}
+			if ft.isPtr() {
+				shape.WriteString(ptrShape(ft.elem, 0))
+			}
 		}
 		name := fmt.Sprintf("%s%s_%s_%s", g.o.prefix, kw, goIdent(tag), hash8(shape.String()))
 		if t.rec.tag == "" && t.rec.tdName == "" || g.mirrorTaken(name) {
@@ -192,6 +204,34 @@ func (g *gen) unitRecordName(t *ctype, kw, tag, layout string) string {
 		return name
 	}
 	return fmt.Sprintf("%s%s_%s_%s", g.o.prefix, kw, goIdent(tag), hash8(layout))
+}
+
+// ptrShape describes t, what a pointer member points to, for the name of
+// a C struct across units: pointers, then the scalar or the tag that they
+// end in, as far as a few levels.
+func ptrShape(t *ctype, depth int) string {
+	switch {
+	case t == nil || depth > 4:
+		return "?"
+	case t.isPtr():
+		return "*" + ptrShape(t.elem, depth+1)
+	case t.kind == kArray:
+		return "[]" + ptrShape(t.elem, depth+1)
+	case t.kind == kStruct && t.rec != nil:
+		return "s:" + t.rec.tag
+	case t.kind == kVoid:
+		return "v"
+	case t.kind == kFunc:
+		return "f"
+	case t.isFloat():
+		return fmt.Sprintf("f%d", t.sizeof())
+	case t.isInteger():
+		if t.isUnsigned() {
+			return fmt.Sprintf("u%d", t.sizeof())
+		}
+		return fmt.Sprintf("i%d", t.sizeof())
+	}
+	return fmt.Sprintf("k%d", t.kind)
 }
 
 // opaque is the Go type of the class t, which the unit has only
