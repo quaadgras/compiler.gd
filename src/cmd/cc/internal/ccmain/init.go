@@ -197,7 +197,7 @@ func (ip *initParser) braced(t *ctype, off int64) {
 					p.expect("}")
 					return
 				}
-				p.pos = save // the first row's, say: {"12"} for char[2][3]
+				p.rewind(save) // the first row's, say: {"12"} for char[2][3]
 			}
 		}
 	}

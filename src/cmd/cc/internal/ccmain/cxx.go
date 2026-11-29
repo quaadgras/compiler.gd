@@ -1716,7 +1716,7 @@ func (p *parser) cxxUnary(t token, at pos) (expr, bool) {
 		x = p.castExpr()
 	}
 	if !overloadable(x.ty()) {
-		p.pos = save
+		p.rewind(save)
 		return nil, false
 	}
 	if e := p.overloaded(t.text, []expr{x}, at); e != nil {
@@ -1758,7 +1758,7 @@ func (p *parser) cxxUnary(t token, at pos) (expr, bool) {
 		}
 		p.errorAt(at, "no match for operator%s (operand type is %s)", t.text, x.ty())
 	}
-	p.pos = save
+	p.rewind(save)
 	return nil, false
 }
 

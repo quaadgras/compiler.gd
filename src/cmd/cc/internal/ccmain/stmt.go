@@ -85,7 +85,7 @@ func (p *parser) blockItem() []stmt {
 			return nil
 		}
 		decl := p.isDecl()
-		p.pos = save
+		p.rewind(save)
 		if !decl {
 			p.attributes()
 			return []stmt{p.statement()}

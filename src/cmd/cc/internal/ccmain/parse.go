@@ -2048,7 +2048,7 @@ func (p *parser) topLevel() {
 		if p.accept(";") {
 			return
 		}
-		p.pos = save
+		p.rewind(save)
 	}
 	at := p.here()
 	s := p.declSpecs()

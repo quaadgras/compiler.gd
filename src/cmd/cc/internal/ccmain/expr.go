@@ -779,7 +779,7 @@ func (p *parser) castExpr() expr {
 			// A compound literal: its type parsed again, which
 			// evaluates its lengths first.
 			p.pendingVLA = p.pendingVLA[:n]
-			p.pos = save
+			p.rewind(save)
 			e := p.unaryExpr()
 			if len(p.pendingVLA) > n && p.fn != nil {
 				e = &seqExpr{node{e.ty(), e.at()}, append([]stmt(nil), p.pendingVLA[n:]...), e}

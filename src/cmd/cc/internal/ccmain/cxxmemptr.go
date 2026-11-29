@@ -147,7 +147,7 @@ func (p *parser) memberAddress(at pos) (expr, bool) {
 					}
 				}
 			}
-			p.pos = save
+			p.rewind(save)
 			return nil, false
 		}
 		if len(set) == 0 {

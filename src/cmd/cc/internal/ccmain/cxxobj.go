@@ -32,10 +32,13 @@ type tempObj struct {
 	flag *symbol // set when it is constructed, if that is conditional
 	// reused is set if sym was another full expression's temporary
 	// (reuseTemp): the full expression makes it zero first, as a new
-	// variable is. (A temporary whose construction the parser tried
-	// and dropped is still destroyed: one that was never constructed
-	// is zero, which destroys to nothing.)
+	// variable is.
 	reused bool
+	// tok is where the parser was when it made it: a parse that is
+	// tried and dropped (rewind) drops the temporaries it made, which
+	// are never constructed, and are not to be destroyed (Godot's
+	// Dictionary says so when one is: its _p is null).
+	tok int
 }
 
 const (
@@ -274,7 +277,7 @@ func (p *parser) materializePR(pr *classPR) expr {
 	}
 	pre := []stmt{&exprStmt{init}}
 	if needsDtor(t) && p.fn != nil {
-		tmp := &tempObj{sym: sym, reused: reused}
+		tmp := &tempObj{sym: sym, reused: reused, tok: p.pos}
 		if p.condDepth > 0 {
 			tmp.flag = p.newLocal("live", tBool, at)
 			fv := &varRef{node{tBool, at}, tmp.flag}
@@ -283,6 +286,15 @@ func (p *parser) materializePR(pr *classPR) expr {
 		p.temps = append(p.temps, tmp)
 	}
 	return p.xvalue(&seqExpr{node{sym.t, at}, pre, ref})
+}
+
+// rewind goes back to the token save, for a parse that was tried and is
+// dropped: the temporaries that it made are dropped with it.
+func (p *parser) rewind(save int) {
+	p.pos = save
+	for len(p.temps) > 0 && p.temps[len(p.temps)-1].tok >= save {
+		p.temps = p.temps[:len(p.temps)-1]
+	}
 }
 
 // reuseTemp returns a temporary of the class t that a full expression

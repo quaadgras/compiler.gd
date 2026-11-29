@@ -1092,7 +1092,7 @@ func (p *parser) initMembers(t *ctype, inits map[*field]memInit, baseInits map[*
 			save := p.pos
 			p.pos = in.braceAt + 1
 			in.args = append(in.args, p.exprList("}")...)
-			p.pos = save
+			p.rewind(save)
 		}
 		if bc := classOf(b.t); bc != nil && bc.empty && len(in.args) == 0 && !needsCtor(b.t) {
 			// An empty base takes no room: there is nothing to zero
@@ -1181,7 +1181,7 @@ func (p *parser) initMember(f *field, in memInit, at pos) stmt {
 			// one, if the class has it: listInit.)
 			e = p.listInit(dst, t, p.braceList(), at)
 		}
-		p.pos = save
+		p.rewind(save)
 	case t.kind == kStruct:
 		mode := mValue
 		if in.dflt {
@@ -1310,7 +1310,7 @@ func (p *parser) ctorBody(sym *symbol, at pos) *block {
 						} else {
 							e = p.initScalar(dst, p.initExpr(), mat)
 						}
-						p.pos = save
+						p.rewind(save)
 					case dst.ty().kind == kStruct:
 						e = p.constructAt(dst, dst.ty(), in.args, mat, mValue)
 					case len(in.args) == 0:

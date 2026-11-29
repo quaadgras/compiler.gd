@@ -454,7 +454,7 @@ func (p *parser) declName() (name string, at, qual int, isFunc bool) {
 				save := p.pos
 				p.pos += j + 1
 				name = p.operatorName()
-				p.pos = save
+				p.rewind(save)
 				return name, j, p.qualStart(j), true
 			}
 			if paren == 0 {
@@ -488,7 +488,7 @@ func (p *parser) declName() (name string, at, qual int, isFunc bool) {
 				p.pos += j
 				p.skipAngles()
 				j = p.pos - save - 1
-				p.pos = save
+				p.rewind(save)
 			}
 		case "(":
 			if paren == 0 && lastAt >= 0 && (lastAt == j-1 || p.isAt(j-1, ">")) {
@@ -639,7 +639,7 @@ func (p *parser) templateDecl() {
 			p.pos += k
 			p.skipAngles()
 			k = p.pos - save
-			p.pos = save
+			p.rewind(save)
 		}
 		if p.isAt(k, "{") || p.isAt(k, ":") || p.isAt(k, ";") || p.isAt(k, "final") {
 			tm.name, tm.kind = name, 'c'
@@ -756,7 +756,7 @@ func (p *parser) templateDecl() {
 			return
 		}
 		// A member template of a class: its definition is the template.
-		p.pos = save + qual
+		p.rewind(save + qual)
 		in, n := p.nested(0)
 		p.pos = end
 		_ = n
@@ -1223,7 +1223,7 @@ func (p *parser) templateID(tm *template, j int, at pos) (*symbol, int) {
 	p.pos += j
 	given := p.templateArgs()
 	end := p.pos - save
-	p.pos = save
+	p.rewind(save)
 	if tm.primary != nil {
 		tm = tm.primary
 	}
