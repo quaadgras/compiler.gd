@@ -571,7 +571,25 @@ var cUnionGlobals struct {
 	lock   mutex
 	n      atomic.Uintptr
 	blocks [64]*[cUnionGlobalBlock]cUnionGlobal
+	// The addresses that they are between, [lo, hi), set before n
+	// counts the one that widens them: an address of the stack or
+	// the heap, outside them, is not looked for in the list.
+	lo, hi atomic.Uintptr
+	// The first of them, sorted by address (cUnionGlobalSort): the
+	// ones counted after it are looked at one by one.
+	sorted atomic.Pointer[cUnionGlobalIndex]
 }
+
+// A cUnionGlobalIndex is the first n of cUnionGlobals, by address, in
+// memory outside the heap.
+type cUnionGlobalIndex struct {
+	n uintptr
+	e *cUnionGlobal // n of them
+}
+
+// cUnionGlobalTail is how many may be counted after the index before a
+// lookup sorts them all again.
+const cUnionGlobalTail = 64
 
 const cUnionGlobalBlock = 256
 
@@ -591,6 +609,12 @@ func c23UnionGlobal(p unsafe.Pointer, typ *_type) {
 			g.blocks[n/cUnionGlobalBlock] = b
 		}
 		b[n%cUnionGlobalBlock] = cUnionGlobal{uintptr(p), typ}
+		if lo := g.lo.Load(); lo == 0 || uintptr(p) < lo {
+			g.lo.Store(uintptr(p))
+		}
+		if end := uintptr(p) + typ.Size_; end > g.hi.Load() {
+			g.hi.Store(end)
+		}
 		g.n.Store(n + 1)
 	}
 	unlock(&g.lock)
@@ -600,12 +624,70 @@ func c23UnionGlobal(p unsafe.Pointer, typ *_type) {
 // told of it.
 func cUnionGlobalAt(a uintptr) (cUnionGlobal, bool) {
 	g := &cUnionGlobals
-	for i, n := uintptr(0), g.n.Load(); i < n; i++ {
+	n := g.n.Load()
+	if a < g.lo.Load() || a >= g.hi.Load() {
+		return cUnionGlobal{}, false
+	}
+	ix := g.sorted.Load()
+	if ix == nil || n-ix.n > cUnionGlobalTail {
+		ix = cUnionGlobalSort()
+	}
+	// The last that begins at or before a, of the sorted ones: the
+	// variables do not overlap.
+	lo, hi := uintptr(0), ix.n
+	for lo < hi {
+		m := (lo + hi) / 2
+		if cUnionGlobalOf(ix, m).base <= a {
+			lo = m + 1
+		} else {
+			hi = m
+		}
+	}
+	if lo > 0 {
+		if v := cUnionGlobalOf(ix, lo-1); a-v.base < v.typ.Size_ {
+			return v, true
+		}
+	}
+	for i := ix.n; i < n; i++ {
 		if v := g.blocks[i/cUnionGlobalBlock][i%cUnionGlobalBlock]; a-v.base < v.typ.Size_ {
 			return v, true
 		}
 	}
 	return cUnionGlobal{}, false
+}
+
+func cUnionGlobalOf(ix *cUnionGlobalIndex, i uintptr) cUnionGlobal {
+	return *(*cUnionGlobal)(add(unsafe.Pointer(ix.e), i*unsafe.Sizeof(cUnionGlobal{})))
+}
+
+// cUnionGlobalSort sorts the ones counted so far, if the index has not
+// had them yet, and returns the index. The program's globals are told
+// of as it starts, so it is made again a few times at most; the old
+// ones are left (persistentalloc).
+func cUnionGlobalSort() *cUnionGlobalIndex {
+	g := &cUnionGlobals
+	lock(&g.lock)
+	n := g.n.Load()
+	ix := g.sorted.Load()
+	if ix == nil || ix.n != n {
+		ix = (*cUnionGlobalIndex)(persistentalloc(unsafe.Sizeof(cUnionGlobalIndex{}), 0, &memstats.other_sys))
+		ix.n = n
+		if n > 0 {
+			ix.e = (*cUnionGlobal)(persistentalloc(n*unsafe.Sizeof(cUnionGlobal{}), 0, &memstats.other_sys))
+		}
+		for i := uintptr(0); i < n; i++ {
+			// Inserted in order: a few thousand at most.
+			v := g.blocks[i/cUnionGlobalBlock][i%cUnionGlobalBlock]
+			j := i
+			for ; j > 0 && cUnionGlobalOf(ix, j-1).base > v.base; j-- {
+				*(*cUnionGlobal)(add(unsafe.Pointer(ix.e), j*unsafe.Sizeof(v))) = cUnionGlobalOf(ix, j-1)
+			}
+			*(*cUnionGlobal)(add(unsafe.Pointer(ix.e), j*unsafe.Sizeof(v))) = v
+		}
+		g.sorted.Store(ix)
+	}
+	unlock(&g.lock)
+	return ix
 }
 
 // c23ObjectType returns the type of the object of Go's that p points
