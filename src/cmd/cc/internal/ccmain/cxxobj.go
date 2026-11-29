@@ -254,7 +254,7 @@ func (p *parser) materializePR(pr *classPR) expr {
 	t := pr.t.unqual()
 	var reused bool
 	var sym *symbol
-	if p.extend == nil && p.fn != nil && needsDtor(t) {
+	if (p.extend == nil || p.condDepth > 0) && p.fn != nil && needsDtor(t) {
 		sym, reused = p.reuseTemp(t)
 	}
 	if sym == nil {
@@ -262,8 +262,11 @@ func (p *parser) materializePR(pr *classPR) expr {
 	}
 	ref := &varRef{node{sym.t, at}, sym}
 	init := pr.build(ref)
-	if p.extend != nil && p.fn != nil {
-		// Its lifetime is the reference's: declared with it.
+	if p.extend != nil && p.fn != nil && p.condDepth == 0 {
+		// Its lifetime is the reference's: declared with it. (Not one
+		// that is made only if a condition says so, the operand of
+		// && or || or of a conditional's branch: it is made where it
+		// is, and is the full expression's.)
 		sym.ctor = init
 		sym.dtor = p.destroy(ref, at)
 		*p.extend = append(*p.extend, sym)
