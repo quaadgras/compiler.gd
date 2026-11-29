@@ -810,6 +810,35 @@ puts the M's g0 in, and puts the libc's back after. The thread's
 signals stay as native code left them: blocked if it was made in a call
 of native code, which blocks them.
 
+A goroutine that calls native code stays on its thread from the first
+call on (LockOSThread in `c23NativeCall`): native code keeps the
+thread's state in thread variables (a GL context that is current,
+EGL's surface, errno), which another thread does not have. An M that
+exits gives its native stack back, not its libc's thread pointer.
+
+Native code keeps some of what it is given past the call: a Wayland
+proxy's listener data, a libdecor frame's, a thread's argument. C's
+memory is the collector's, which does not see that, so what such a call
+is given stays alive until the program exits (`retain`). Those calls
+are the ones named in `howOf` (`wl_proxy_add_listener`,
+`libdecor_decorate`, `XCreateIC`, the debug messengers), by dlsym's
+name or a GetProcAddress's, and any call that is given a function of the
+program's, which is a callback with its data (`pthread_create`,
+PulseAudio's, `glDebugMessageCallback`).
+
+C's file descriptors are the system's (`internal/c23/fdnative_linux.go`):
+a number that C has is the system's descriptor of that number, a copy
+of the file's, so native code given one has the file. The files' own
+descriptors, which Go reads and writes, are above 1000, as are the
+runtime's (`linux.HighFD`), so C's numbers are a C program's. A number
+below 1000 that the system has and C does not is native code's (the X
+server's connection, the Wayland display's, a keymap): poll and select
+wait on it with the system's ppoll, mmap maps it, close closes it.
+
+A negative integer that C keeps in a pointer (`(void *)-1`) keeps its
+bits when it is converted to an integer or given to native code: no
+address is negative, and `c23IntPtr` adds no bits to one.
+
 What is passed to native code is not on a goroutine's stack: an
 argument of a call through a pointer escapes, so the compiler puts it on
 the heap, and a callback that moves the stack moves nothing that native
