@@ -553,7 +553,25 @@ func checkptrConvCMoved(p unsafe.Pointer, elem *_type, load bool) unsafe.Pointer
 			checkptrStop("checkptr: misaligned pointer conversion")
 			return p
 		}
+		if !typed {
+			// Bytes, which a conversion claims.
+			checkptrConvVar(a-base, vsize, typ, typed, elem, elem.Size_, load, true)
+			return p
+		}
+		// Its words are what its type says, which no conversion
+		// claims: a pointer that is not what is there (one before
+		// the first element of an array, made to be compared) is one
+		// that nothing is loaded or stored through.
+		mp := acquirem()
+		was, wasFail := mp.cprobe, mp.cprobeFail
+		mp.cprobe, mp.cprobeFail = true, false
 		checkptrConvVar(a-base, vsize, typ, typed, elem, elem.Size_, load, true)
+		failed := mp.cprobeFail
+		mp.cprobe, mp.cprobeFail = was, wasFail
+		releasem(mp)
+		if failed {
+			return unsafe.Pointer(a | cEnd)
+		}
 		return p
 	}
 	if s := spanOfHeap(a); s != nil && !s.isUserArenaChunk {
@@ -563,11 +581,33 @@ func checkptrConvCMoved(p unsafe.Pointer, elem *_type, load bool) unsafe.Pointer
 		// the end, as it is in what malloc gave.
 		base := s.base() + s.objIndex(a)*s.elemsize
 		limit := base + s.elemsize
-		if typ, tbase := checkptrObjectType(s, base); typ != nil && a >= tbase && cObjectIsC(typ) {
+		typ, tbase := checkptrObjectType(s, base)
+		cvar := typ != nil && a >= tbase && cObjectIsC(typ)
+		if cvar {
 			limit = tbase + (*structtype)(unsafe.Pointer(typ)).Fields[0].Typ.Size_
 		}
 		if a > limit || elem.Size_ > limit-a {
 			return unsafe.Pointer(a | cEnd)
+		}
+		if typ != nil && a >= tbase && !s.spanclass.c() && (elem.Pointers() || typ.Pointers()) {
+			// An object that Go allocated (a variable of C's, a
+			// struct that malloc gave as its type), whose words are
+			// what its type says, which no conversion claims: a
+			// pointer that is not what is there (one before the first
+			// element of an array, made to be compared, as FreeType's
+			// edge - 1) is one that nothing is loaded or stored
+			// through, as a pointer to the end is.
+			mp := acquirem()
+			was, wasFail := mp.cprobe, mp.cprobeFail
+			mp.cprobe, mp.cprobeFail = true, false
+			checkptrAlign(p, elem, 1, load, true)
+			failed := mp.cprobeFail
+			mp.cprobe, mp.cprobeFail = was, wasFail
+			releasem(mp)
+			if failed {
+				return unsafe.Pointer(a | cEnd)
+			}
+			return p
 		}
 	}
 	if !elem.Pointers() && elem.Align_ == 1 {
