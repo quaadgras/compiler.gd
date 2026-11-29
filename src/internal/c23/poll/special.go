@@ -40,8 +40,42 @@ func Ppoll(fds *c23.Void, n uint64, ts, sigmask *c23.Void) int32 {
 }
 
 // pollUntil polls until a descriptor is ready, the deadline (if not
-// zero) passes, or at once if now.
+// zero) passes, or at once if now. A descriptor of native code's (one
+// that a library that dlopen loaded opened: c23.NativeFd) is polled by
+// the system: all of them in one wait if there are only those, and
+// between waits for the program's every few milliseconds if not.
 func pollUntil(fds *c23.Void, n uint64, deadline time.Time, now bool) int32 {
+	var native []c23.NativePollFd
+	var nativeAt []uint64
+	mine := false
+	for i := range n {
+		p := c23.Add(fds, int(8*i))
+		fd := int32(c23.Load32(p))
+		if fd < 0 || c23.FdFile(fd) != nil {
+			mine = mine || fd >= 0
+			continue
+		}
+		if c23.NativeFd(fd) {
+			native = append(native, c23.NativePollFd{Fd: fd, Events: int16(c23.Load16(c23.Add(p, 4)))})
+			nativeAt = append(nativeAt, i)
+		}
+	}
+	pollNative := func(d time.Duration) int32 {
+		if len(native) == 0 {
+			return 0
+		}
+		if _, e := c23.NativePoll(native, d); e != 0 {
+			return 0
+		}
+		count := int32(0)
+		for j, i := range nativeAt {
+			c23.Store16(c23.Add(fds, int(8*i)+6), uint16(native[j].Revents))
+			if native[j].Revents != 0 {
+				count++
+			}
+		}
+		return count
+	}
 	for {
 		ch := c23.PollWait()
 		count := int32(0)
@@ -51,10 +85,12 @@ func pollUntil(fds *c23.Void, n uint64, deadline time.Time, now bool) int32 {
 			events := int16(c23.Load16(c23.Add(p, 4)))
 			var rev int16
 			if fd >= 0 {
-				if of := c23.FdFile(fd); of == nil {
-					rev = POLLNVAL
-				} else {
+				if of := c23.FdFile(fd); of != nil {
 					rev = of.Ready() & (events | c23.POLLERR | c23.POLLHUP)
+				} else if c23.NativeFd(fd) {
+					continue // pollNative's
+				} else {
+					rev = POLLNVAL
 				}
 			}
 			c23.Store16(c23.Add(p, 6), uint16(rev))
@@ -62,11 +98,24 @@ func pollUntil(fds *c23.Void, n uint64, deadline time.Time, now bool) int32 {
 				count++
 			}
 		}
-		if count > 0 || now {
+		if !mine && count == 0 && !now && len(native) > 0 {
+			// Native code's only: the system waits.
+			d := time.Duration(-1)
+			if !deadline.IsZero() {
+				d = max(time.Until(deadline), 0)
+			}
+			return pollNative(d)
+		}
+		count += pollNative(0)
+		if count > 0 || now || !deadline.IsZero() && !time.Now().Before(deadline) {
 			return count
 		}
-		if !c23.WaitUntil(ch, deadline) {
-			return 0
+		wait := deadline
+		if len(native) > 0 {
+			if soon := time.Now().Add(4 * time.Millisecond); wait.IsZero() || soon.Before(wait) {
+				wait = soon
+			}
 		}
+		c23.WaitUntil(ch, wait)
 	}
 }

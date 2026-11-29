@@ -47,6 +47,9 @@ type Ofile struct {
 	// which the *at functions resolve names against (at.go): the name
 	// it had when opened, whatever the working directory is later.
 	Dir string
+	// sys is the system's descriptor that F is (above the numbers that
+	// C has, which are copies of it: fdnative_linux.go), once known.
+	sys int32
 }
 
 type FdEntry struct {
@@ -67,8 +70,27 @@ var (
 // fdMu must be held.
 func fdInstall(e *FdEntry, min int32) int32 {
 	fd := int(min)
-	for fd < len(FdTab) && FdTab[fd] != nil {
-		fd++
+	for {
+		for fd < len(FdTab) && FdTab[fd] != nil {
+			fd++
+		}
+		if fd < 3 {
+			break
+		}
+		// The system's descriptor of the number too, a copy of the
+		// file's (fdnative_linux.go): from fd on, past those that
+		// native code has.
+		r := fdReserve(e.Of, int32(fd))
+		if r < 0 {
+			break
+		}
+		if int(r) < len(FdTab) && FdTab[r] != nil {
+			fdUnreserve(r) // (one of the program's without its own)
+			fd = int(r) + 1
+			continue
+		}
+		fd = int(r)
+		break
 	}
 	for fd >= len(FdTab) {
 		FdTab = append(FdTab, nil)
@@ -139,6 +161,7 @@ func FdClose(fd int32) error {
 		return ErrnoErr(EBADF)
 	}
 	FdTab[fd] = nil
+	fdUnreserve(fd)
 	return e.Of.Release()
 }
 

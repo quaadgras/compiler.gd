@@ -100,3 +100,24 @@ func Uname(buf *Utsname) (errno uintptr) {
 	_, _, e := Syscall6(SYS_UNAME, uintptr(unsafe.Pointer(buf)), 0, 0, 0, 0, 0)
 	return e
 }
+
+// HighFDBase is where the runtime keeps the descriptors that it holds
+// for itself (the poller's, the cgroup's files): above the numbers that
+// C programs use, which are those of the system's that the program
+// passes through to C (internal/c23), as C's first open is 3.
+const HighFDBase = 1000
+
+// HighFD moves fd, a descriptor of the runtime's own, to the lowest
+// free number from HighFDBase on, close-on-exec, and returns it. If it
+// cannot (the limit of descriptors is lower), it returns fd.
+func HighFD(fd int) int {
+	if fd >= HighFDBase {
+		return fd
+	}
+	r, _, e := Syscall6(SYS_FCNTL, uintptr(fd), 1030 /* F_DUPFD_CLOEXEC */, HighFDBase, 0, 0, 0)
+	if e != 0 {
+		return fd
+	}
+	Syscall6(SYS_CLOSE, uintptr(fd), 0, 0, 0, 0, 0)
+	return int(r)
+}

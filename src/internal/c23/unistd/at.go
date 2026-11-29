@@ -172,6 +172,7 @@ func Dup3(fd, fd2, flags int32) int32 {
 	if old := c23.FdTab[fd2]; old != nil {
 		old.Of.Release()
 	}
+	c23.FdReserveAt(e.Of, fd2) // a copy of e's file, in place of what it was
 	e.Of.Refs++
 	c23.FdTab[fd2] = &c23.FdEntry{Of: e.Of, Cloexec: flags&c23.O_CLOEXEC != 0}
 	return fd2

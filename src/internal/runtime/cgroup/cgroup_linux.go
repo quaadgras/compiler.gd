@@ -73,6 +73,7 @@ func OpenCPU(scratch []byte) (CPU, error) {
 			// deleted.
 			return CPU{}, errSyscallFailed
 		}
+		quotaFD = linux.HighFD(quotaFD)
 
 		n2 = copy(base[n:], v1PeriodFile)
 		path = base[:n+n2]
@@ -83,6 +84,7 @@ func OpenCPU(scratch []byte) (CPU, error) {
 			// deleted.
 			return CPU{}, errSyscallFailed
 		}
+		periodFD = linux.HighFD(periodFD)
 
 		c := CPU{
 			version:  1,
@@ -100,6 +102,7 @@ func OpenCPU(scratch []byte) (CPU, error) {
 			// deleted.
 			return CPU{}, errSyscallFailed
 		}
+		maxFD = linux.HighFD(maxFD)
 
 		c := CPU{
 			version:  2,

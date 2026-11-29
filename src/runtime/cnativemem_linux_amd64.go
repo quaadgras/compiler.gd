@@ -45,6 +45,8 @@ func cNativeExtent(a uintptr) (after uintptr, ok bool) {
 		fd = open(&[]byte("/proc/self/maps\x00")[0], _O_RDONLY|_O_CLOEXEC, 0)
 		if fd <= 0 {
 			fd = -1
+		} else {
+			fd = int32(linux.HighFD(int(fd)))
 		}
 		if !cMapsFd.CompareAndSwap(0, fd) {
 			if fd > 0 {

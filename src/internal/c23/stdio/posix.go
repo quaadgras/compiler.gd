@@ -35,7 +35,11 @@ func fdSet(fd int32, f *os.File, flags int32) {
 	for int(fd) >= len(c23.FdTab) {
 		c23.FdTab = append(c23.FdTab, nil)
 	}
-	c23.FdTab[fd] = &c23.FdEntry{Of: &c23.Ofile{F: f, Refs: 1, Flags: flags}}
+	of := &c23.Ofile{F: f, Refs: 1, Flags: flags}
+	if c23.FdTab[fd] == nil {
+		c23.FdReserveAt(of, fd)
+	}
+	c23.FdTab[fd] = &c23.FdEntry{Of: of}
 }
 
 // Fileno is fileno.

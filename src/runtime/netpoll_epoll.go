@@ -49,6 +49,9 @@ func netpollinit() {
 		Events: linux.EPOLLIN,
 	}
 	netpollPackData(&ev, nil, 0)
+	// Above the numbers that C programs are given (linux.HighFD).
+	epfd = int32(linux.HighFD(int(epfd)))
+	efd = int32(linux.HighFD(int(efd)))
 	errno = linux.EpollCtl(epfd, linux.EPOLL_CTL_ADD, efd, &ev)
 	if errno != 0 {
 		println("runtime: epollctl failed with", errno)

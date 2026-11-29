@@ -63,11 +63,53 @@ func selectFds(nfds int32, rd, wr, ex *c23.Void, deadline time.Time, poll bool) 
 		}
 	}
 	isSet := func(s []byte, fd int32) bool { return s != nil && s[fd/8]&(1<<(fd%8)) != 0 }
+	// Descriptors of native code's (c23.NativeFd) are the system's to
+	// poll: with the system's wait if there are only those, and between
+	// waits for the program's every few milliseconds if not.
+	var native []c23.NativePollFd
+	mine := false
 	for fd := range nfds {
-		if (isSet(want[0], fd) || isSet(want[1], fd) || isSet(want[2], fd)) && c23.FdFile(fd) == nil {
+		if !isSet(want[0], fd) && !isSet(want[1], fd) && !isSet(want[2], fd) {
+			continue
+		}
+		if c23.FdFile(fd) != nil {
+			mine = true
+			continue
+		}
+		if !c23.NativeFd(fd) {
 			c23.SetErrno(c23.EBADF)
 			return -1
 		}
+		var ev int16
+		if isSet(want[0], fd) {
+			ev |= c23.POLLIN
+		}
+		if isSet(want[1], fd) {
+			ev |= c23.POLLOUT
+		}
+		if isSet(want[2], fd) {
+			ev |= POLLPRI
+		}
+		native = append(native, c23.NativePollFd{Fd: fd, Events: ev})
+	}
+	pollNative := func(got *[3][]byte, d time.Duration) int32 {
+		if len(native) == 0 {
+			return 0
+		}
+		if _, e := c23.NativePoll(native, d); e != 0 {
+			return 0
+		}
+		count := int32(0)
+		for _, p := range native {
+			fd := p.Fd
+			for i, ev := range [3]int16{c23.POLLIN | c23.POLLHUP | c23.POLLERR, c23.POLLOUT | c23.POLLERR, POLLPRI} {
+				if isSet(want[i], fd) && p.Revents&ev != 0 {
+					got[i][fd/8] |= 1 << (fd % 8)
+					count++
+				}
+			}
+		}
+		return count
 	}
 	for {
 		ch := c23.PollWait()
@@ -94,6 +136,17 @@ func selectFds(nfds int32, rd, wr, ex *c23.Void, deadline time.Time, poll bool) 
 				}
 			}
 		}
+		if !mine && count == 0 && !poll && len(native) > 0 {
+			// Native code's only: the system waits.
+			d := time.Duration(-1)
+			if !deadline.IsZero() {
+				d = max(time.Until(deadline), 0)
+			}
+			count = pollNative(&got, d)
+			poll = true
+		} else {
+			count += pollNative(&got, 0)
+		}
 		if count > 0 || poll || !deadline.IsZero() && !time.Now().Before(deadline) {
 			for i := range sets {
 				if sets[i] != nil {
@@ -102,6 +155,12 @@ func selectFds(nfds int32, rd, wr, ex *c23.Void, deadline time.Time, poll bool) 
 			}
 			return count
 		}
-		c23.WaitUntil(ch, deadline)
+		wait := deadline
+		if len(native) > 0 {
+			if soon := time.Now().Add(4 * time.Millisecond); wait.IsZero() || soon.Before(wait) {
+				wait = soon
+			}
+		}
+		c23.WaitUntil(ch, wait)
 	}
 }
