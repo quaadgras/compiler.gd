@@ -9,9 +9,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"sync"
@@ -428,8 +430,13 @@ func translateUnits(files []string, o options, incDirs []string, dir string) (tr
 	// As many at a time as there are processors, and as the memory
 	// that is free has room for: a unit's trees are a gigabyte or two
 	// for a file that includes much (an editor's of Godot).
+	// GOMEMLIMIT, if set, is the budget instead of the free memory: at a
+	// gigabyte a unit, which is about what they take with the GC's
+	// headroom, and the GC kept to it.
 	n := min(runtime.GOMAXPROCS(0), len(files))
-	if avail := memAvailable(); avail > 0 {
+	if lim := debug.SetMemoryLimit(-1); lim != math.MaxInt64 {
+		n = max(1, min(n, int(lim>>30)))
+	} else if avail := memAvailable(); avail > 0 {
 		n = max(1, min(n, int(avail/(2<<30))))
 	}
 	var next atomic.Int64
