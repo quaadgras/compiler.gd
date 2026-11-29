@@ -261,6 +261,34 @@ func ConvLoad[T any](p unsafe.Pointer) *T {
 //go:linkname convLoad runtime.c23ConvLoad
 func convLoad(p unsafe.Pointer, t *abi.Type) unsafe.Pointer
 
+// ByteView is unsafe.Pointer(p) for a cast of p, a pointer to another
+// type, to a pointer to bytes: if p is to a type that did not fit in
+// what is left of its object (cEnd: zlib's crc32 has a pointer to words
+// at the last byte), the bytes there may still be read, and the runtime
+// takes the bit off if one fits (runtime.c23ConvHard). Else p as it is.
+//
+//go:nocheckptr
+func ByteView(p unsafe.Pointer) unsafe.Pointer {
+	if uintptr(p)&(1<<54) != 0 {
+		return byteViewEnd(uintptr(p))
+	}
+	return p
+}
+
+// byteViewEnd is ByteView's runtime call, given the address only: a
+// pointer that it took would make a variable of the caller's whose
+// address is viewed (zlib's &endian) one of the heap, for this case that
+// is rare. What it returns is p, as the caller's escape analysis has it
+// from ByteView's other return. It is nosplit: the address, a stack
+// variable's, would not move with the stack in its own prologue.
+//
+//go:noinline
+//go:nosplit
+//go:nocheckptr
+func byteViewEnd(p uintptr) unsafe.Pointer {
+	return convHard(unsafe.Pointer(p), abi.TypeFor[uint8]())
+}
+
 // ConvHard is (*T)(p) where p is a pointer to const T already: the
 // memory is claimed for a T, as any conversion to a *T claims it
 // (runtime.c23ConvHard).

@@ -613,6 +613,12 @@ func (g *gen) tcast(e *cast) string {
 		if softCast(e.x, to) {
 			return fmt.Sprintf("c23.ConvSoft[%s](unsafe.Pointer(%s))", g.mirror(to.elem), g.rv(e.x))
 		}
+		if from.isPtr() && !from.isRef() && byteElem(to.elem) && !byteElem(from.elem) && from.elem.kind != kFunc {
+			// A view as bytes of what may be a pointer to a type
+			// that did not fit in what is left of its object, where
+			// a byte may (c23.ByteView).
+			return fmt.Sprintf("(*%s)(c23.ByteView(unsafe.Pointer(%s)))", g.mirror(to.elem), g.rv(e.x))
+		}
 		if isCxxFile(g.u.file) && from.isPtr() && constData(to) {
 			switch same := g.gt(from) == g.gt(to); {
 			case !same:
@@ -631,6 +637,12 @@ func (g *gen) tcast(e *cast) string {
 		return convertUnder(x, from, to, s)
 	}
 	return g.tconv(x, from, to)
+}
+
+// byteElem reports whether t, what a pointer points to, is a byte: a
+// character type.
+func byteElem(t *ctype) bool {
+	return t.isInteger() && t.kind != kBool && t.isComplete() && t.sizeof() == 1
 }
 
 // constData reports whether t is a pointer to const data: integers,
