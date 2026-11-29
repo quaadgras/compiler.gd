@@ -647,7 +647,10 @@ func (gcToolchain) ld(b *Builder, root *Action, targetPath, importcfg, mainpkg s
 			// not say where.
 			ldflags = append(ldflags, "-w")
 		} else {
-			ldflags = append(ldflags, "-s", "-w")
+			// (-lean=false: what go run and go test strip is
+			// not what tracebacks say of C's functions, which the
+			// linker leaves out for a -s -w that the user gives.)
+			ldflags = append(ldflags, "-s", "-w", "-lean=false")
 		}
 	}
 	if cfg.BuildBuildmode == "plugin" {
