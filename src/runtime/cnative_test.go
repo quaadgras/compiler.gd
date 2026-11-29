@@ -1,0 +1,100 @@
+// Copyright 2026 The Go Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+
+//go:build linux && amd64
+
+package runtime_test
+
+import (
+	"runtime"
+	"sync"
+	"testing"
+	"time"
+	"unsafe"
+)
+
+// sum16 is long f(long a, b, c, d, e, f, double x0..x7, long s1, long s2):
+// the sum of all of them, the doubles' truncated.
+var sum16 = []byte{
+	0x48, 0x89, 0xf8, // mov rax, rdi
+	0x48, 0x01, 0xf0, // add rax, rsi
+	0x48, 0x01, 0xd0, // add rax, rdx
+	0x48, 0x01, 0xc8, // add rax, rcx
+	0x4c, 0x01, 0xc0, // add rax, r8
+	0x4c, 0x01, 0xc8, // add rax, r9
+	0x48, 0x03, 0x44, 0x24, 0x08, // add rax, [rsp+8]
+	0x48, 0x03, 0x44, 0x24, 0x10, // add rax, [rsp+16]
+	0xf2, 0x0f, 0x58, 0xc1, // addsd xmm0, xmm1
+	0xf2, 0x0f, 0x58, 0xc2, // addsd xmm0, xmm2
+	0xf2, 0x0f, 0x58, 0xc3, // addsd xmm0, xmm3
+	0xf2, 0x0f, 0x58, 0xc4, // addsd xmm0, xmm4
+	0xf2, 0x0f, 0x58, 0xc5, // addsd xmm0, xmm5
+	0xf2, 0x0f, 0x58, 0xc6, // addsd xmm0, xmm6
+	0xf2, 0x0f, 0x58, 0xc7, // addsd xmm0, xmm7
+	0xf2, 0x48, 0x0f, 0x2c, 0xc8, // cvttsd2si rcx, xmm0
+	0x48, 0x01, 0xc8, // add rax, rcx
+	0xc3, // ret
+}
+
+// deepStack is long f(void): it uses a megabyte of stack.
+var deepStack = []byte{
+	0x48, 0x81, 0xec, 0x00, 0x00, 0x10, 0x00, // sub rsp, 0x100000
+	0x48, 0xc7, 0x04, 0x24, 0x2a, 0x00, 0x00, 0x00, // mov qword [rsp], 42
+	0x48, 0x8b, 0x04, 0x24, // mov rax, [rsp]
+	0x48, 0x81, 0xc4, 0x00, 0x00, 0x10, 0x00, // add rsp, 0x100000
+	0xc3, // ret
+}
+
+func TestCNativeCallArgs(t *testing.T) {
+	fn := runtime.JITCode(sum16)
+	r, _, _ := runtime.CNativeCall(fn, []uintptr{1, 2, 3, 4, 5, 6}, []float64{0.5, 0.5, 1, 1, 2, 2, 3, 3}, []uintptr{1000, 20000}, 0)
+	if want := uintptr(1 + 2 + 3 + 4 + 5 + 6 + 1000 + 20000 + 13); r != want {
+		t.Fatalf("sum16 = %d, want %d", r, want)
+	}
+}
+
+func TestCNativeCallStack(t *testing.T) {
+	fn := runtime.JITCode(deepStack)
+	if r, _, _ := runtime.CNativeCall(fn, nil, nil, nil, 0); r != 42 {
+		t.Fatalf("deepStack = %d, want 42", r)
+	}
+}
+
+func TestCNativeCallVDSO(t *testing.T) {
+	fn := runtime.VDSOClockGettime()
+	if fn == 0 {
+		t.Skip("no vDSO clock_gettime")
+	}
+	var ts [2]int64 // struct timespec
+	before := time.Now().Unix()
+	r, _, _ := runtime.CNativeCall(fn, []uintptr{0 /* CLOCK_REALTIME */, uintptr(unsafe.Pointer(&ts))}, nil, nil, 0)
+	runtime.KeepAlive(&ts)
+	if r != 0 || ts[0] < before-1 || ts[0] > time.Now().Unix()+1 {
+		t.Fatalf("clock_gettime = %d, %v; want 0 and about %d", r, ts, before)
+	}
+}
+
+func TestCNativeCallConcurrent(t *testing.T) {
+	fn := runtime.JITCode(sum16)
+	deepFn := runtime.JITCode(deepStack)
+	var wg sync.WaitGroup
+	for g := 0; g < 32; g++ {
+		wg.Add(1)
+		go func(g uintptr) {
+			defer wg.Done()
+			for i := uintptr(0); i < 2000; i++ {
+				r, _, _ := runtime.CNativeCall(fn, []uintptr{g, i, 0, 0, 0, 0}, nil, []uintptr{1, 1}, 0)
+				if r != g+i+2 {
+					t.Errorf("sum16 = %d, want %d", r, g+i+2)
+					return
+				}
+				if i%100 == 0 {
+					runtime.CNativeCall(deepFn, nil, nil, nil, 0)
+					runtime.GC()
+				}
+			}
+		}(uintptr(g))
+	}
+	wg.Wait()
+}
