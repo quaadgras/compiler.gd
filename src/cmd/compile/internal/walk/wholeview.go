@@ -396,9 +396,11 @@ func cWhole(t *types.Type) int64 {
 	return t.Size()
 }
 
-// cHasUnion reports whether t is or has a union of C's (a struct of its
-// bytes, or of a c23.UnionRef), which the runtime converts to where the
-// member asked for is.
+// cHasUnion reports whether t is or has a union of C's with pointers (a
+// c23.UnionRef, or a struct of a union's words that has pointers), which
+// the runtime converts to where the member asked for is. A union of
+// bytes only, which is also what cmd/cc makes of an empty class, is not
+// converted.
 func cHasUnion(t *types.Type) bool {
 	for depth := 0; t.IsArray() && depth < 64; depth++ {
 		t = t.Elem()
@@ -406,7 +408,7 @@ func cHasUnion(t *types.Type) bool {
 	if t.Sym() != nil && t.Sym().Name == "UnionRef" {
 		return true
 	}
-	if !t.IsStruct() {
+	if !t.IsStruct() || !t.HasPointers() {
 		return false
 	}
 	for _, f := range t.Fields() {
