@@ -20,14 +20,20 @@ type cPlan struct {
 	elem   *_type
 	c      bool // the conversion is C's (cWant)
 	unions bool // cUnionRefType was set when it was made
-	// For cConvFast: whether a word of it is a union's, and, if it
-	// has 2*cClassPer words or less, the classes of all of them as
-	// they are in a span's bits.
-	hasUnion bool
-	small    bool
-	cls      [2]uint64
-	nwords   uintptr
-	words    *cPlanWord // nwords of them
+	nwords uintptr
+	words  *cPlanWord // nwords of them
+	// For cConvFast: the classes of the words as they are in a
+	// span's bits, cClassPer in each, and which words have an id
+	// (a pointer of a type, a union's): nids of them.
+	cls  *uint64
+	nids uintptr
+	ids  *uint32
+}
+
+// classes returns the classes of the cClassPer words from the
+// g*cClassPer'th.
+func (pl *cPlan) classes(g uintptr) uint64 {
+	return *(*uint64)(add(unsafe.Pointer(pl.cls), g*8))
 }
 
 // word returns the plan of the k'th word.
@@ -98,6 +104,7 @@ func cPlanOf(elem *_type, c bool) *cPlan {
 	pl.elem, pl.c, pl.unions = elem, c, unions
 	pl.nwords = words
 	pl.words = (*cPlanWord)(persistentalloc(words*unsafe.Sizeof(cPlanWord{}), 4, &memstats.other_sys))
+	pl.cls = (*uint64)(persistentalloc((words+cClassPer-1)/cClassPer*8, 8, &memstats.other_sys))
 	mask := getGCMask(elem)
 	for k := uintptr(0); k < words; k++ {
 		off := k * goarch.PtrSize
@@ -108,13 +115,22 @@ func cPlanOf(elem *_type, c bool) *cPlan {
 		}
 		if class, uid := cUnionID(elem, off); uid != 0 {
 			e.want, e.id, e.union = class, uid, true
-			pl.hasUnion = true
 		}
-		if k < 2*cClassPer {
-			pl.cls[k/cClassPer] |= uint64(e.want) << (8 * (k % cClassPer))
+		*(*uint64)(add(unsafe.Pointer(pl.cls), k/cClassPer*8)) |= uint64(e.want) << (8 * (k % cClassPer))
+		if e.want == cTyped || e.union {
+			pl.nids++
 		}
 	}
-	pl.small = words <= 2*cClassPer
+	if pl.nids != 0 {
+		pl.ids = (*uint32)(persistentalloc(pl.nids*4, 4, &memstats.other_sys))
+		n := uintptr(0)
+		for k := uintptr(0); k < words; k++ {
+			if e := pl.word(k); e.want == cTyped || e.union {
+				*(*uint32)(add(unsafe.Pointer(pl.ids), n*4)) = uint32(k)
+				n++
+			}
+		}
+	}
 	old := atomic.Loadp(unsafe.Pointer(slot))
 	if old != nil && (*cPlan)(old).elem != elem || !atomic.Casp1(slot, old, unsafe.Pointer(pl)) {
 		// Another type's, or this one's that another made meanwhile.
@@ -223,44 +239,72 @@ func cClaimFresh(s *mspan, b *cBits, w, a uintptr, plan *cPlan) bool {
 // nothing claimed any of them: then they are claimed at once
 // (cClaimFresh), the first conversion of what malloc gave.
 //
-// No union is in it: elem has none, the word at a is not one that says
-// where a union begins or has its pointer, and a is not where the value
-// of a union would begin in its object (cUnionConv).
+// A union in it changes nothing of that: the words where elem has a
+// union begin and has its UnionRef are claimed for just that, their ids
+// compared as those of the pointers are, so cClaim would store nothing;
+// and the word at a, if elem has no union there, is not one that says
+// where a union begins or has its pointer (cUnionAt). If a is where the
+// value of a union value begins, the value is of elem itself: then the
+// conversion is of a pointer to the value as what it is, which goes to
+// no union and makes no new value (cUnionConv).
 func cConvFast(a uintptr, elem *_type, load bool) bool {
 	const word = goarch.PtrSize
 	if a&(word-1) != 0 || getg().m.cprobe {
 		return false
 	}
 	plan := cPlanOf(elem, true)
-	if plan == nil || plan.hasUnion || !plan.small {
+	if plan == nil {
 		return false
 	}
 	h, base, size, ok := cHeaderOf(a)
-	if !ok || a-base > size || elem.Size_ > size-(a-base) || a-base == cUnionHeader {
+	if !ok || a-base > size || elem.Size_ > size-(a-base) {
 		return false
 	}
 	b := (*cBits)(unsafe.Pointer(h.bits))
 	w, k := (a-h.base)/word, elem.Size_/word
-	have := cClassWindow(b, w) & cClassesOf(k)
-	var more uint64
-	if k > cClassPer {
-		more = cClassWindow(b, w+cClassPer) & cClassesOf(k-cClassPer)
-	}
-	s := (*mspan)(unsafe.Pointer(h.span))
-	if have|more == 0 {
-		return !load && cClaimFresh(s, b, w, a, plan)
-	}
-	if have != plan.cls[0] || more != plan.cls[1] {
-		return false
-	}
-	ids := s.cIDsOf()
-	for j := uintptr(0); j < k; j++ {
-		if e := plan.word(j); e.want == cTyped && (ids == nil || atomic.Load(ids.word(w+j)) != e.id) {
+	if a-base == cUnionHeader && cClass(b, w-cUnionHeader/word) == cTyped {
+		// The value of a union value, if the object is one: of
+		// elem, or the conversion is cUnionConv's.
+		ids := (*mspan)(unsafe.Pointer(h.span)).cIDsOf()
+		if ids != nil && atomic.Load(ids.word(w-cUnionHeader/word)) == cUnionValueID && (*cUnionHdr)(unsafe.Pointer(base)).typ != elem {
 			return false
 		}
 	}
-	if plan.word(0).want != cTyped && ids != nil && atomic.Load(ids.word(w)) >= cUnionStartID {
+	s := (*mspan)(unsafe.Pointer(h.span))
+	if cClassesIn(b, w, min(k, cClassPer)) == 0 {
+		// (If a word after these is claimed, cClaimFresh says so.)
+		return !load && cClaimFresh(s, b, w, a, plan)
+	}
+	for j := uintptr(0); j < k; j += cClassPer {
+		if cClassesIn(b, w+j, min(k-j, cClassPer)) != plan.classes(j/cClassPer) {
+			return false
+		}
+	}
+	ids := s.cIDsOf()
+	if plan.nids != 0 && ids == nil {
+		return false
+	}
+	for n := uintptr(0); n < plan.nids; n++ {
+		j := uintptr(*(*uint32)(add(unsafe.Pointer(plan.ids), n*4)))
+		if atomic.Load(ids.word(w+j)) != plan.word(j).id {
+			return false
+		}
+	}
+	if e := plan.word(0); e.want != cTyped && !e.union && ids != nil && atomic.Load(ids.word(w)) >= cUnionStartID {
 		return false
 	}
 	return true
+}
+
+// cClassesIn returns the classes of the n words from the w'th, the
+// w'th lowest: n is cClassPer or less.
+func cClassesIn(b *cBits, w, n uintptr) uint64 {
+	v := atomic.Load64(b.group(w / cClassPer))
+	if sh := w % cClassPer; sh != 0 {
+		v >>= sh * 8
+		if sh+n > cClassPer {
+			v |= atomic.Load64(b.group(w/cClassPer+1)) << (64 - sh*8)
+		}
+	}
+	return v & cClassesOf(n)
 }
