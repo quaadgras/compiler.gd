@@ -396,25 +396,33 @@ func cWhole(t *types.Type) int64 {
 	return t.Size()
 }
 
-// cHasUnion reports whether t is or has a union of C's with pointers (a
-// c23.UnionRef, or a struct of a union's words that has pointers), which
-// the runtime converts to where the member asked for is. A union of
-// bytes only, which is also what cmd/cc makes of an empty class, is not
-// converted.
+// cHasUnion reports whether t begins with a union of C's with pointers
+// (a c23.UnionRef, or a struct of a union's words that has pointers):
+// the conversion to such a type is the runtime's, which takes a pointer
+// to a union's value back to the union (runtime's cUnionConv). A union
+// further in is converted where it is used, and a union of bytes only,
+// which is also what cmd/cc makes of an empty class, is not converted.
 func cHasUnion(t *types.Type) bool {
-	for depth := 0; t.IsArray() && depth < 64; depth++ {
-		t = t.Elem()
-	}
-	if t.Sym() != nil && t.Sym().Name == "UnionRef" {
-		return true
-	}
-	if !t.IsStruct() || !t.HasPointers() {
-		return false
-	}
-	for _, f := range t.Fields() {
-		if f.Note != "" && strings.Contains(f.Note, "union") || cHasUnion(f.Type) {
+	for depth := 0; depth < 64; depth++ {
+		for t.IsArray() && t.NumElem() > 0 {
+			t = t.Elem()
+		}
+		if t.Sym() != nil && t.Sym().Name == "UnionRef" {
 			return true
 		}
+		if !t.IsStruct() || !t.HasPointers() || t.NumFields() == 0 {
+			return false
+		}
+		for _, f := range t.Fields() {
+			if f.Note != "" && strings.Contains(f.Note, "union") {
+				return true
+			}
+		}
+		first := t.Field(0)
+		if first.Offset != 0 {
+			return false
+		}
+		t = first.Type
 	}
 	return false
 }
