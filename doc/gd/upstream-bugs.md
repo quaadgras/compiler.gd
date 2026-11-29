@@ -23,6 +23,7 @@ workaround is in ~/git/godot under `#ifdef __GD_CC__`, with its commit.
 - Fix: give `AnimationTimelineEdit` its own `_on_filter_updated` that emits
   `filter_changed`, and connect to that.
 - Found: opening the editor (EditorNode constructs the animation editor).
+- Local: d4c0d2f0f9.
 
 ### FreeType: CJK metrics read as Latin metrics (autofit)
 
