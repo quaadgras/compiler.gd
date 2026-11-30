@@ -159,6 +159,7 @@ type enumType struct {
 	tag      string
 	complete bool
 	fixed    bool      // C23's enum E : type
+	promo    *ctype    // C++: what it promotes to, if no type is fixed: not always its type
 	consts   []*symbol // the constants, once complete
 
 	sc     *scope // C++: the scope it is declared in
@@ -434,6 +435,9 @@ func promote(t *ctype) *ctype {
 		return tInt
 	}
 	if t.enum != nil {
+		if t.enum.promo != nil {
+			return t.enum.promo
+		}
 		// An enumeration promotes to its underlying type, no longer
 		// the enumerated type.
 		c := *t

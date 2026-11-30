@@ -1348,6 +1348,24 @@ func (p *parser) enumSpec1(scoped bool) *ctype {
 	}
 	t.enum.complete = true
 	t.enum.fixed = fixed != nil
+	if p.cxx && fixed == nil {
+		// C++ promotes it to the first of int, unsigned int, long and
+		// so on that has all its values ([conv.prom]), whatever its
+		// type is: an unsigned one, without negative constants, is an
+		// int in an expression if its constants are.
+		promo := *t
+		promo.enum, promo.q = nil, 0
+		huge := slices.ContainsFunc(consts, func(c *symbol) bool { return c.val < 0 }) // in an unsigned type
+		switch {
+		case kind == kUInt && maxV <= 0x7fffffff:
+			promo.kind = kInt
+		case kind == kULong && !huge:
+			promo.kind = kLong
+		case kind == kULLong && !huge:
+			promo.kind = kLLong
+		}
+		t.enum.promo = &promo
+	}
 	t.enum.consts = consts
 	t.enum.scoped = scoped
 	t.enum.names = names
