@@ -18,6 +18,8 @@ import (
 	cchost "cmd/cc/host"
 	"cmd/go/internal/cfg"
 	"cmd/go/internal/fsys"
+	"cmd/go/internal/modindex"
+	"cmd/go/internal/search"
 )
 
 // ccGenerated is the header that cmd/cc writes at the top of the Go it
@@ -112,6 +114,21 @@ func ccContext(bp *build.Package, err error) (build.Context, bool) {
 		return ctx, false
 	}
 	return ctx, true
+}
+
+func init() {
+	search.CCBuilds = func(modroot, dir string) bool {
+		ctx := cfg.BuildContext
+		ctx.GOPATH = ""
+		if modroot != "" {
+			if ip, err := modindex.GetPackage(modroot, dir); err == nil {
+				_, ok := ccContext(ip.Import(ctx, 0))
+				return ok
+			}
+		}
+		_, ok := ccContext(ctx.ImportDir(dir, 0))
+		return ok
+	}
 }
 
 // preamble returns the cgo preambles of the Go file, and whether it

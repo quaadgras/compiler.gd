@@ -1,0 +1,54 @@
+# A package that only a file with import "C" imports is found with cgo off,
+# when cmd/cc builds the file, and is not wanted when nothing does.
+
+env CGO_ENABLED=0
+
+go run .
+stdout '^4$'
+go list -deps .
+stdout '^example.com/m/internal/ring$'
+go build ./onlyc
+go list ./...
+stdout '^example.com/m/onlyc$'
+
+# cgo itself would build this one, and it is not found with cgo off.
+go list -deps ./real
+! stdout ring
+
+-- go.mod --
+module example.com/m
+
+go 1.25
+-- internal/ring/ring.go --
+package ring
+
+func F() int { return 3 }
+-- main.go --
+package main
+
+// static int f(int x) { return x+1; }
+import "C"
+
+import (
+	"fmt"
+
+	"example.com/m/internal/ring"
+)
+
+func main() { fmt.Println(int(C.f(C.int(ring.F())))) }
+-- onlyc/c.go --
+package onlyc
+
+// static int f(int x) { return x+1; }
+import "C"
+
+func F() int { return int(C.f(1)) }
+-- real/go.go --
+package real
+-- real/c.go --
+package real
+
+// #cgo LDFLAGS: -lnothing
+import "C"
+
+import _ "example.com/m/internal/ring"

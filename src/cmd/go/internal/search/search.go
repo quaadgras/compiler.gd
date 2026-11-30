@@ -273,6 +273,10 @@ func normalizePath(path string) string {
 	return path
 }
 
+// CCBuilds reports whether cmd/cc builds the package in dir instead of cgo,
+// which is off. Package load, which knows, sets it (gd fork).
+var CCBuilds func(modroot, dir string) bool
+
 // MatchDirs sets m.Dirs to a non-nil slice containing all directories that
 // potentially match a local pattern. The pattern must begin with an absolute
 // path, or "./", or "../". On Windows, the pattern may use slash or backslash
@@ -404,7 +408,7 @@ func (m *Match) MatchDirs(modRoots []string) {
 		// behavior means people miss serious mistakes.
 		// See golang.org/issue/11407.
 		if p, err := cfg.BuildContext.ImportDir(path, 0); err != nil && (p == nil || len(p.InvalidGoFiles) == 0) {
-			if _, noGo := err.(*build.NoGoError); noGo {
+			if _, noGo := err.(*build.NoGoError); noGo && !(CCBuilds != nil && CCBuilds(modRoot, absPath)) {
 				// The package does not actually exist, so record neither the package
 				// nor the error.
 				return nil

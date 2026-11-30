@@ -2275,7 +2275,24 @@ func (pld *packageLoader) checkTidyCompatibility(ld *Loader, ctx context.Context
 // during "go vendor", we look into "// +build appengine" files and
 // may see these legacy imports. We drop them so that the module
 // search does not look for modules to try to satisfy them.
+//
+// With cgo off, a package that cmd/cc can build instead of cgo is scanned
+// as with cgo on, as it is then loaded (gd fork).
 func scanDir(modroot string, dir string, tags map[string]bool) (imports_, testImports []string, err error) {
+	imports_, testImports, err = scanDirTags(modroot, dir, tags)
+	if search.CCBuilds == nil || tags["cgo"] || tags["*"] || err != nil && err != imports.ErrNoGo {
+		return imports_, testImports, err
+	}
+	cgoTags := maps.Clone(tags)
+	cgoTags["cgo"] = true
+	i, t, cgoErr := scanDirTags(modroot, dir, cgoTags)
+	if cgoErr != nil || err == nil && slices.Equal(i, imports_) && slices.Equal(t, testImports) || !search.CCBuilds(modroot, dir) {
+		return imports_, testImports, err
+	}
+	return i, t, nil
+}
+
+func scanDirTags(modroot string, dir string, tags map[string]bool) (imports_, testImports []string, err error) {
 	if ip, mierr := modindex.GetPackage(modroot, dir); mierr == nil {
 		imports_, testImports, err = ip.ScanDir(tags)
 		goto Happy
