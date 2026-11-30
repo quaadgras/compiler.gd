@@ -1,0 +1,63 @@
+# A variable of generic code that a package of C's has inlined, or has the
+# instance of, is allocated as its shape: a *uint8 for any pointer, which is
+# not C's char *.
+
+env CGO_ENABLED=0
+go run .
+stdout '^499500$'
+
+-- go.mod --
+module example.com/m
+
+go 1.25
+-- ts/ts.go --
+package ts
+
+import "sync/atomic"
+
+type Slice[T any] struct{ p [1000]atomic.Pointer[T] }
+
+func (s *Slice[T]) Set(i int, v T) { s.p[i].Store(&v) }
+
+func (s *Slice[T]) Get(i int) T {
+	if p := s.p[i].Load(); p != nil {
+		return *p
+	}
+	var zero T
+	return zero
+}
+-- main.go --
+package main
+
+/*
+#include <stdlib.h>
+struct s { struct s *next; void *p; };
+static int use(struct s *a) { struct s *b = malloc(sizeof *b); b->next = a; int r = b->next == a; free(b); return r; }
+*/
+import "C"
+
+import (
+	"fmt"
+
+	"example.com/m/ts"
+)
+
+type task struct {
+	f func() int
+	n int
+}
+
+var tasks ts.Slice[*task]
+
+func main() {
+	var a C.struct_s
+	C.use(&a)
+	for i := range 1000 {
+		tasks.Set(i, &task{func() int { return i }, i})
+	}
+	sum := 0
+	for i := range 1000 {
+		sum += tasks.Get(i).f()
+	}
+	fmt.Println(sum)
+}

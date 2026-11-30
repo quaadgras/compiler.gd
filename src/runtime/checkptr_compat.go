@@ -199,7 +199,8 @@ func compatBytePtr(t *_type) bool {
 // through either is checked where it stores (doc/gd/cc.md). The memory's
 // own word is what its type says, unless C allocated the object
 // (seen.cmem): a *byte of Go's is a pointer to a byte that is no part of
-// a pointer.
+// a pointer. The shape of a pointer is no char *: it is a *uint8 whatever
+// it points to, in the objects of C's too (compatShape).
 //
 // Only a pointer to a pointer to anything (seen.direct) is over a
 // pointer of a type, in a conversion of Go's as in one of C's: a struct
@@ -207,10 +208,10 @@ func compatBytePtr(t *_type) bool {
 // store any pointer there, with nothing looking.
 func compatLeaves(mk uint8, mt *_type, min uintptr, vk uint8, vt *_type, vin uintptr, view bool, seen *compatSeen) int {
 	if seen.c {
-		if vk == compatPtr && compatBytePtr(vt) {
+		if vk == compatPtr && compatBytePtr(vt) && !compatShape(vt) {
 			vk = compatUnsafe
 		}
-		if (!view || seen.cmem) && mk == compatPtr && compatBytePtr(mt) {
+		if (!view || seen.cmem) && mk == compatPtr && compatBytePtr(mt) && !compatShape(mt) {
 			mk = compatUnsafe
 		}
 	}
