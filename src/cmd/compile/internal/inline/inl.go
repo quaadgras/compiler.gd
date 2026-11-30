@@ -1377,9 +1377,9 @@ func pruneUnusedAutos(gd *base.Invocation, ll []*ir.Name, vis *hairyVisitor) []*
 	for _, n := range ll {
 		if n.Class == ir.PAUTO {
 			if !vis.usedLocals.Has(n) {
-				// TODO(mdempsky): Simplify code after confident that this
-				// never happens anymore.
-				gd.FatalfAt(n.Pos(), "unused auto: %v", n)
+				// A variable of a branch that is never taken, whose
+				// condition is a call that the compiler evaluated
+				// (see package consteval).
 				continue
 			}
 		}

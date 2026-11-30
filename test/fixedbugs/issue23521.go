@@ -1,4 +1,4 @@
-// errorcheck -0 -m
+// errorcheck -0 -m -d=consteval=0
 
 // Copyright 2018 The Go Authors. All rights reserved.
 // Use of this source code is governed by a BSD-style

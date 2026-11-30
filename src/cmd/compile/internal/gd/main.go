@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"cmd/compile/internal/base"
 	"cmd/compile/internal/bloop"
+	"cmd/compile/internal/consteval"
 	"cmd/compile/internal/coverage"
 	"cmd/compile/internal/deadlocals"
 	"cmd/compile/internal/dwarfgen"
@@ -333,6 +334,10 @@ func Main(archInit func(*ssagen.ArchInfo), gd *base.Invocation, args []string) {
 
 	// Apply bloop markings.
 	bloop.Walk(gd, typecheck.Target(gd))
+
+	// Evaluate the calls that have constant arguments and no effect.
+	gd.Timer.Start("fe", "consteval")
+	consteval.Package(gd, typecheck.Target(gd))
 
 	// Interleaved devirtualization and inlining.
 	gd.Timer.Start("fe", "devirtualize-and-inline")

@@ -286,9 +286,9 @@ func preserveStmts(gd *base.Invocation, curFn *ir.Func, list ir.Nodes) {
 	}
 }
 
-// isTestingBLoop returns true if it matches the node as a
+// IsTestingBLoop returns true if it matches the node as a
 // testing.(*B).Loop. See issue #61515.
-func isTestingBLoop(t ir.Node) bool {
+func IsTestingBLoop(t ir.Node) bool {
 	if t.Op() != ir.OFOR {
 		return false
 	}
@@ -319,7 +319,7 @@ type editor struct {
 }
 
 func (e editor) edit(n ir.Node) ir.Node {
-	e.inBloop = isTestingBLoop(n) || e.inBloop
+	e.inBloop = IsTestingBLoop(n) || e.inBloop
 	// It's in bloop, mark the stmts with bodies.
 	ir.EditChildren(n, e.edit)
 	if e.inBloop {

@@ -2828,7 +2828,22 @@ func (pr *pkgReader) objDictName(idx index, implicits, explicits []*types.Type) 
 		pr.gd.Fatalf("%v", err)
 	}
 
-	return pr.dictNameOf(dict)
+	name := pr.dictNameOf(dict)
+	m, _ := pr.gd.NoderDictTypeArgs.(map[*ir.Name][]*types.Type)
+	if m == nil {
+		m = make(map[*ir.Name][]*types.Type)
+		pr.gd.NoderDictTypeArgs = m
+	}
+	m[name] = dict.targs
+	return name
+}
+
+// DictTypeArgs returns the type arguments of the instance of a
+// generic function whose dictionary is dict, or nil if dict is not
+// the dictionary of a function that this compilation refers to.
+func DictTypeArgs(gd *base.Invocation, dict *ir.Name) []*types.Type {
+	m, _ := gd.NoderDictTypeArgs.(map[*ir.Name][]*types.Type)
+	return m[dict]
 }
 
 // curry returns a function literal that calls fun with arg0 and
@@ -4060,6 +4075,28 @@ func expandInline(gd *base.Invocation, fn *ir.Func, pri pkgReaderIndex) {
 	// typecheck.Target.Decls. Remove them again so we don't risk trying
 	// to compile them multiple times.
 	typecheck.Target(gd).Funcs = typecheck.Target(gd).Funcs[:topdcls]
+}
+
+// BodyForEval returns a function that has the body of the imported
+// function fn, for the compiler to interpret, or nil if export data
+// has none. Its parameters and results are the first of its Dcl.
+func BodyForEval(gd *base.Invocation, fn *ir.Func) *ir.Func {
+	pri, ok := importBodyReader(gd)[fn.Sym()]
+	if !ok {
+		return nil
+	}
+	topdcls := len(typecheck.Target(gd).Funcs)
+
+	tmpfn := ir.NewFunc(gd, fn.Pos(), fn.Nname.Pos(), fn.Sym(), fn.Type())
+	tmpfn.ClosureVars = fn.ClosureVars
+
+	r := pri.asReader(pkgbits.SectionBody, pkgbits.SyncFuncBody)
+	r.funarghack = true // the parameters are the copy's, not fn's
+	r.funcBody(tmpfn)
+
+	// As in expandInline: function literals are not to be compiled.
+	typecheck.Target(gd).Funcs = typecheck.Target(gd).Funcs[:topdcls]
+	return tmpfn
 }
 
 // @@@ Method wrappers

@@ -133,8 +133,12 @@ type Invocation struct {
 	NoderObjReader        any // map[*types.Sym]noder.pkgReaderIndex
 	NoderBodyReader       any // map[*ir.Func]noder.pkgReaderIndex
 	NoderImportBodyReader any // map[*types.Sym]noder.pkgReaderIndex
+	NoderDictTypeArgs     any // map[*ir.Name][]*types.Type — type arguments of function dictionaries
 	NoderTodoBodies       any // []*ir.Func — pending function bodies during readBodies
 	NoderTodoDicts        any // []func()    — pending dictionary constructors during readBodies
+
+	// Per-compile state of the evaluation of constant calls.
+	ConstEval any // *consteval.state
 
 	// Per-compile escape caches.
 	EscapeSynthRegistered any // map[string]*ir.Func — F4 forwarder compute-fn registry

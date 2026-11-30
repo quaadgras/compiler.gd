@@ -192,6 +192,7 @@ func (gd *Invocation) ParseFlags(args []string) {
 	gd.Debug.AlignHot = 1
 	gd.Debug.InlFuncsWithClosures = 1
 	gd.Debug.InlStaticInit = 1
+	gd.Debug.ConstEval = 1
 	gd.Debug.FreeAppend = 1
 	gd.Debug.PGOInline = 1
 	gd.Debug.PGODevirtualize = 2
