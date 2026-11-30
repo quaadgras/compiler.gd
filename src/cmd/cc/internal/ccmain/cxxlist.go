@@ -57,6 +57,14 @@ func ilElem(t *ctype) *ctype {
 // std::initializer_list whose elements the list l can initialize, and
 // its element type: nil if t has none.
 func (p *parser) listCtor(t *ctype, l *initList) (*symbol, *ctype) {
+	if len(l.args) == 0 {
+		// {} is the default constructor's, if there is one.
+		for _, s := range ctors(t) {
+			if s.tmpl == nil && !s.deleted && len(s.t.fn.params) == 1 {
+				return nil, nil
+			}
+		}
+	}
 	for _, s := range ctors(t) {
 		if s.tmpl != nil || len(s.t.fn.params) < 2 {
 			continue

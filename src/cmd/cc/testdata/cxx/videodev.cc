@@ -1,0 +1,4 @@
+#include <stdio.h>
+#include <linux/videodev2.h>
+int main(void) { printf("%lx %lx %lx %lx %lx %lx %lx %lx %lx %lx %lx %lx %lx %lx\n", (long)VIDIOC_QUERYCAP, (long)VIDIOC_ENUM_FMT, (long)VIDIOC_G_FMT, (long)VIDIOC_S_FMT, (long)VIDIOC_REQBUFS, (long)VIDIOC_QUERYBUF, (long)VIDIOC_QBUF, (long)VIDIOC_DQBUF, (long)VIDIOC_STREAMON, (long)VIDIOC_STREAMOFF, (long)VIDIOC_S_PARM, (long)VIDIOC_ENUM_FRAMESIZES, (long)VIDIOC_ENUM_FRAMEINTERVALS, (long)VIDIOC_G_PARM);
+printf("%zu %zu %zu %zu %zu %zu %x %x\n", __builtin_offsetof(struct v4l2_buffer, m), __builtin_offsetof(struct v4l2_buffer, length), __builtin_offsetof(struct v4l2_format, fmt), __builtin_offsetof(struct v4l2_streamparm, parm.capture.timeperframe), __builtin_offsetof(struct v4l2_frmsizeenum, discrete), __builtin_offsetof(struct v4l2_frmivalenum, discrete), V4L2_PIX_FMT_MJPEG, V4L2_CAP_TIMEPERFRAME); }

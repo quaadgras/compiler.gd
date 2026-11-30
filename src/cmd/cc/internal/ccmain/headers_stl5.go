@@ -1084,6 +1084,12 @@ public:
 	void setstate(int s) { __state |= s; }
 	void imbue(const locale &) {}
 	long gcount() const { return __count; }
+	// (What is left, to be written to another stream.)
+	basic_string<C> rdbuf() {
+		basic_string<C> s(__in.data() + __pos, __in.size() - __pos);
+		__pos = __in.size();
+		return s;
+	}
 	int peek() { return __pos < __in.size() ? (unsigned char)__in[__pos] : -1; }
 	int get() {
 		if (__pos < __in.size()) {
@@ -1736,8 +1742,8 @@ template <class T, unsigned N = 0> inline constexpr size_t extent_v = extent<T, 
 	template <class KK, class... Args> pair<iterator, bool> emplace(KK &&k, Args &&...args) {`)
 	is := sysHeaders["istream"]
 	i = strings.LastIndex(is, "}\n#endif")
-	sysHeaders["istream"] = is[:i] + `template <class C> class istreambuf_iterator {
-	basic_istream<C> *__s;
+	sysHeaders["istream"] = is[:i] + `template <class C, class Tr = char_traits<C>> class istreambuf_iterator {
+	basic_istream<C, Tr> *__s;
 
 public:
 	typedef input_iterator_tag iterator_category;
@@ -1746,7 +1752,7 @@ public:
 	typedef C *pointer;
 	typedef C reference;
 	istreambuf_iterator() : __s(nullptr) {}
-	istreambuf_iterator(basic_istream<C> &s) : __s(&s) {}
+	istreambuf_iterator(basic_istream<C, Tr> &s) : __s(&s) {}
 	C operator*() const { return (C)__s->peek(); }
 	istreambuf_iterator &operator++() {
 		__s->get();
