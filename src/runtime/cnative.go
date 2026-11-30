@@ -475,9 +475,30 @@ func cNativeCallbackGo(frame unsafe.Pointer) {
 			cNativeUnwind((*cNativeCallbackFrame)(frame))
 		}
 	}()
+	f := (*cNativeCallbackFrame)(frame)
+	if f.foreignFS == 0 {
+		h(frame)
+		done = true
+		return
+	}
+	// A thread that native code made: GS is the FS that the thread
+	// has meanwhile, Go's, which is how sigtramp knows that FS is
+	// not a libc's and lets the handler run (the signal that
+	// preempts the callback, which needm unblocked).
+	var gs uintptr
+	if cFSGSBase {
+		gs = cGetGS()
+		cSetGS(uintptr(unsafe.Pointer(&f.gslot)) + 8)
+	}
 	h(frame)
+	if cFSGSBase {
+		cSetGS(gs)
+	}
 	done = true
 }
+
+// cGetGS returns GS, read with the processor's instruction.
+func cGetGS() uintptr
 
 // cNativeUnwind ends the call of native code that a callback that
 // panics is in: the panic goes on past it (as past C's frames, with

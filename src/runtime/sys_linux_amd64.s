@@ -819,3 +819,9 @@ TEXT runtime·cSetGS(SB),NOSPLIT,$0-8
 	MOVQ	v+0(FP), AX
 	WRGSBASEQ	AX
 	RET
+
+// func cGetGS() uintptr
+TEXT runtime·cGetGS(SB),NOSPLIT,$0-8
+	RDGSBASEQ	AX
+	MOVQ	AX, ret+0(FP)
+	RET

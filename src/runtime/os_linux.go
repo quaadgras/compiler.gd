@@ -404,6 +404,14 @@ func minit() {
 	// procid. We need this for asynchronous preemption and it's
 	// useful in debuggers.
 	getg().m.procid = uint64(gettid())
+
+	// An M that is given to a thread of native code's for each call
+	// back (needm, without cgo's: cnative.go) was another thread's
+	// before, or none's: a signal to preempt it that was sent then
+	// went to that thread, or nowhere (tgkill of no thread, after
+	// unminit), and nothing will say that it came. No signal is
+	// pending for this thread, or one more comes.
+	getg().m.signalPending.Store(0)
 }
 
 // Called from dropm to undo the effect of an minit.
