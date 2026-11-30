@@ -1014,6 +1014,10 @@ func callReflect(ctxt *makeFuncImpl, frame unsafe.Pointer, retValid *bool, regs 
 		// won't be visible to the GC.
 		runtime.GC()
 	}
+	if ctxt.words != nil {
+		callWords(ctxt, frame, retValid, regs)
+		return
+	}
 	ftyp := ctxt.ftyp
 	f := ctxt.fn
 

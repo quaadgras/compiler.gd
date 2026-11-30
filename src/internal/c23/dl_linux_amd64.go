@@ -9,6 +9,7 @@ import (
 	"internal/abi"
 	"math"
 	"reflect"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"unsafe"
@@ -133,11 +134,157 @@ func nativeAs(nf nativeFunc, t reflect.Type) any {
 	if name, ok := nativeNames.Load(nf.addr); ok {
 		how = howOf(name.(string))
 	}
-	f := reflect.MakeFunc(t, func(args []reflect.Value) []reflect.Value {
-		return plan.call(nf.addr, how, args)
-	}).Interface()
+	var f any
+	if kinds, resFloat, ok := plan.words(); ok {
+		addr := nf.addr
+		if v, ok := reflectMakeFuncWords(t, func(w [maxWordArgs]uint64, p [maxWordArgs]unsafe.Pointer) uint64 {
+			return callWords(addr, how, kinds, resFloat, &w, &p)
+		}); ok {
+			f = v.Interface()
+		}
+	}
+	if f == nil {
+		f = reflect.MakeFunc(t, func(args []reflect.Value) []reflect.Value {
+			return plan.call(nf.addr, how, args)
+		}).Interface()
+	}
 	nativeFuncs.Store(key, f)
 	return f
+}
+
+// Most calls of native code are of functions whose parameters and
+// result are integers, floats and pointers: OpenGL's, Xlib's. Those
+// are called with their arguments as words (reflect.makeFuncWords),
+// which callWords puts where the native convention has them: nothing is
+// made a reflect.Value, and nothing is allocated. The others (variadic
+// ones, those of more parameters than maxWordArgs) are called through
+// reflect.MakeFunc and nativePlan.call, which does the same.
+
+// maxWordArgs is reflect's.
+const maxWordArgs = 16
+
+//go:linkname reflectMakeFuncWords reflect.makeFuncWords
+func reflectMakeFuncWords(t reflect.Type, fn func(w [maxWordArgs]uint64, p [maxWordArgs]unsafe.Pointer) uint64) (reflect.Value, bool)
+
+// A wordKind is what a parameter that is a word is to the native
+// convention.
+type wordKind uint8
+
+const (
+	wordInt wordKind = iota
+	wordFloat
+	wordPtr
+)
+
+// words returns the kinds of the parameters of a function that is
+// called with words, and whether its result is a float: ok is false if
+// it is not such a function.
+func (p *nativePlan) words() (kinds []wordKind, resFloat, ok bool) {
+	if p.variadic || len(p.params) > maxWordArgs {
+		return nil, false, false
+	}
+	kindOf := func(t reflect.Type) (wordKind, bool) {
+		switch t.Kind() {
+		case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+			reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr,
+			reflect.Bool:
+			return wordInt, true
+		case reflect.Float32, reflect.Float64:
+			return wordFloat, true
+		case reflect.Pointer, reflect.UnsafePointer:
+			return wordPtr, true
+		}
+		return 0, false
+	}
+	for _, t := range p.params {
+		k, ok := kindOf(t)
+		if !ok {
+			return nil, false, false
+		}
+		kinds = append(kinds, k)
+	}
+	if p.result != nil {
+		k, ok := kindOf(p.result)
+		if !ok {
+			return nil, false, false
+		}
+		resFloat = k == wordFloat
+	}
+	return kinds, resFloat, true
+}
+
+// callWords calls the native function at fn with the arguments in w
+// and, those that are pointers, in ps, as nativePlan.call does with
+// Values, and returns its result as a word.
+//
+//go:nocheckptr
+func callWords(fn uintptr, how callHow, kinds []wordKind, resFloat bool, w *[maxWordArgs]uint64, ps *[maxWordArgs]unsafe.Pointer) uint64 {
+	var f nativeFrame
+	f.fn = fn
+	f.foreign = 1
+	var stack [maxWordArgs]uintptr
+	var ptrs [maxWordArgs]unsafe.Pointer
+	ni, nf, ns, np := 0, 0, 0, 0
+	var unions []unionArg
+	callback := false
+	for i, k := range kinds {
+		v := uintptr(w[i])
+		switch k {
+		case wordFloat:
+			if nf < len(f.floats) {
+				f.floats[nf] = w[i]
+				nf++
+				continue
+			}
+			stack[ns] = v
+			ns++
+			continue
+		case wordPtr:
+			a := ps[i]
+			if a != nil {
+				if u, ok := unionsAt(a); ok {
+					unions = append(unions, u)
+				}
+				if callbackFuncAt((*Void)(a)) != nil {
+					callback = true
+				} else {
+					ptrs[np] = a
+					np++
+				}
+			}
+			v = addrOf(a)
+		}
+		if ni < len(f.ints) {
+			f.ints[ni] = v
+			ni++
+		} else {
+			stack[ns] = v
+			ns++
+		}
+	}
+	if ns > 0 {
+		f.stackp = &stack[0]
+		f.nstack = uintptr(ns)
+	}
+	f.nfloat = uintptr(nf)
+	if how&keeps != 0 || callback {
+		retain(ptrs[:np])
+	}
+	for _, u := range unions {
+		u.toBytes()
+	}
+	nativeCall(&f)
+	for _, u := range unions {
+		u.fromBytes()
+	}
+	runtime.KeepAlive(ps)
+	if how&procAddr != 0 && f.r0 != 0 && np > 0 {
+		nativeNames.LoadOrStore(f.r0, string(StringAt((*Void)(ptrs[np-1]))))
+	}
+	if resFloat {
+		return f.f0
+	}
+	return uint64(f.r0)
 }
 
 type nativeKey struct {
@@ -458,17 +605,26 @@ func callbackFuncAt(p *Void) *Func {
 //go:nocheckptr
 func nativeFuncAt(p *Void) *Func {
 	a := Addr(p)
+	// The functions that were called last, by their addresses: a
+	// program calls a few hundred of a library's, each many times.
+	slot := &nativeLast[a>>4%uintptr(len(nativeLast))]
+	if fn := slot.Load(); fn != nil && fn.native == a {
+		return fn
+	}
 	if fn, ok := nativePtrs.Load(a); ok {
+		slot.Store(fn.(*Func))
 		return fn.(*Func)
 	}
 	if a == 0 || a&(1<<54|1<<55) != 0 || !rtNativeOwned(unsafe.Pointer(a)) {
 		// (A pointer that C made of an integer is not one to call.)
 		return nil
 	}
-	fn := &Func{f: nativeFunc{a}}
+	fn := &Func{f: nativeFunc{a}, native: a}
 	actual, _ := nativePtrs.LoadOrStore(a, fn)
 	return actual.(*Func)
 }
+
+var nativeLast [1 << 12]atomic.Pointer[Func]
 
 // callbackPlans are how the functions are called back: *Func -> *callbackPlan.
 var callbackPlans sync.Map

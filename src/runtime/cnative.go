@@ -60,7 +60,46 @@ type cNativeFrame struct {
 	gofs     uintptr
 	sigblock uint64 // the signals blocked
 	sigold   uint64 // the mask before
+	// If direct is set, FS is written with the processor's own
+	// instruction and no signal is blocked: Go's FS is in GS
+	// meanwhile, where sigtramp finds it (cFSGSBase).
+	direct uintptr
 }
+
+// cFSGSBase is whether the processor's instructions that read and
+// write FS and GS may be used (AT_HWCAP2's HWCAP2_FSGSBASE: the kernel
+// lets a program use them since Linux 5.9). With them a call of a
+// library's function makes no system call, where it made four: two to
+// change FS and two to block and unblock the signals, 2 µs of each
+// call, which an OpenGL program makes thousands of in a frame.
+//
+// The signals were blocked because Go's handlers find the goroutine by
+// FS. Instead the call leaves Go's FS in GS, which nothing on Linux
+// uses in a 64-bit program, and sigtramp, finding an FS that is not
+// what GS holds, puts Go's back while the handler runs (sys_linux_amd64.s).
+// A thread that never called a library has nothing in GS, and a thread
+// that native code made has what its libc left there, nothing.
+var cFSGSBase bool
+
+// cHWCap2 is given AT_HWCAP2 as the program starts.
+func cHWCap2(val uintptr) {
+	cFSGSBase = val&2 != 0 // HWCAP2_FSGSBASE
+}
+
+// cMInit is called by minit, on a new thread of Go's, with the signals
+// still blocked: GS is where sigtramp finds Go's FS on a thread that is
+// in a library's function, and nothing until the thread calls one. (It
+// began with its maker's, as clone leaves it.)
+//
+//go:nosplit
+func cMInit() {
+	if cFSGSBase {
+		cSetGS(0)
+	}
+}
+
+// cSetGS sets GS, with the processor's instruction.
+func cSetGS(v uintptr)
 
 // cNativeTramp is the call itself (cnative_amd64.s): asmcgocall calls it
 // on the M's system stack with the frame as its argument, as C would.
@@ -197,6 +236,10 @@ func c23NativeCall(f *cNativeFrame) {
 		}
 		f.gofs = cdlGoFS(mp)
 		f.sigblock = cdlBlocked
+		f.direct = 0
+		if cFSGSBase && f.gofs != 0 && debug.cnativesyscall == 0 {
+			f.direct = 1
+		}
 	}
 	memmove(unsafe.Pointer(nf), unsafe.Pointer(f), unsafe.Sizeof(*f))
 	top.cur = uintptr(unsafe.Pointer(nf))

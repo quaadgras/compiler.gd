@@ -70,3 +70,41 @@ func TestNative(t *testing.T) {
 		})
 	}
 }
+
+// TestNativeSignals runs a program whose native code is interrupted by
+// signals, the profiler's: with the processor's instructions for FS,
+// which leave the signals unblocked while a library's thread pointer is
+// in FS (runtime.cFSGSBase), and with the system calls that block them.
+func TestNativeSignals(t *testing.T) {
+	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
+		t.Skip("native code is called on linux/amd64 only")
+	}
+	testenv.MustHaveGoRun(t)
+	for _, test := range []struct{ file, want string }{
+		{"sig.c", "sum 50327146500\n"},
+		{"thread.c", "create 0\nkill 0\nkill 0\nkill 0\njoin 0\nsum 600000\n"},
+	} {
+		t.Run(test.file, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module cctest\n\ngo 1.27\n"), 0o666); err != nil {
+				t.Fatal(err)
+			}
+			var stderr bytes.Buffer
+			if st, err := host.Run([]string{"-main", "-o", filepath.Join(dir, "c.go"), "testdata/nativesig/" + test.file}, &stderr, &stderr); err != nil || st != 0 {
+				t.Fatalf("cc: status %d %v\n%s", st, err, &stderr)
+			}
+			prof := "package main\n\nimport (\n\t\"io\"\n\t\"runtime/pprof\"\n)\n\nfunc init() { pprof.StartCPUProfile(io.Discard) }\n"
+			if err := os.WriteFile(filepath.Join(dir, "prof.go"), []byte(prof), 0o666); err != nil {
+				t.Fatal(err)
+			}
+			for _, mode := range []string{"0", "1"} {
+				if got := goRun(t, dir, "CGO_ENABLED=0", "GODEBUG=cnativesyscall="+mode); got != test.want {
+					if strings.Contains(got, "dlopen:") {
+						t.Skipf("the library is not there: %s", got)
+					}
+					t.Errorf("cnativesyscall=%s: got %q, want %q", mode, got, test.want)
+				}
+			}
+		})
+	}
+}

@@ -21,6 +21,9 @@ type makeFuncImpl struct {
 	makeFuncCtxt
 	ftyp *funcType
 	fn   func([]Value) []Value
+	// Or, of a function that makeFuncWords made:
+	words func(w [maxWordArgs]uint64, p [maxWordArgs]unsafe.Pointer) uint64
+	wplan *wordPlan
 }
 
 // MakeFunc returns a new function of the given [Type]

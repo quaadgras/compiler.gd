@@ -9,6 +9,7 @@ import (
 	"internal/abi"
 	"os"
 	"reflect"
+	"sync/atomic"
 	"unsafe"
 )
 
@@ -48,6 +49,15 @@ func Val[T any](v T) T { return v }
 // Handle it is an interface and nothing else, which C cannot look into
 // or change, in an object of the heap that was allocated as a Func.
 type Func struct {
+	f any
+	// The function that funcAs last made of f, and its type.
+	as atomic.Pointer[funcAsLast]
+	// The address of native code's function, if f is one.
+	native uintptr
+}
+
+type funcAsLast struct {
+	t *abi.Type
 	f any
 }
 
@@ -166,10 +176,19 @@ func FuncOf[F any](p *Void) F {
 // a function or a pointer type without a prototype on one side.
 //
 //go:noinline
+//go:nocheckptr
 func funcAs(fn *Func, p *Void, like any) any {
+	// A function of native code is called as one type, nearly always:
+	// the one that it was last called as is not looked up.
+	lt := (*abi.EmptyInterface)(unsafe.Pointer(&like)).Type
+	if l := fn.as.Load(); l != nil && l.t == lt {
+		return l.f
+	}
 	ft := reflect.TypeOf(like).Elem()
 	if nf, ok := fn.f.(nativeFunc); ok {
-		return nativeAs(nf, ft)
+		f := nativeAs(nf, ft)
+		fn.as.Store(&funcAsLast{lt, f})
+		return f
 	}
 	if g, ok := adapt(fn.f, ft); ok {
 		return g

@@ -26,6 +26,15 @@ TEXT runtime·cNativeTramp(SB),NOSPLIT|NOFRAME,$0
 	// with the asynchronous signals blocked while it is in FS.
 	CMPQ	cNativeFrame_foreign(R12), $0
 	JEQ	native
+	CMPQ	cNativeFrame_direct(R12), $0
+	JEQ	syscalls
+	// Go's FS in GS, where sigtramp finds it, and the libc's in FS.
+	MOVQ	cNativeFrame_gofs(R12), AX
+	WRGSBASEQ	AX
+	MOVQ	cNativeFrame_tls(R12), AX
+	WRFSBASEQ	AX
+	JMP	native
+syscalls:
 	CMPQ	cNativeFrame_gofs(R12), $0
 	JNE	block
 	MOVQ	$0x1003, DI		// ARCH_GET_FS: the thread's libc's
@@ -91,6 +100,12 @@ regs:
 
 	CMPQ	cNativeFrame_foreign(R12), $0
 	JEQ	done
+	CMPQ	cNativeFrame_direct(R12), $0
+	JEQ	back
+	MOVQ	cNativeFrame_gofs(R12), AX
+	WRFSBASEQ	AX
+	JMP	done
+back:
 	MOVQ	$0x1002, DI		// ARCH_SET_FS: Go's again
 	MOVQ	cNativeFrame_gofs(R12), SI
 	MOVQ	$158, AX
@@ -172,6 +187,12 @@ TEXT runtime·cNativeCallbackEntry(SB),NOSPLIT|NOFRAME,$0
 	MOVQ	R12, (32+cNativeCallbackFrame_call)(SP)
 	CMPQ	cNativeFrame_foreign(R12), $0
 	JEQ	call
+	CMPQ	cNativeFrame_direct(R12), $0
+	JEQ	gofs
+	MOVQ	cNativeFrame_gofs(R12), AX
+	WRFSBASEQ	AX
+	JMP	call
+gofs:
 	MOVQ	$0x1002, DI		// ARCH_SET_FS: Go's
 	MOVQ	cNativeFrame_gofs(R12), SI
 	MOVQ	$158, AX		// arch_prctl
@@ -220,6 +241,12 @@ incall:
 	JZ	results
 	CMPQ	cNativeFrame_foreign(R12), $0
 	JEQ	results
+	CMPQ	cNativeFrame_direct(R12), $0
+	JEQ	reblock
+	MOVQ	cNativeFrame_tls(R12), AX
+	WRFSBASEQ	AX
+	JMP	results
+reblock:
 	MOVQ	$0, DI			// SIG_BLOCK
 	LEAQ	cNativeFrame_sigblock(R12), SI
 	MOVQ	$0, DX

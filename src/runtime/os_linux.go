@@ -316,6 +316,9 @@ func sysauxv(auxv []uintptr) (pairs int) {
 
 		case _AT_SECURE:
 			secureMode = val == 1
+
+		case _AT_HWCAP2:
+			cHWCap2(val)
 		}
 
 		archauxv(tag, val)
@@ -394,6 +397,7 @@ func gettid() uint32
 // Called to initialize a new m (including the bootstrap m).
 // Called on the new thread, cannot allocate memory.
 func minit() {
+	cMInit()
 	minitSignals()
 
 	// Cgo-created threads and the bootstrap m are missing a

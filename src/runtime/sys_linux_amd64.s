@@ -348,14 +348,58 @@ TEXT runtime·sigtramp(SB),NOSPLIT|TOPFRAME|NOFRAME,$0
 	// Transition from C ABI to Go ABI.
 	PUSH_REGS_HOST_TO_ABI0()
 
+	// Reserve space for spill slots, and for what FS held (below).
+	NOP	SP		// disable vet stack checking
+	ADJSP   $40
+	MOVQ	$0, 24(SP)
+
+	// A signal that came while a library's function runs with its
+	// libc's thread pointer in FS (cNativeTramp): Go's is in GS, and
+	// is put in FS while the handler runs. 24(SP) is what FS held,
+	// or 0.
+	CMPB	runtime·cFSGSBase(SB), $0
+	JEQ	gofs
+	RDGSBASEQ	R12
+	TESTQ	R12, R12
+	JZ	gofs
+	RDFSBASEQ	R13
+	CMPQ	R12, R13
+	JEQ	gofs
+	// GS is the M's that made the call only if this is its thread:
+	// a thread that native code made meanwhile has its maker's GS
+	// (clone keeps it), and a libc's FS that Go knows nothing of.
+	MOVQ	$SYS_gettid, AX
+	SYSCALL				// (keeps DI, SI, DX)
+	CMPQ	AX, (m_procid-m_tls-8)(R12)
+	JEQ	swapfs
+	// Native code's thread. What comes when it comes (a fault) is
+	// handled as before; the others are for the program, not for this
+	// thread: they are blocked here from now on, as they were when
+	// every call of native code blocked them and its threads began
+	// so, and the signal is sent to the process again, for a thread
+	// of Go's.
+	MOVQ	$const_cdlBlocked, AX
+	LEAQ	-1(DI), CX
+	BTQ	CX, AX
+	JCC	gofs
+	ORQ	AX, ucontext_uc_sigmask(DX)
+	MOVQ	DI, R12
+	MOVQ	$SYS_getpid, AX
+	SYSCALL
+	MOVQ	AX, DI
+	MOVQ	R12, SI
+	MOVQ	$SYS_kill, AX
+	SYSCALL
+	JMP	sigdone
+swapfs:
+	MOVQ	R13, 24(SP)
+	WRFSBASEQ	R12
+gofs:
+
 	// Set up ABIInternal environment: g in R14, cleared X15.
 	get_tls(R12)
 	MOVQ	g(R12), R14
 	PXOR	X15, X15
-
-	// Reserve space for spill slots.
-	NOP	SP		// disable vet stack checking
-	ADJSP   $24
 
 	// Call into the Go signal handler
 	MOVQ	DI, AX	// sig
@@ -363,8 +407,14 @@ TEXT runtime·sigtramp(SB),NOSPLIT|TOPFRAME|NOFRAME,$0
 	MOVQ	DX, CX	// ctx
 	CALL	·sigtrampgo<ABIInternal>(SB)
 
-	ADJSP	$-24
+sigdone:
+	MOVQ	24(SP), R13
+	ADJSP	$-40
 
+	TESTQ	R13, R13
+	JZ	nofs
+	WRFSBASEQ	R13
+nofs:
 	POP_REGS_HOST_TO_ABI0()
 	RET
 
@@ -761,4 +811,11 @@ TEXT runtime·vgetrandom1<ABIInternal>(SB),NOSPLIT,$16-48
 	MOVQ	R9, m_vdsoSP(BX)
 	MOVQ	0(SP), R9
 	MOVQ	R9, m_vdsoPC(BX)
+	RET
+
+// func cSetGS(v uintptr): GS, with the processor's instruction
+// (cFSGSBase).
+TEXT runtime·cSetGS(SB),NOSPLIT,$0-8
+	MOVQ	v+0(FP), AX
+	WRGSBASEQ	AX
 	RET

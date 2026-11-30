@@ -318,6 +318,7 @@ var debug struct {
 	invalidptr               int32
 	cclaims                  int32 // gd: print what the claims of C's memory found (cclaim.go)
 	crepairs                 int32 // gd: print the n places that repairs were made from most often (crepair.go)
+	cnativesyscall           int32 // gd: call libraries' functions with system calls for FS and the signals, as without FSGSBASE (cnative.go)
 	creclaim                 int32 // gd: memory of C's that is claimed again for something that is not compatible: 0, the default, takes away the pointers that were converted before (crepair.go); 1 only counts it; 2 stops the program
 	cintptr                  int32 // gd: an integer that is an address and that C converts to a pointer is one that cannot be used (the default; 0: it is only counted)
 	madvdontneed             int32 // for Linux; issue 28466
@@ -386,6 +387,7 @@ var dbgvars = []*dbgVar{
 	{name: "harddecommit", value: &debug.harddecommit},
 	{name: "inittrace", value: &debug.inittrace},
 	{name: "cclaims", value: &debug.cclaims},
+	{name: "cnativesyscall", value: &debug.cnativesyscall},
 	{name: "crepairs", value: &debug.crepairs},
 	{name: "cintptr", value: &debug.cintptr},
 	{name: "creclaim", value: &debug.creclaim},

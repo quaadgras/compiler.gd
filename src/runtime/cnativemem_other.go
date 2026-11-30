@@ -15,3 +15,8 @@ func cNativeStackBounds(mp *m, sp uintptr) (lo, hi uintptr, ok bool) { return 0,
 func cNativeMExit(mp *m) {}
 
 func cNativeStub(v uintptr) bool { return false }
+
+// cHWCap2, cMInit: FS is not changed for native code here (cnative.go).
+func cHWCap2(val uintptr) {}
+
+func cMInit() {}
