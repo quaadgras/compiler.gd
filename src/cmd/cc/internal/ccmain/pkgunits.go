@@ -24,6 +24,7 @@ type PackageConfig struct {
 	Undef  bool          // a call of a function that nothing defines panics when it runs, unless Extern has it
 	Extern []string      // patterns of the functions that the program's Go defines
 	Files  []PackageFile // what to translate
+	Read   ReadFile      // reads the sources
 	Out    string        // the directory to write to, which other configurations of the package may have too
 }
 
@@ -62,7 +63,7 @@ func PackageUnits(c PackageConfig) (*PackageResult, error) {
 		}
 		files = append(files, uf)
 	}
-	o := options{pkg: c.Name, main: c.Main, undef: c.Undef, link: true}
+	o := options{pkg: c.Name, main: c.Main, undef: c.Undef, link: true, read: c.Read}
 	if len(c.Extern) > 0 {
 		o.extern = func(name string) bool {
 			return slices.ContainsFunc(c.Extern, func(pat string) bool {

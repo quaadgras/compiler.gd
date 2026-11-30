@@ -1,0 +1,142 @@
+# cmd/cc reads a package's C, and the Go files that import "C", through
+# -overlay, as what says whether the package changed does.
+
+env CGO_ENABLED=0
+env GOCACHE=$WORK/cache
+
+go run .
+stdout '^cgo 1 2 3 4, cc 5 6$'
+
+# Each of the files in turn.
+go run -overlay go.json .
+stdout '^cgo 101 2 3 4, cc 5 6$'
+go run -overlay pre.json .
+stdout '^cgo 1 102 3 4, cc 5 6$'
+go run -overlay c.json .
+stdout '^cgo 1 2 103 4, cc 5 6$'
+go run -overlay h.json .
+stdout '^cgo 1 2 3 104, cc 5 6$'
+go run -overlay cc.json .
+stdout '^cgo 1 2 3 4, cc 105 6$'
+go run -overlay cch.json .
+stdout '^cgo 1 2 3 4, cc 5 106$'
+
+# A file that is only in the overlay.
+go run -overlay new.json .
+stdout '^cgo 1 2 3 4, cc 5 6$'
+stderr 'added'
+
+# What an overlay built is not what the files on disk are.
+go run .
+stdout '^cgo 1 2 3 4, cc 5 6$'
+
+# And the overlay's text on disk is what the overlay built.
+cp go2 cg/cg.go
+go run .
+stdout '^cgo 101 2 3 4, cc 5 6$'
+cp c2 cg/c.c
+go run .
+stdout '^cgo 101 2 103 4, cc 5 6$'
+
+-- go.mod --
+module example.com
+
+go 1.27
+-- go.json --
+{"Replace": {"cg/cg.go": "go2"}}
+-- pre.json --
+{"Replace": {"cg/cg.go": "pre2"}}
+-- c.json --
+{"Replace": {"cg/c.c": "c2"}}
+-- h.json --
+{"Replace": {"cg/h.h": "h2"}}
+-- cc.json --
+{"Replace": {"lib/a.cc": "cc2"}}
+-- cch.json --
+{"Replace": {"lib/sub/a.h": "cch2"}}
+-- new.json --
+{"Replace": {"lib/new.cc": "new2"}}
+-- main.go --
+package main
+
+import (
+	"fmt"
+	_ "unsafe"
+
+	"example.com/cg"
+	_ "example.com/lib"
+)
+
+//go:linkname a example.com/lib.c_a
+func a() int32
+
+//go:linkname b example.com/lib.c_b
+func b() int32
+
+func main() { fmt.Printf("cgo %d %d %d %d, cc %d %d\n", cg.Go(), cg.Pre(), cg.CC(), cg.H(), a(), b()) }
+-- empty.s --
+-- cg/cg.go --
+package cg
+
+// #include "h.h"
+// static int pre(void) { return 2; }
+// int c(void);
+import "C"
+
+func Go() int  { return 1 }
+func Pre() int { return int(C.pre()) }
+func CC() int  { return int(C.c()) }
+func H() int   { return C.h }
+-- go2 --
+package cg
+
+// #include "h.h"
+// static int pre(void) { return 2; }
+// int c(void);
+import "C"
+
+func Go() int  { return 101 }
+func Pre() int { return int(C.pre()) }
+func CC() int  { return int(C.c()) }
+func H() int   { return C.h }
+-- pre2 --
+package cg
+
+// #include "h.h"
+// static int pre(void) { return 102; }
+// int c(void);
+import "C"
+
+func Go() int  { return 1 }
+func Pre() int { return int(C.pre()) }
+func CC() int  { return int(C.c()) }
+func H() int   { return C.h }
+-- cg/c.c --
+int c(void) { return 3; }
+-- c2 --
+int c(void) { return 103; }
+-- cg/h.h --
+enum { h = 4 };
+-- h2 --
+enum { h = 104 };
+-- lib/lib.go --
+//go:cc files *.cc
+
+package lib
+-- lib/a.cc --
+#include "sub/a.h"
+extern "C" int a() { return 5; }
+extern "C" int b() { return B; }
+-- cc2 --
+#include "sub/a.h"
+extern "C" int a() { return 105; }
+extern "C" int b() { return B; }
+-- lib/sub/a.h --
+#define B 6
+-- cch2 --
+#define B 106
+-- new2 --
+#include <stdio.h>
+struct Added {
+	Added() { fprintf(stderr, "added\n"); }
+} added;

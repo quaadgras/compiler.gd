@@ -41,6 +41,7 @@ type options struct {
 	// of the program; with undef, what extern matches is.
 	link   bool
 	extern func(name string) bool
+	read   ReadFile // reads the sources: os.ReadFile, if nil
 	debug bool   // write the assertions that Go lays each record out as C does
 }
 

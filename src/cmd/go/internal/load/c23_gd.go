@@ -11,13 +11,13 @@ import (
 	"go/build"
 	"go/parser"
 	"go/token"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	cchost "cmd/cc/host"
 	"cmd/go/internal/cfg"
+	"cmd/go/internal/fsys"
 )
 
 // ccGenerated is the header that cmd/cc writes at the top of the Go it
@@ -37,7 +37,7 @@ func importsC23AsGenerated(importer *Package, path string) bool {
 		return false
 	}
 	for _, p := range pos {
-		f, err := os.Open(p.Filename)
+		f, err := fsys.Open(p.Filename)
 		if err != nil {
 			return false
 		}
@@ -102,13 +102,13 @@ func ccContext(bp *build.Package, err error) (build.Context, bool) {
 		}
 	}
 	for _, f := range bp.CFiles {
-		b, err := os.ReadFile(filepath.Join(bp.Dir, f))
+		b, err := fsys.ReadFile(filepath.Join(bp.Dir, f))
 		if err != nil || !ccSource(string(b)) {
 			return ctx, false
 		}
 	}
 	// An error is cmd/cc's to report when it builds the package.
-	if missing, err := cchost.Undefined(bp.Dir, cgoFiles); err == nil && len(missing) > 0 {
+	if missing, err := cchost.Undefined(bp.Dir, cgoFiles, fsys.ReadFile); err == nil && len(missing) > 0 {
 		return ctx, false
 	}
 	return ctx, true
@@ -117,7 +117,11 @@ func ccContext(bp *build.Package, err error) (build.Context, bool) {
 // preamble returns the cgo preambles of the Go file, and whether it
 // imports "C".
 func preamble(file string) (string, bool) {
-	f, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.ImportsOnly|parser.ParseComments)
+	src, err := fsys.ReadFile(file)
+	if err != nil {
+		return "", false
+	}
+	f, err := parser.ParseFile(token.NewFileSet(), file, src, parser.ImportsOnly|parser.ParseComments)
 	if err != nil {
 		return "", false
 	}

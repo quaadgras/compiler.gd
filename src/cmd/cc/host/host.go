@@ -29,6 +29,10 @@ func Translate(file string, src []byte, pkg string, withMain bool) ([]byte, erro
 	return ccmain.Translate(file, src, pkg, withMain)
 }
 
+// A ReadFile reads a file, as os.ReadFile does. Everything of a package
+// that is translated is read with it.
+type ReadFile = ccmain.ReadFile
+
 // A File is a Go file that Package writes.
 type File = ccmain.File
 
@@ -36,15 +40,15 @@ type File = ccmain.File
 // instead of cgo, as cmd/go does when cgo is off: goFiles are the files
 // that import "C" and cFiles the C files, in dir. It returns the Go to
 // compile with the package's other files.
-func Package(dir, pkg string, goFiles, cFiles []string) ([]File, error) {
-	return ccmain.Package(dir, pkg, goFiles, cFiles)
+func Package(dir, pkg string, goFiles, cFiles []string, read ReadFile) ([]File, error) {
+	return ccmain.Package(dir, pkg, goFiles, cFiles, read)
 }
 
 // Undefined returns the names that goFiles, in dir, use as C.name and
 // Package would not define: a package that uses one is built with cgo
 // off.
-func Undefined(dir string, goFiles []string) ([]string, error) {
-	return ccmain.Undefined(dir, goFiles)
+func Undefined(dir string, goFiles []string, read ReadFile) ([]string, error) {
+	return ccmain.Undefined(dir, goFiles, read)
 }
 
 // Headers returns the names of the standard headers cmd/cc provides,

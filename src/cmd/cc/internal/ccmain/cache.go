@@ -39,7 +39,12 @@ type inputs struct {
 	files   map[string][sha256.Size]byte // by path: the hash of what was read
 	missing map[string]bool              // paths that could not be read
 	root    string                       // the directory that __FILE__ is relative to, if not ""
+	read    ReadFile                     // os.ReadFile, if nil
 }
+
+// A ReadFile reads a file, as os.ReadFile does: the go command's has
+// what -overlay says in the place of some.
+type ReadFile func(name string) ([]byte, error)
 
 func newInputs() *inputs {
 	return &inputs{files: map[string][sha256.Size]byte{}, missing: map[string]bool{}}
@@ -58,7 +63,11 @@ func (in *inputs) display(path string) string {
 
 // readFile is os.ReadFile, recorded.
 func (in *inputs) readFile(path string) ([]byte, error) {
-	b, err := os.ReadFile(path)
+	read := ReadFile(os.ReadFile)
+	if in != nil && in.read != nil {
+		read = in.read
+	}
+	b, err := read(path)
 	// (What the file's hash is of is the file; what is read of it is
 	// without the byte order mark that an editor began it with.)
 	text := bytes.TrimPrefix(b, []byte("\xef\xbb\xbf"))

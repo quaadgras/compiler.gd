@@ -11,6 +11,7 @@ import (
 
 	cchost "cmd/cc/host"
 	"cmd/go/internal/cfg"
+	"cmd/go/internal/fsys"
 )
 
 // buildC runs cmd/cc in-process on a's package, a package that imports "C"
@@ -31,7 +32,7 @@ func (b *Builder) buildC(a *Action) ([]string, error) {
 		// which is this process's environment's (cmd/cc's target.go).
 		return nil, fmt.Errorf("%s: cmd/cc builds C for the GOOS and GOARCH of the environment, not of a go env file: set them in the environment", p.ImportPath)
 	}
-	files, err := cchost.Package(p.Dir, p.Name, p.Internal.CCFiles, p.CFiles)
+	files, err := cchost.Package(p.Dir, p.Name, p.Internal.CCFiles, p.CFiles, fsys.ReadFile)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %v", p.ImportPath, err)
 	}

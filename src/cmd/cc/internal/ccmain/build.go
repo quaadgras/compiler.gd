@@ -9,7 +9,6 @@ import (
 	"go/ast"
 	goparser "go/parser"
 	gotoken "go/token"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -27,7 +26,7 @@ type File struct {
 // dir. It returns the Go to compile with the package's other files: the C
 // (preambles first, then the C files, as one unit) translated, and each
 // of goFiles rewritten as cgo rewrites them.
-func Package(dir, pkg string, goFiles, cFiles []string) (out []File, err error) {
+func Package(dir, pkg string, goFiles, cFiles []string, read ReadFile) (out []File, err error) {
 	fset := gotoken.NewFileSet()
 	type goFile struct {
 		name string
@@ -39,7 +38,7 @@ func Package(dir, pkg string, goFiles, cFiles []string) (out []File, err error) 
 	var units []*unit
 	for _, name := range goFiles {
 		path := filepath.Join(dir, name)
-		src, err := os.ReadFile(path)
+		src, err := read(path)
 		if err != nil {
 			return nil, err
 		}
@@ -49,7 +48,7 @@ func Package(dir, pkg string, goFiles, cFiles []string) (out []File, err error) 
 		}
 		gf := &goFile{name: name, src: src, f: f}
 		gos = append(gos, gf)
-		u, err := parseUnit(path, filePreamble(fset, f))
+		u, err := parseUnit(path, filePreamble(fset, f), read)
 		if err != nil {
 			return nil, err
 		}
@@ -60,11 +59,11 @@ func Package(dir, pkg string, goFiles, cFiles []string) (out []File, err error) 
 	sort.Strings(cFiles)
 	for _, name := range cFiles {
 		path := filepath.Join(dir, name)
-		src, err := os.ReadFile(path)
+		src, err := read(path)
 		if err != nil {
 			return nil, err
 		}
-		u, err := parseUnit(path, string(src))
+		u, err := parseUnit(path, string(src), read)
 		if err != nil {
 			return nil, err
 		}
@@ -88,8 +87,10 @@ func Package(dir, pkg string, goFiles, cFiles []string) (out []File, err error) 
 }
 
 // parseUnit preprocesses and parses one translation unit.
-func parseUnit(path, src string) (*unit, error) {
-	toks, err := lexUnit([]source{{path, src}})
+func parseUnit(path, src string, read ReadFile) (*unit, error) {
+	in := newInputs()
+	in.read = read
+	toks, err := lexUnitIn([]source{{path, src}}, nil, in)
 	if err != nil {
 		return nil, err
 	}
@@ -133,16 +134,20 @@ func filePreamble(fset *gotoken.FileSet, f *ast.File) string {
 // cgo's names for C's basic types, or its helpers. The go command builds
 // a package that uses one with cgo off, as Go does, rather than with
 // cmd/cc: its C needs more than cmd/cc's headers declare.
-func Undefined(dir string, goFiles []string) ([]string, error) {
+func Undefined(dir string, goFiles []string, read ReadFile) ([]string, error) {
 	fset := gotoken.NewFileSet()
 	var missing []string
 	for _, name := range goFiles {
 		path := filepath.Join(dir, name)
-		f, err := goparser.ParseFile(fset, path, nil, goparser.ParseComments)
+		src, err := read(path)
 		if err != nil {
 			return nil, err
 		}
-		u, err := parseUnit(path, filePreamble(fset, f))
+		f, err := goparser.ParseFile(fset, path, src, goparser.ParseComments)
+		if err != nil {
+			return nil, err
+		}
+		u, err := parseUnit(path, filePreamble(fset, f), read)
 		if err != nil {
 			return nil, err
 		}

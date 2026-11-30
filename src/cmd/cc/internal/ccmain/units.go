@@ -332,8 +332,9 @@ func unitTag(file string) string {
 // fileHashes are the hashes of the files that units' translations
 // read, each computed once.
 type fileHashes struct {
-	mu sync.Mutex
-	m  map[string]string
+	mu   sync.Mutex
+	m    map[string]string
+	read ReadFile
 }
 
 func (h *fileHashes) of(path string) string {
@@ -343,7 +344,7 @@ func (h *fileHashes) of(path string) string {
 		return s
 	}
 	s := ""
-	if b, err := os.ReadFile(path); err == nil {
+	if b, err := h.read(path); err == nil {
 		sum := sha256.Sum256(b)
 		s = hex.EncodeToString(sum[:])
 	}
@@ -395,7 +396,11 @@ func translateUnitFiles(files []unitFile, o options, dir, root string) (translat
 	key := ccKey()
 	infos = make([]*unitInfo, len(files))
 	errs := make([]error, len(files))
-	hashes := &fileHashes{m: map[string]string{}}
+	read := o.read
+	if read == nil {
+		read = os.ReadFile
+	}
+	hashes := &fileHashes{m: map[string]string{}, read: read}
 	var count atomic.Int64
 	one := func(i int) {
 		f, tag := files[i].path, files[i].tag
@@ -422,7 +427,7 @@ func translateUnitFiles(files []unitFile, o options, dir, root string) (translat
 			}
 		}
 	in := newInputs()
-		in.root = root
+		in.root, in.read = root, read
 		b, err := in.readFile(f)
 		if err != nil {
 			errs[i] = err

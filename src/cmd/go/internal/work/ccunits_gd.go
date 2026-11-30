@@ -19,6 +19,7 @@ import (
 	cchost "cmd/cc/host"
 	"cmd/go/internal/cache"
 	"cmd/go/internal/cfg"
+	"cmd/go/internal/fsys"
 	"cmd/go/internal/load"
 	"cmd/go/internal/lockedfile"
 )
@@ -57,6 +58,7 @@ func (b *Builder) ccUnits(p *load.Package) (*cchost.PackageResult, error) {
 		Undef:  p.Internal.CC.Undef,
 		Extern: p.Internal.CC.Extern,
 		Files:  p.Internal.CC.Files,
+		Read:   fsys.ReadFile,
 	}
 	key, val, _ := cfg.GetArchEnv()
 	path, _, _ := strings.Cut(p.ImportPath, " ") // not which test's
@@ -136,7 +138,11 @@ func hasGoMain(p *load.Package) bool {
 		if !filepath.IsAbs(name) {
 			name = filepath.Join(p.Dir, name)
 		}
-		f, err := parser.ParseFile(token.NewFileSet(), name, nil, parser.SkipObjectResolution)
+		src, err := fsys.ReadFile(name)
+		if err != nil {
+			continue
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), name, src, parser.SkipObjectResolution)
 		if err != nil {
 			continue // the compiler's to report
 		}
