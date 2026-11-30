@@ -36,3 +36,7 @@ int use_holder(Holder &h) {
 	shared_value += 10;
 	return (int)b.sum() + counter() + (h.n == nullptr) + Registry::get().made;
 }
+
+thread_local int tls_count = 7;
+template <>
+thread_local Tagged<2>::Data Tagged<2>::data(hidden_value(make_hidden(20)));

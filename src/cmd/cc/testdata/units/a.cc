@@ -31,4 +31,8 @@ int main() {
 	shared_value++;
 	printf("%d %d %d\n", shared_value, global_count, Registry::get().made);
 	delete c;
+	Tagged<2> t;
+	tls_count++;
+	int t1 = t.get(), t2 = t.get();
+	printf("%d %d %d\n", tls_count, t1, t2);
 }

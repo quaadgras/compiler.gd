@@ -69,3 +69,15 @@ binop get_op(int which);
 inline int add_op(int a, int b) { return a + b; }
 extern int global_count;
 extern const char *global_name;
+
+// Thread-locals that b.cc defines, a template's member among them.
+extern thread_local int tls_count;
+template <int N>
+struct Tagged {
+	struct Data {
+		int v;
+		Data(int v) : v(v) {}
+	};
+	static thread_local Data data;
+	int get() const { return ++data.v; }
+};

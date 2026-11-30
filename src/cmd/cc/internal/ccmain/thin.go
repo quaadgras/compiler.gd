@@ -1309,6 +1309,9 @@ func (g *gen) tglobalVar(s *symbol) {
 		if g.o.unit != "" {
 			// (A unit's variables have no initializers that run: unitInits.)
 			fmt.Fprintf(&g.vars, "var %s *c23.TLS\n", name)
+			if !s.defined && s.storage == sExtern {
+				return // another unit's, which says how it is made
+			}
 			w = &g.prelude
 			fmt.Fprintf(w, "if %s == nil {\n%s = c23.NewTLS(func() *c23.Void {\n", name, name)
 		} else {

@@ -753,6 +753,18 @@ func (p *parser) templateDecl() {
 				key = "operator "
 			}
 			first.tmpl.members[key] = append(first.tmpl.members[key], tm)
+			if len(params) == 0 && !(isFunc && tm.hasBody) {
+				// A static member of one instance (template <> int
+				// C<int>::n = 1, or n(1), which looks like a function):
+				// an object that this file defines, whether it uses
+				// it or not.
+				p.rewind(save + qual)
+				in, _ := p.nested(0)
+				p.pos = end
+				if in != nil && in.vars[name] != nil && in.vars[name].kind == symVar {
+					p.replay(tm.start, p.sc, func() { p.topLevel() })
+				}
+			}
 			return
 		}
 		// A member template of a class: its definition is the template.
