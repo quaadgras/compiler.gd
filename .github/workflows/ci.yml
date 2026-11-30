@@ -62,7 +62,9 @@ jobs:
 
   darwin:
     name: test (darwin/arm64)
-    runs-on: macos-15
+    # Pushes run on our own Mac, whose label is compiler-gd-mac. Pull
+    # requests must not: they run code from anyone.
+    runs-on: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && 'compiler-gd-mac' || 'macos-15' }}
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v7
