@@ -1791,6 +1791,7 @@ FILE *open_memstream(char **bufp, size_t *sizep);
 	"stdlib.h": `#ifndef __CC_STDLIB_H
 #define __CC_STDLIB_H
 #include <stddef.h>
+#include <alloca.h>
 #define EXIT_SUCCESS 0
 #define EXIT_FAILURE 1
 #define RAND_MAX 2147483647

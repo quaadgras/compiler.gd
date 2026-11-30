@@ -630,8 +630,9 @@ func (p *parser) templateDecl() {
 		break
 	}
 	if classKey && p.peekAt(j+1).kind == tkIdent && p.isAt(j+2, "::") {
-		// A specialization of another namespace's: struct std::hash<T>.
-		// It is parsed as one that is declared there, at its name.
+		// A specialization of another namespace's, struct std::hash<T>,
+		// or a class's member template, defined outside it. It is
+		// parsed as one that is declared there, at its name.
 		in, k := p.sc, j+1
 		for in != nil && p.peekAt(k).kind == tkIdent && p.isAt(k+1, "::") {
 			var s *symbol
@@ -643,10 +644,13 @@ func (p *parser) templateDecl() {
 			in = nil
 			if s != nil && s.kind == symNamespace {
 				in = s.ns
+			} else if s != nil && s.kind == symTypedef && s.t.kind == kStruct && s.instOf == nil {
+				in = typeScope(s.t)
 			}
 			k += 2
 		}
-		if in != nil && p.peekAt(k).kind == tkIdent && p.isAt(k+1, "<") {
+		member := in != nil && in.kind == skClass && in.vars[p.peekAt(k).text] != nil && in.vars[p.peekAt(k).text].kind == symTemplate
+		if in != nil && p.peekAt(k).kind == tkIdent && (p.isAt(k+1, "<") || member) {
 			p.toks[p.pos+k-1] = p.toks[p.pos+j]
 			p.pos += k - 1
 			save := p.sc

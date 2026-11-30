@@ -7,6 +7,7 @@ package c23
 import (
 	"sync"
 	"sync/atomic"
+	"time"
 	"unsafe"
 )
 
@@ -79,6 +80,53 @@ type condWaiter struct {
 
 // Wait unlocks m, waits for Signal or Broadcast, and locks m again.
 func (c *CxxCond) Wait(m *CxxMutex) {
+	w := c.add()
+	m.Unlock()
+	<-w.ch
+	m.Lock()
+}
+
+// WaitFor is Wait for no longer than d. It reports whether it was woken.
+func (c *CxxCond) WaitFor(m *CxxMutex, d time.Duration) bool {
+	w := c.add()
+	m.Unlock()
+	woken := true
+	t := time.NewTimer(d)
+	select {
+	case <-w.ch:
+		t.Stop()
+	case <-t.C:
+		woken = !c.remove(w)
+	}
+	m.Lock()
+	return woken
+}
+
+// remove takes w out of the waiters. It reports whether it was one: if
+// not it has been woken.
+func (c *CxxCond) remove(w *condWaiter) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var prev *condWaiter
+	for o := c.head; o != nil; prev, o = o, o.next {
+		if o != w {
+			continue
+		}
+		if prev == nil {
+			c.head = w.next
+		} else {
+			prev.next = w.next
+		}
+		if c.tail == w {
+			c.tail = prev
+		}
+		return true
+	}
+	return false
+}
+
+// add makes a waiter, the last.
+func (c *CxxCond) add() *condWaiter {
 	w := &condWaiter{ch: make(chan struct{})}
 	c.mu.Lock()
 	if c.tail == nil {
@@ -88,9 +136,7 @@ func (c *CxxCond) Wait(m *CxxMutex) {
 	}
 	c.tail = w
 	c.mu.Unlock()
-	m.Unlock()
-	<-w.ch
-	m.Lock()
+	return w
 }
 
 // Signal wakes the waiter that has waited longest, if any.

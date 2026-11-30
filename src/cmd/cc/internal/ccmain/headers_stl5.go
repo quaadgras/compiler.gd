@@ -211,8 +211,10 @@ template <class... T> struct tuple_size<tuple<T...>> : integral_constant<size_t,
 template <class A, class B> struct tuple_size<pair<A, B>> : integral_constant<size_t, 2> {};
 template <class T> struct tuple_size<const T> : tuple_size<T> {};
 template <class T> inline constexpr size_t tuple_size_v = tuple_size<T>::value;
+struct __forward_tag {};
 template <> class tuple<> {
 public:
+	constexpr explicit tuple(__forward_tag) noexcept {}
 	constexpr tuple() noexcept {}
 };
 // (The last is no base of its own: it has no empty one.)
@@ -220,6 +222,7 @@ template <class H>
 class tuple<H> {
 public:
 	H __h;
+	constexpr tuple(__forward_tag, H h) : __h(static_cast<H &&>(h)) {}
 	constexpr tuple() : __h() {}
 	constexpr tuple(const H &h) : __h(h) {}
 	tuple(const tuple &) = default;
@@ -239,6 +242,7 @@ template <class H, class... R>
 class tuple<H, R...> : public tuple<R...> {
 public:
 	H __h;
+	constexpr tuple(__forward_tag, H h, R... r) : tuple<R...>(__forward_tag(), static_cast<R &&>(r)...), __h(static_cast<H &&>(h)) {}
 	constexpr tuple() : tuple<R...>(), __h() {}
 	constexpr tuple(const H &h, const R &...r) : tuple<R...>(r...), __h(h) {}
 	tuple(const tuple &) = default;
@@ -276,6 +280,7 @@ template <size_t I, class... T> constexpr typename __tuple_at<I, tuple<T...>>::t
 template <size_t I, class... T> constexpr const typename __tuple_at<I, tuple<T...>>::type &get(const tuple<T...> &t) noexcept { return static_cast<const typename __tuple_at<I, tuple<T...>>::__base &>(t).__h; }
 template <size_t I, class... T> constexpr typename __tuple_at<I, tuple<T...>>::type &&get(tuple<T...> &&t) noexcept { return static_cast<typename __tuple_at<I, tuple<T...>>::type &&>(static_cast<typename __tuple_at<I, tuple<T...>>::__base &>(t).__h); }
 template <class... T> constexpr tuple<decay_t<T>...> make_tuple(T &&...a) { return tuple<decay_t<T>...>(static_cast<T &&>(a)...); }
+template <class... T> constexpr tuple<T &&...> forward_as_tuple(T &&...a) noexcept { return tuple<T &&...>(__forward_tag(), static_cast<T &&>(a)...); }
 template <class... T> constexpr tuple<T &...> tie(T &...a) noexcept { return tuple<T &...>(a...); }
 inline constexpr bool operator==(const tuple<> &, const tuple<> &) { return true; }
 inline constexpr bool operator<(const tuple<> &, const tuple<> &) { return false; }
@@ -621,22 +626,22 @@ public:
 
 	editHeader("memory", "#define __CC_MEMORY\n", "#define __CC_MEMORY\n#include <tuple>\n")
 	editHeader("map", "#include <functional>\n", "#include <functional>\n#include <tuple>\n")
-	u := sysHeaders["utility"]
-	i = strings.LastIndex(u, "struct in_place_t")
-	sysHeaders["utility"] = u[:i] + `template <class T, T... I> struct integer_sequence {
-	typedef T value_type;
-	static constexpr size_t size() noexcept { return sizeof...(I); }
-};
-template <size_t... I> using index_sequence = integer_sequence<size_t, I...>;
-template <size_t N, size_t... I> struct __make_sequence : __make_sequence<N - 1, N - 1, I...> {};
-template <size_t... I> struct __make_sequence<0, I...> { typedef integer_sequence<size_t, I...> type; };
-template <size_t N> using make_index_sequence = typename __make_sequence<N>::type;
-template <class... T> using index_sequence_for = make_index_sequence<sizeof...(T)>;
-` + u[i:]
 	editHeader("utility", "#include <type_traits>\n", "#include <stddef.h>\n#include <type_traits>\n")
 	f := sysHeaders["functional"]
 	i = strings.LastIndex(f, "}\n#endif")
-	sysHeaders["functional"] = f[:i] + `template <int N> struct __placeholder {};
+	sysHeaders["functional"] = f[:i] + `template <class M, class O, class... A> decltype(auto) __invoke_member(M m, O &&o, A &&...a) {
+	if constexpr (is_pointer_v<decay_t<O>>)
+		return (o->*m)(static_cast<A &&>(a)...);
+	else
+		return (o.*m)(static_cast<A &&>(a)...);
+}
+template <class F, class... A> decltype(auto) invoke(F &&f, A &&...a) {
+	if constexpr (is_member_function_pointer_v<decay_t<F>>)
+		return std::__invoke_member(f, static_cast<A &&>(a)...);
+	else
+		return f(static_cast<A &&>(a)...);
+}
+template <int N> struct __placeholder {};
 namespace placeholders {
 inline constexpr __placeholder<1> _1{};
 inline constexpr __placeholder<2> _2{};
@@ -660,7 +665,7 @@ template <int N> struct __bound_arg<__placeholder<N>> {
 template <class F, class... A> class __bind {
 	F __f;
 	tuple<A...> __a;
-	template <size_t... I, class... C> decltype(auto) __call(integer_sequence<size_t, I...>, C &...c) { return __f(__bound_arg<A>::__get(std::get<I>(__a), c...)...); }
+	template <size_t... I, class... C> decltype(auto) __call(integer_sequence<size_t, I...>, C &...c) { return std::invoke(__f, __bound_arg<A>::__get(std::get<I>(__a), c...)...); }
 
 public:
 	__bind(const F &f, const A &...a) : __f(f), __a(a...) {}
@@ -852,4 +857,705 @@ template <class I, class T, class C> pair<I, I> equal_range(I first, I last, con
 	if !strings.Contains(sysHeaders["algorithm"], "#include <iterator>") {
 		editHeader("algorithm", "#include <utility>\n", "#include <utility>\n#include <iterator>\n")
 	}
+
+	sysHeaders["ratio"] = `#ifndef __CC_RATIO
+#define __CC_RATIO
+#include <stdint.h>
+namespace std {
+constexpr intmax_t __ratio_gcd(intmax_t a, intmax_t b) { return b == 0 ? a : __ratio_gcd(b, a % b); }
+template <intmax_t N, intmax_t D = 1> struct ratio {
+	static constexpr intmax_t num = N / __ratio_gcd(N, D);
+	static constexpr intmax_t den = D / __ratio_gcd(N, D);
+	typedef ratio<num, den> type;
+};
+typedef ratio<1, 1000000000> nano;
+typedef ratio<1, 1000000> micro;
+typedef ratio<1, 1000> milli;
+typedef ratio<1000, 1> kilo;
+typedef ratio<1000000, 1> mega;
+template <class A, class B> using ratio_divide = typename ratio<A::num * B::den, A::den * B::num>::type;
+template <class A, class B> using ratio_multiply = typename ratio<A::num * B::num, A::den * B::den>::type;
+}
+#endif
+`
+	sysHeaders["chrono"] = `#ifndef __CC_CHRONO
+#define __CC_CHRONO
+#include <stdint.h>
+#include <time.h>
+#include <ratio>
+#include <type_traits>
+namespace std {
+namespace chrono {
+template <class R, class P = ratio<1>> class duration;
+template <class D, class R, class P> constexpr D duration_cast(const duration<R, P> &d);
+template <class R, class P>
+class duration {
+	R __c;
+
+public:
+	typedef R rep;
+	typedef P period;
+	constexpr duration() : __c(0) {}
+	template <class R2, class = enable_if_t<is_arithmetic_v<R2>>> constexpr explicit duration(const R2 &c) : __c(static_cast<R>(c)) {}
+	template <class R2, class P2> constexpr duration(const duration<R2, P2> &d) : __c(duration_cast<duration>(d).count()) {}
+	constexpr R count() const { return __c; }
+	constexpr duration operator-() const { return duration(-__c); }
+	duration &operator+=(const duration &o) {
+		__c += o.__c;
+		return *this;
+	}
+	duration &operator-=(const duration &o) {
+		__c -= o.__c;
+		return *this;
+	}
+	duration &operator*=(const R &o) {
+		__c *= o;
+		return *this;
+	}
+	duration &operator/=(const R &o) {
+		__c /= o;
+		return *this;
+	}
+	static constexpr duration zero() { return duration(0); }
+};
+typedef duration<int64_t, nano> nanoseconds;
+typedef duration<int64_t, micro> microseconds;
+typedef duration<int64_t, milli> milliseconds;
+typedef duration<int64_t> seconds;
+typedef duration<int64_t, ratio<60>> minutes;
+typedef duration<int64_t, ratio<3600>> hours;
+template <class D, class R, class P> constexpr D duration_cast(const duration<R, P> &d) {
+	typedef ratio_divide<P, typename D::period> F;
+	if constexpr (is_floating_point_v<R> || is_floating_point_v<typename D::rep>)
+		return D(static_cast<typename D::rep>((double)d.count() * (double)F::num / (double)F::den));
+	else
+		return D(static_cast<typename D::rep>((int64_t)d.count() * F::num / F::den));
+}
+template <class R, class P> constexpr duration<R, P> operator+(const duration<R, P> &a, const duration<R, P> &b) { return duration<R, P>(a.count() + b.count()); }
+template <class R, class P> constexpr duration<R, P> operator-(const duration<R, P> &a, const duration<R, P> &b) { return duration<R, P>(a.count() - b.count()); }
+template <class R, class P> constexpr duration<R, P> operator*(const duration<R, P> &a, int64_t b) { return duration<R, P>(a.count() * b); }
+template <class R, class P> constexpr duration<R, P> operator/(const duration<R, P> &a, int64_t b) { return duration<R, P>(a.count() / b); }
+template <class R, class P, class R2, class P2> constexpr bool operator==(const duration<R, P> &a, const duration<R2, P2> &b) { return duration_cast<nanoseconds>(a).count() == duration_cast<nanoseconds>(b).count(); }
+template <class R, class P, class R2, class P2> constexpr bool operator!=(const duration<R, P> &a, const duration<R2, P2> &b) { return !(a == b); }
+template <class R, class P, class R2, class P2> constexpr bool operator<(const duration<R, P> &a, const duration<R2, P2> &b) { return duration_cast<nanoseconds>(a).count() < duration_cast<nanoseconds>(b).count(); }
+template <class R, class P, class R2, class P2> constexpr bool operator>(const duration<R, P> &a, const duration<R2, P2> &b) { return b < a; }
+template <class R, class P, class R2, class P2> constexpr bool operator<=(const duration<R, P> &a, const duration<R2, P2> &b) { return !(b < a); }
+template <class R, class P, class R2, class P2> constexpr bool operator>=(const duration<R, P> &a, const duration<R2, P2> &b) { return !(a < b); }
+template <class C, class D = typename C::duration>
+class time_point {
+	D __d;
+
+public:
+	typedef C clock;
+	typedef D duration;
+	typedef typename D::rep rep;
+	typedef typename D::period period;
+	constexpr time_point() : __d() {}
+	constexpr explicit time_point(const D &d) : __d(d) {}
+	constexpr D time_since_epoch() const { return __d; }
+	time_point &operator+=(const D &d) {
+		__d += d;
+		return *this;
+	}
+};
+template <class C, class D, class R, class P> constexpr time_point<C, D> operator+(const time_point<C, D> &t, const duration<R, P> &d) { return time_point<C, D>(t.time_since_epoch() + duration_cast<D>(d)); }
+template <class C, class D, class R, class P> constexpr time_point<C, D> operator-(const time_point<C, D> &t, const duration<R, P> &d) { return time_point<C, D>(t.time_since_epoch() - duration_cast<D>(d)); }
+template <class C, class D> constexpr D operator-(const time_point<C, D> &a, const time_point<C, D> &b) { return a.time_since_epoch() - b.time_since_epoch(); }
+template <class C, class D> constexpr bool operator<(const time_point<C, D> &a, const time_point<C, D> &b) { return a.time_since_epoch() < b.time_since_epoch(); }
+template <class C, class D> constexpr bool operator>(const time_point<C, D> &a, const time_point<C, D> &b) { return b < a; }
+template <class C, class D> constexpr bool operator<=(const time_point<C, D> &a, const time_point<C, D> &b) { return !(b < a); }
+template <class C, class D> constexpr bool operator>=(const time_point<C, D> &a, const time_point<C, D> &b) { return !(a < b); }
+template <class C, class D> constexpr bool operator==(const time_point<C, D> &a, const time_point<C, D> &b) { return a.time_since_epoch() == b.time_since_epoch(); }
+template <int Id>
+struct __clock {
+	typedef nanoseconds duration;
+	typedef duration::rep rep;
+	typedef duration::period period;
+	typedef chrono::time_point<__clock> time_point;
+	static constexpr bool is_steady = Id == CLOCK_MONOTONIC;
+	static time_point now() noexcept {
+		struct timespec t;
+		clock_gettime(Id, &t);
+		return time_point(duration((int64_t)t.tv_sec * 1000000000 + t.tv_nsec));
+	}
+	static time_t to_time_t(const time_point &t) { return (time_t)(t.time_since_epoch().count() / 1000000000); }
+};
+typedef __clock<CLOCK_REALTIME> system_clock;
+typedef __clock<CLOCK_MONOTONIC> steady_clock;
+typedef system_clock high_resolution_clock;
+}
+}
+#endif
+`
+
+	editHeader("ostream", "in = 1, out = 2,", "goodbit = 0, eofbit = 1, failbit = 2, badbit = 4, in = 1, out = 2,")
+	editHeader("ostream", "	bool good() const { return true; }\n	bool fail() const { return false; }\n	explicit operator bool() const { return true; }\n", `	bool good() const { return !__failed; }
+	bool bad() const { return false; }
+	bool fail() const { return __failed; }
+	explicit operator bool() const { return !__failed; }
+	bool operator!() const { return __failed; }
+	void clear() { __failed = false; }
+	void imbue(const locale &) {}
+`)
+	editHeader("ostream", "	FILE *__f;\n", "	FILE *__f;\n	bool __failed = false;\n")
+	editHeader("ostream", "namespace std {\nclass ios_base {", "#include <locale>\nnamespace std {\nclass ios_base {")
+	editHeader("ostream", "typedef basic_ostream<char> ostream;\n", "typedef basic_ostream<char> ostream;\ntypedef ios_base ios;\n")
+	// There is one locale, C's.
+	sysHeaders["locale"] = `#ifndef __CC_LOCALE
+#define __CC_LOCALE
+#include <ctype.h>
+namespace std {
+class locale {
+public:
+	locale() {}
+	explicit locale(const char *) {}
+	static const locale &classic() {
+		static locale l;
+		return l;
+	}
+};
+template <class C> bool isspace(C c, const locale &) { return ::isspace((unsigned char)c) != 0; }
+template <class C> bool isdigit(C c, const locale &) { return ::isdigit((unsigned char)c) != 0; }
+template <class C> bool isalpha(C c, const locale &) { return ::isalpha((unsigned char)c) != 0; }
+template <class C> bool isalnum(C c, const locale &) { return ::isalnum((unsigned char)c) != 0; }
+template <class C> C tolower(C c, const locale &) { return (C)::tolower((unsigned char)c); }
+template <class C> C toupper(C c, const locale &) { return (C)::toupper((unsigned char)c); }
+}
+#endif
+`
+	// An input stream reads a string, or a file that is read whole.
+	sysHeaders["istream"] = `#ifndef __CC_ISTREAM
+#define __CC_ISTREAM
+#include <stdlib.h>
+#include <ctype.h>
+#include <errno.h>
+#include <string>
+#include <ostream>
+namespace std {
+template <class C, class Tr = char_traits<C>>
+class basic_istream : public ios_base {
+protected:
+	basic_string<C> __in;
+	size_t __pos;
+	int __state;
+	long __count;
+	void __space() {
+		while (__pos < __in.size() && ::isspace((unsigned char)__in[__pos]))
+			__pos++;
+	}
+	template <class F> void __parse(F f) {
+		if (__state != 0) {
+			__state |= failbit;
+			return;
+		}
+		__space();
+		const char *s = __in.c_str() + __pos;
+		char *e = nullptr;
+		errno = 0;
+		f(s, &e);
+		if (e == s)
+			__state |= failbit;
+		__pos += e - s;
+		if (__pos >= __in.size())
+			__state |= eofbit;
+	}
+	template <class I> void __integer(I &v) {
+		int base = (__flags & hex) ? 16 : (__flags & oct) ? 8 : 10;
+		__parse([&](const char *s, char **e) {
+			if ((I)-1 < (I)0)
+				v = (I)strtoll(s, e, base);
+			else
+				v = (I)strtoull(s, e, base);
+		});
+	}
+
+public:
+	typedef C char_type;
+	basic_istream() : __pos(0), __state(0), __count(0) {}
+	virtual ~basic_istream() {}
+	bool good() const { return __state == 0; }
+	bool eof() const { return (__state & eofbit) != 0; }
+	bool fail() const { return (__state & (failbit | badbit)) != 0; }
+	bool bad() const { return (__state & badbit) != 0; }
+	explicit operator bool() const { return !fail(); }
+	bool operator!() const { return fail(); }
+	int rdstate() const { return __state; }
+	void clear(int s = 0) { __state = s; }
+	void setstate(int s) { __state |= s; }
+	void imbue(const locale &) {}
+	long gcount() const { return __count; }
+	int peek() { return __pos < __in.size() ? (unsigned char)__in[__pos] : -1; }
+	int get() {
+		if (__pos < __in.size()) {
+			__count = 1;
+			return (unsigned char)__in[__pos++];
+		}
+		__count = 0;
+		__state |= eofbit | failbit;
+		return -1;
+	}
+	basic_istream &get(C &c) {
+		int v = get();
+		if (v >= 0)
+			c = (C)v;
+		return *this;
+	}
+	basic_istream &unget() {
+		if (__pos > 0)
+			__pos--;
+		return *this;
+	}
+	basic_istream &read(C *p, long n) {
+		long have = (long)(__in.size() - __pos);
+		__count = n < have ? n : have;
+		for (long i = 0; i < __count; i++)
+			p[i] = __in[__pos++];
+		if (__count < n)
+			__state |= eofbit | failbit;
+		return *this;
+	}
+	basic_istream &seekg(long pos) {
+		__pos = (size_t)pos;
+		__state &= ~eofbit;
+		return *this;
+	}
+	basic_istream &seekg(long off, seekdir dir) { return seekg((dir == beg ? 0 : dir == cur ? (long)__pos : (long)__in.size()) + off); }
+	long tellg() const { return (long)__pos; }
+	basic_istream &operator>>(basic_istream &(*f)(basic_istream &)) { return f(*this); }
+	basic_istream &operator>>(ios_base &(*f)(ios_base &)) {
+		f(*this);
+		return *this;
+	}
+	basic_istream &operator>>(double &v) {
+		__parse([&](const char *s, char **e) { v = strtod(s, e); });
+		if (errno == ERANGE)
+			__state |= failbit;
+		return *this;
+	}
+	basic_istream &operator>>(float &v) {
+		__parse([&](const char *s, char **e) { v = strtof(s, e); });
+		if (errno == ERANGE)
+			__state |= failbit;
+		return *this;
+	}
+	basic_istream &operator>>(short &v) {
+		__integer(v);
+		return *this;
+	}
+	basic_istream &operator>>(unsigned short &v) {
+		__integer(v);
+		return *this;
+	}
+	basic_istream &operator>>(int &v) {
+		__integer(v);
+		return *this;
+	}
+	basic_istream &operator>>(unsigned &v) {
+		__integer(v);
+		return *this;
+	}
+	basic_istream &operator>>(long &v) {
+		__integer(v);
+		return *this;
+	}
+	basic_istream &operator>>(unsigned long &v) {
+		__integer(v);
+		return *this;
+	}
+	basic_istream &operator>>(long long &v) {
+		__integer(v);
+		return *this;
+	}
+	basic_istream &operator>>(unsigned long long &v) {
+		__integer(v);
+		return *this;
+	}
+	basic_istream &operator>>(C &c) {
+		__space();
+		return get(c);
+	}
+	basic_istream &operator>>(basic_string<C> &s) {
+		__space();
+		s.clear();
+		while (__pos < __in.size() && !::isspace((unsigned char)__in[__pos]))
+			s.push_back(__in[__pos++]);
+		if (__pos >= __in.size())
+			__state |= eofbit;
+		if (s.empty())
+			__state |= failbit;
+		return *this;
+	}
+	basic_istream &__line(basic_string<C> &s, C delim) {
+		s.clear();
+		if (__pos >= __in.size()) {
+			__state |= eofbit | failbit;
+			return *this;
+		}
+		while (__pos < __in.size()) {
+			C c = __in[__pos++];
+			if (c == delim)
+				return *this;
+			s.push_back(c);
+		}
+		__state |= eofbit;
+		return *this;
+	}
+};
+typedef basic_istream<char> istream;
+inline istream &getline(istream &is, string &s, char delim = '\n') { return is.__line(s, delim); }
+inline istream &ws(istream &is) {
+	while (is.peek() >= 0 && ::isspace(is.peek()))
+		is.get();
+	return is;
+}
+}
+#endif
+`
+	editHeader("iosfwd", "typedef basic_ostream<char> ostream;\n", `typedef basic_ostream<char> ostream;
+template <class C, class Tr> class basic_istream;
+typedef basic_istream<char, char_traits<char>> istream;
+`)
+	editHeader("istream", "template <class C, class Tr = char_traits<C>>\nclass basic_istream", "template <class C, class Tr>\nclass basic_istream")
+	editHeader("istream", "typedef basic_istream<char> istream;\n", "")
+	sysHeaders["sstream"] = `#ifndef __CC_SSTREAM
+#define __CC_SSTREAM
+#include <ostream>
+#include <istream>
+namespace std {
+template <class C, class Tr = char_traits<C>, class A = allocator<C>>
+class basic_ostringstream : public basic_ostream<C, Tr> {
+	basic_string<C> __buf;
+	typedef basic_string<C, Tr, A> __string;
+
+public:
+	basic_ostringstream() { this->__str = &__buf; }
+	explicit basic_ostringstream(const __string &s) : __buf(s.data(), s.size()) { this->__str = &__buf; }
+	basic_ostringstream(const basic_ostringstream &) = delete;
+	__string str() const { return __string(__buf.data(), __buf.size()); }
+	void str(const __string &s) { __buf.assign(s.data(), s.size()); }
+};
+template <class C, class Tr = char_traits<C>, class A = allocator<C>>
+class basic_istringstream : public basic_istream<C, Tr> {
+	typedef basic_string<C, Tr, A> __string;
+
+public:
+	basic_istringstream() {}
+	explicit basic_istringstream(const __string &s) { str(s); }
+	__string str() const { return __string(this->__in.data(), this->__in.size()); }
+	void str(const __string &s) {
+		this->__in.assign(s.data(), s.size());
+		this->__pos = 0;
+	}
+};
+// One that is written and read: what is written goes to the end of the
+// string that is read. (It is no ostream itself, but converts to one.)
+template <class C, class Tr = char_traits<C>, class A = allocator<C>>
+class basic_stringstream : public basic_istream<C, Tr> {
+	class __out : public basic_ostream<C, Tr> {
+	public:
+		explicit __out(basic_string<C> *s) { this->__str = s; }
+	};
+	__out __o;
+	typedef basic_string<C, Tr, A> __string;
+
+public:
+	basic_stringstream() : __o(&this->__in) {}
+	explicit basic_stringstream(int) : __o(&this->__in) {}
+	explicit basic_stringstream(const __string &s) : __o(&this->__in) { str(s); }
+	basic_stringstream(const basic_stringstream &) = delete;
+	operator basic_ostream<C, Tr> &() { return __o; }
+	__string str() const { return __string(this->__in.data(), this->__in.size()); }
+	void str(const __string &s) {
+		this->__in.assign(s.data(), s.size());
+		this->__pos = 0;
+	}
+	basic_stringstream &write(const C *s, long n) {
+		__o.write(s, n);
+		return *this;
+	}
+	basic_stringstream &put(C c) {
+		__o.put(c);
+		return *this;
+	}
+	basic_stringstream &flush() { return *this; }
+	long tellp() const { return (long)this->__in.size(); }
+	using basic_istream<C, Tr>::precision;
+	int precision(int n) { return __o.precision(n); }
+	basic_stringstream &operator<<(basic_ostream<C, Tr> &(*f)(basic_ostream<C, Tr> &)) {
+		f(__o);
+		return *this;
+	}
+	basic_stringstream &operator<<(ios_base &(*f)(ios_base &)) {
+		f(__o);
+		return *this;
+	}
+	template <class T> basic_stringstream &operator<<(const T &v) {
+		__o << v;
+		return *this;
+	}
+};
+typedef basic_ostringstream<char> ostringstream;
+typedef basic_stringstream<char> stringstream;
+typedef basic_istringstream<char> istringstream;
+}
+#endif
+`
+	sysHeaders["fstream"] = `#ifndef __CC_FSTREAM
+#define __CC_FSTREAM
+#include <stdio.h>
+#include <ostream>
+#include <istream>
+namespace std {
+class ofstream : public ostream {
+public:
+	ofstream() {}
+	explicit ofstream(const char *name, ios_base::openmode m = ios_base::out) { open(name, m); }
+	explicit ofstream(const string &name, ios_base::openmode m = ios_base::out) { open(name.c_str(), m); }
+	~ofstream() { close(); }
+	void open(const char *name, ios_base::openmode m = ios_base::out) {
+		close();
+		__f = fopen(name, (m & ios_base::app) ? "ab" : "wb");
+		__failed = __f == nullptr;
+	}
+	void open(const string &name, ios_base::openmode m = ios_base::out) { open(name.c_str(), m); }
+	bool is_open() const { return __f != nullptr; }
+	void close() {
+		if (__f)
+			fclose(__f);
+		__f = nullptr;
+	}
+};
+class ifstream : public istream {
+	bool __open = false;
+
+public:
+	ifstream() {}
+	explicit ifstream(const char *name, ios_base::openmode m = ios_base::in) { open(name, m); }
+	explicit ifstream(const string &name, ios_base::openmode m = ios_base::in) { open(name.c_str(), m); }
+	void open(const char *name, ios_base::openmode = ios_base::in) {
+		__in.clear();
+		__pos = 0;
+		FILE *f = fopen(name, "rb");
+		__open = f != nullptr;
+		if (!f) {
+			__state |= failbit;
+			return;
+		}
+		char b[4096];
+		for (size_t n; (n = fread(b, 1, sizeof b, f)) > 0;)
+			__in.append(b, n);
+		fclose(f);
+	}
+	void open(const string &name, ios_base::openmode m = ios_base::in) { open(name.c_str(), m); }
+	bool is_open() const { return __open; }
+	void close() { __open = false; }
+};
+}
+#endif
+`
+
+	// The unordered containers with equal keys, which are in the list in
+	// the order they came.
+	um := sysHeaders["unordered_map"]
+	b, end = strings.Index(um, "template <class K, class T, class H"), strings.LastIndex(um, "}\n#endif")
+	mu := strings.ReplaceAll(um[b:end], "unordered_map", "unordered_multimap")
+	ib = strings.Index(mu, "	T &operator[]")
+	ie = strings.Index(mu, "	using __base::erase;")
+	mu = mu[:ib] + `	iterator insert(const value_type &v) { return emplace(v); }
+	template <class I> void insert(I first, I last) {
+		for (; first != last; ++first)
+			emplace(*first);
+	}
+	template <class... Args> iterator emplace(Args &&...args) {
+		__node *n = this->__alloc();
+		new ((void *)&n->__v) value_type(static_cast<Args &&>(args)...);
+		n->__h = H()(n->__v.first);
+		this->__link_equal(n);
+		return iterator(n);
+	}
+	__node *__first(const K &k) const {
+		__node *n = this->__find(k);
+		while (n && n->__prev && E()(n->__prev->__v.first, k))
+			n = n->__prev;
+		return n;
+	}
+	pair<iterator, iterator> equal_range(const K &k) {
+		__node *n = __first(k), *e = n;
+		while (e && E()(e->__v.first, k))
+			e = e->__next;
+		return pair<iterator, iterator>(iterator(n), iterator(e));
+	}
+	pair<const_iterator, const_iterator> equal_range(const K &k) const {
+		__node *n = __first(k), *e = n;
+		while (e && E()(e->__v.first, k))
+			e = e->__next;
+		return pair<const_iterator, const_iterator>(const_iterator(n), const_iterator(e));
+	}
+	size_t count(const K &k) const {
+		size_t c = 0;
+		for (__node *n = __first(k); n && E()(n->__v.first, k); n = n->__next)
+			c++;
+		return c;
+	}
+` + mu[ie:]
+	mu = strings.Replace(mu, "	using __base::erase;", "	size_t erase(const K &k) {\n		size_t c = 0;\n		for (__node *n; (n = this->__find(k)) != nullptr; c++)\n			this->__erase(n);\n		return c;\n	}", 1)
+	sysHeaders["unordered_map"] = um[:end] + mu + um[end:]
+	// A node after the ones with its key, if there are any: they are
+	// together in the list. (Which of them is found first is not said.)
+	editHeader("__go_map", "	static __node *__alloc() { return (__node *)::operator new(sizeof(__node)); }\n	void __drop(__node *n) {\n		n->__v.~V();\n		::operator delete(n);\n	}\n\npublic:\n	template <class R>\n	class __iter {\n	public:\n		__node *__p;\n		typedef forward_iterator_tag", `	void __link_equal(__node *n) {
+		__node *f = __find(GetKey()(n->__v));
+		if (!f) {
+			__link(n);
+			return;
+		}
+		while (f->__next && E()(GetKey()(f->__next->__v), GetKey()(n->__v)))
+			f = f->__next;
+		__link(n);
+		if (__tail == f->__next)
+			return;
+		n->__prev->__next = nullptr;
+		__tail = n->__prev;
+		n->__prev = f;
+		n->__next = f->__next;
+		f->__next->__prev = n;
+		f->__next = n;
+	}
+	static __node *__alloc() { return (__node *)::operator new(sizeof(__node)); }
+	void __drop(__node *n) {
+		n->__v.~V();
+		::operator delete(n);
+	}
+
+public:
+	template <class R>
+	class __iter {
+	public:
+		__node *__p;
+		typedef forward_iterator_tag`)
+	editHeader("random", "#include <limits>\n", "#include <limits>\n#include <string>\n")
+
+	sysHeaders["sys/prctl.h"] = `#ifndef __CC_SYS_PRCTL_H
+#define __CC_SYS_PRCTL_H
+#include <errno.h>
+#define PR_SET_NAME 15
+#define PR_GET_NAME 16
+#ifdef __cplusplus
+extern "C" {
+#endif
+// A thread is a goroutine: it has no name.
+static inline int prctl(int op, ...) {
+	if (op == PR_SET_NAME)
+		return 0;
+	errno = EINVAL;
+	return -1;
+}
+#ifdef __cplusplus
+}
+#endif
+#endif
+`
+
+	editHeader("ostream", "	typedef int openmode;\n", "	typedef int openmode;\n	enum seekdir { beg, cur, end };\n	typedef int iostate;\n")
+	editHeader("ostream", "namespace std {\nclass ios_base {", "namespace std {\ntypedef long streamoff;\ntypedef long streampos;\ntypedef long streamsize;\nclass ios_base {")
+	// What is a string_view, or converts to one: another kind of string.
+	const svArg = "template <class S, class = enable_if_t<is_convertible_v<const S &, basic_string_view<C, Tr>> && !is_convertible_v<const S &, const C *>>> "
+	editHeader("string", "	basic_string &operator=(C c) {", "	"+svArg+`basic_string &operator=(const S &o) {
+		basic_string_view<C, Tr> v = o;
+		basic_string t(v.data(), v.size());
+		__go_SliceSwap(&__s, &t.__s);
+		return *this;
+	}
+	`+svArg+`basic_string &operator+=(const S &o) {
+		basic_string_view<C, Tr> v = o;
+		__add(v.data(), v.size());
+		return *this;
+	}
+	`+svArg+`basic_string &append(const S &o) { return *this += o; }
+	`+svArg+`size_t find(const S &o, size_t pos = 0) const {
+		basic_string_view<C, Tr> v = o;
+		return basic_string_view<C, Tr>(*this).find(v, pos);
+	}
+	`+svArg+`basic_string &replace(size_t pos, size_t n, const S &o) {
+		basic_string_view<C, Tr> v = o;
+		return replace(pos, n, v.data(), v.size());
+	}
+	basic_string &operator=(C c) {`)
+
+	// pair's members made in place, of tuples' elements.
+	editHeader("utility", "template <class T1, class T2>\nstruct pair {", `struct piecewise_construct_t { explicit piecewise_construct_t() = default; };
+inline constexpr piecewise_construct_t piecewise_construct{};
+template <class T, T... I> struct integer_sequence {
+	typedef T value_type;
+	static constexpr size_t size() noexcept { return sizeof...(I); }
+};
+template <size_t... I> using index_sequence = integer_sequence<size_t, I...>;
+template <size_t N, size_t... I> struct __make_sequence : __make_sequence<N - 1, N - 1, I...> {};
+template <size_t... I> struct __make_sequence<0, I...> { typedef integer_sequence<size_t, I...> type; };
+template <size_t N> using make_index_sequence = typename __make_sequence<N>::type;
+template <class... T> using index_sequence_for = make_index_sequence<sizeof...(T)>;
+template <class... T> class tuple;
+template <class T1, class T2>
+struct pair {
+	template <class... A, class... B> pair(piecewise_construct_t, tuple<A...> a, tuple<B...> b) : pair(a, b, make_index_sequence<sizeof...(A)>(), make_index_sequence<sizeof...(B)>()) {}
+	template <class... A, class... B, size_t... I, size_t... J> pair(tuple<A...> &a, tuple<B...> &b, integer_sequence<size_t, I...>, integer_sequence<size_t, J...>) : first(static_cast<A &&>(std::get<I>(a))...), second(static_cast<B &&>(std::get<J>(b))...) {}`)
+
+	// An intptr_t may be a pointer: an atomic one is kept as a void *.
+	var caps strings.Builder
+	for _, t := range []string{"intptr_t", "uintptr_t"} {
+		fmt.Fprintf(&caps, `template <>
+struct atomic<%[1]s> {
+	typedef %[1]s value_type;
+	void *__v;
+	atomic() noexcept = default;
+	atomic(%[1]s v) noexcept : __v((void *)v) {}
+	atomic(const atomic &) = delete;
+	atomic &operator=(const atomic &) = delete;
+	static constexpr bool is_always_lock_free = true;
+	bool is_lock_free() const noexcept { return true; }
+	%[1]s load(memory_order = memory_order_seq_cst) const noexcept { return (%[1]s)__cc_atomic_load(const_cast<void **>(&__v)); }
+	void store(%[1]s v, memory_order = memory_order_seq_cst) noexcept { __cc_atomic_store(&__v, (void *)v); }
+	%[1]s exchange(%[1]s v, memory_order = memory_order_seq_cst) noexcept { return (%[1]s)__cc_atomic_fetch(&__v, '=', (void *)v); }
+	bool compare_exchange_strong(%[1]s &e, %[1]s d, memory_order = memory_order_seq_cst, memory_order = memory_order_seq_cst) noexcept {
+		void *x = (void *)e;
+		bool r = __cc_atomic_cmpxchg(&__v, &x, (void *)d);
+		e = (%[1]s)x;
+		return r;
+	}
+	bool compare_exchange_weak(%[1]s &e, %[1]s d, memory_order = memory_order_seq_cst, memory_order = memory_order_seq_cst) noexcept { return compare_exchange_strong(e, d); }
+`, t)
+		for _, o := range []struct{ name, op string }{{"add", "+"}, {"sub", "-"}, {"and", "&"}, {"or", "|"}, {"xor", "^"}} {
+			fmt.Fprintf(&caps, `	%[1]s fetch_%[2]s(%[1]s v, memory_order = memory_order_seq_cst) noexcept {
+		%[1]s o = load();
+		while (!compare_exchange_strong(o, o %[3]s v)) {
+		}
+		return o;
+	}
+	%[1]s operator%[3]s=(%[1]s v) noexcept { return fetch_%[2]s(v) %[3]s v; }
+`, t, o.name, o.op)
+		}
+		fmt.Fprintf(&caps, `	operator %[1]s() const noexcept { return load(); }
+	%[1]s operator=(%[1]s v) noexcept {
+		store(v);
+		return v;
+	}
+	%[1]s operator++() noexcept { return fetch_add(1) + 1; }
+	%[1]s operator++(int) noexcept { return fetch_add(1); }
+	%[1]s operator--() noexcept { return fetch_sub(1) - 1; }
+	%[1]s operator--(int) noexcept { return fetch_sub(1); }
+};
+`, t)
+	}
+	at0 := sysHeaders["atomic"]
+	i = strings.Index(at0, "typedef atomic<intptr_t>")
+	sysHeaders["atomic"] = at0[:i] + caps.String() + at0[i:]
+	st := sysHeaders["string"]
+	i = strings.LastIndex(st, "}\n#endif")
+	sysHeaders["string"] = st[:i] + `template <class C, class Tr, class A> bool operator==(const basic_string<C, Tr, A> &a, basic_string_view<C, Tr> b) { return basic_string_view<C, Tr>(a.data(), a.size()).compare(b) == 0; }
+template <class C, class Tr, class A> bool operator==(basic_string_view<C, Tr> a, const basic_string<C, Tr, A> &b) { return a.compare(basic_string_view<C, Tr>(b.data(), b.size())) == 0; }
+template <class C, class Tr, class A> bool operator!=(const basic_string<C, Tr, A> &a, basic_string_view<C, Tr> b) { return !(a == b); }
+template <class C, class Tr, class A> bool operator!=(basic_string_view<C, Tr> a, const basic_string<C, Tr, A> &b) { return !(a == b); }
+template <class C, class Tr> bool operator==(basic_string_view<C, Tr> a, const C *b) { return a.compare(basic_string_view<C, Tr>(b)) == 0; }
+template <class C, class Tr> bool operator!=(basic_string_view<C, Tr> a, const C *b) { return a.compare(basic_string_view<C, Tr>(b)) != 0; }
+template <class C, class Tr> bool operator==(const C *a, basic_string_view<C, Tr> b) { return b == a; }
+` + st[i:]
 }

@@ -415,6 +415,9 @@ func (p *parser) memberPointerAccess(x expr, arrow bool, at pos) expr {
 		x = p.materializePR(pr)
 	}
 	if arrow {
+		if c := p.classTo(x, func(t *ctype) bool { return t.isPtr() && !t.isRef() }, at); c != nil {
+			x = c
+		}
 		b := p.rvalue(x)
 		if !b.ty().isPtr() {
 			p.errorAt(at, "invalid type argument of ->* (have %s)", b.ty())

@@ -4,7 +4,10 @@
 
 package cxx
 
-import "internal/c23"
+import (
+	"internal/c23"
+	"time"
+)
 
 // The functions of <mutex> and <condition_variable>, on the Go values
 // that std::mutex, std::recursive_mutex and std::condition_variable
@@ -23,5 +26,8 @@ func RecursiveMutexUnlock(m *c23.CxxRecursiveMutex)           { m.Unlock() }
 
 func CondInit(c *c23.CxxCond)                  { *c = c23.CxxCond{} }
 func CondWait(c *c23.CxxCond, m *c23.CxxMutex) { c.Wait(m) }
-func CondSignal(c *c23.CxxCond)                { c.Signal() }
-func CondBroadcast(c *c23.CxxCond)             { c.Broadcast() }
+func CondWaitFor(c *c23.CxxCond, m *c23.CxxMutex, ns c23.Long) c23.Bool {
+	return c23.Bool(c23.B2I(c.WaitFor(m, time.Duration(ns))))
+}
+func CondSignal(c *c23.CxxCond)    { c.Signal() }
+func CondBroadcast(c *c23.CxxCond) { c.Broadcast() }

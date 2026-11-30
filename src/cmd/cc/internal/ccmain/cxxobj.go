@@ -241,6 +241,57 @@ func soleList(args []expr) (*initList, bool) {
 	return l, ok
 }
 
+// associated reports whether the class r is one of those of the operands
+// xs: their own, their bases and the classes that they are members of,
+// and those of their template arguments.
+func associated(r *record, xs []expr) bool {
+	var of func(t *ctype, depth int) bool
+	of = func(t *ctype, depth int) bool {
+		for t != nil && (t.kind == kPtr || t.kind == kArray) {
+			t = t.elem
+		}
+		if t == nil || depth > 8 {
+			return false
+		}
+		sc := (*scope)(nil)
+		switch {
+		case t.kind == kStruct:
+			if t.rec == r {
+				return true
+			}
+			if ci := classOf(t); ci != nil {
+				for _, b := range ci.bases {
+					if of(b.t, depth+1) {
+						return true
+					}
+				}
+			}
+			if t.rec.inst != nil {
+				for _, a := range flatArgs(t.rec.inst.args) {
+					if a.t != nil && of(a.t, depth+1) {
+						return true
+					}
+				}
+			}
+			sc = t.rec.sc
+		case t.enum != nil:
+			sc = t.enum.sc
+		}
+		for ; sc != nil && sc.kind != skNamespace; sc = sc.parent {
+			if sc.kind == skClass && sc.rec == r {
+				return true
+			}
+		}
+		return false
+	}
+	for _, x := range xs {
+		if of(x.ty(), 0) {
+			return true
+		}
+	}
+	return false
+}
+
 // construct is a prvalue of the class t, made of args: T(args).
 func (p *parser) construct(t *ctype, args []expr, at pos, explicit bool) expr {
 	t = t.unqual()
@@ -369,6 +420,44 @@ func (p *parser) fullExpr(mark int, e expr) expr {
 	p.stmtExprs++ // as a statement expression's
 	p.stmtExprs--
 	return &stmtExpr{node{t.unqual(), at}, &block{list: list}, last}
+}
+
+// condLvalues are the operands x and y of ?:, if both are lvalues of
+// classes of which one is the other, or its base: lvalues of that one,
+// with the qualifiers of both. Nothing is copied.
+func (p *parser) condLvalues(x, y expr, at pos) (expr, expr) {
+	xt, yt := x.ty(), y.ty()
+	if xt.kind != kStruct || yt.kind != kStruct || isPMF(xt) || isPMF(yt) {
+		return x, y
+	}
+	for _, e := range []expr{x, y} {
+		switch e.(type) {
+		case *initList, *classPR:
+			return x, y
+		}
+	}
+	if !p.isLvalueCxx(x) || !p.isLvalueCxx(y) {
+		return x, y
+	}
+	p.complete(xt)
+	p.complete(yt)
+	as := func(e expr, t *ctype) expr {
+		if sameType(e.ty(), t) {
+			return e
+		}
+		return &deref{node{t, at}, &cast{node{ptrTo(t), at}, p.addressOf(p.baseObject(e, t.unqual(), at), at)}}
+	}
+	switch {
+	case xt.rec == yt.rec || isBaseOf(xt, yt) && xt.q|yt.q == xt.q:
+		t := xt.unqual().qualified(xt.q | yt.q)
+		if xt.rec == yt.rec && t.q != xt.q && t.q != yt.q {
+			return x, y
+		}
+		return as(x, t), as(y, t)
+	case isBaseOf(yt, xt) && xt.q|yt.q == yt.q:
+		return as(x, yt), as(y, yt)
+	}
+	return x, y
 }
 
 // classCond is c ? x : y where the result is a class prvalue: the
@@ -716,6 +805,12 @@ func countSet(set []bool) int {
 // can be.
 func (p *parser) convertClass(e expr, t *ctype, at pos) expr {
 	p.complete(e.ty())
+	if pr, ok := e.(*classPR); ok && !t.isRef() && t.kind != kStruct {
+		// std::is_class<T>(): the value, which is a constant.
+		if c := integralConstant(pr.t); c != nil {
+			return &intConst{node{c.vt, at}, c.v}
+		}
+	}
 	best, bestRank := (*symbol)(nil), rkNone
 	oq := e.ty().q
 	target := t
@@ -751,6 +846,57 @@ func (p *parser) convertClass(e expr, t *ctype, at pos) expr {
 		e = p.materializePR(pr)
 	}
 	return p.callFunc(best, e, nil, at)
+}
+
+// classTo is the object e of a class converted to the type that ok says
+// yes to, of those that its conversion functions give: nil if e is no
+// class's object, or none does.
+func (p *parser) classTo(e expr, ok func(*ctype) bool, at pos) expr {
+	if e.ty().kind != kStruct {
+		return nil
+	}
+	p.complete(e.ty())
+	var find func(t *ctype, depth int) *ctype
+	find = func(t *ctype, depth int) *ctype {
+		ci := classOf(t)
+		if ci == nil || depth > 8 {
+			return nil
+		}
+		for _, m := range ci.methods {
+			if m.tmpl == nil && m.t.fn.conv != nil && !m.explicit && ok(m.t.fn.conv) {
+				return m.t.fn.conv
+			}
+		}
+		for _, b := range ci.bases {
+			if t := find(b.t, depth+1); t != nil {
+				return t
+			}
+		}
+		return nil
+	}
+	t := find(e.ty(), 0)
+	if t == nil {
+		return nil
+	}
+	return p.convertClass(e, t, at)
+}
+
+// integralConstant is the value of the std::integral_constant that the
+// class t is, or is derived from: nil if it is neither.
+func integralConstant(t *ctype) *targ {
+	for depth := 0; t != nil && t.kind == kStruct && depth < 8; depth++ {
+		if in := t.rec.inst; in != nil && in.tmpl.name == "integral_constant" && inStd(in.tmpl) && len(in.args) == 2 && in.args[1].isVal && !in.args[1].dep {
+			a := in.args[1]
+			a.vt = in.args[0].t
+			return &a
+		}
+		ci := classOf(t)
+		if ci == nil || len(ci.bases) != 1 || len(t.rec.fields) > 1 {
+			return nil
+		}
+		t = ci.bases[0].t
+	}
+	return nil
 }
 
 // classConvRank ranks the conversion of a (of value type vt) to pt,
@@ -891,10 +1037,14 @@ func (p *parser) overloaded(op string, xs []expr, at pos) expr {
 	members, others := p.operatorSets(name, xs)
 	var cands []candidate
 	for _, s := range members {
-		if s.t.fn.recv == nil {
+		if s.tmpl == nil && s.t.fn.recv == nil {
 			continue
 		}
 		if c, ok := p.viable(s, xs[0], xs[1:]); ok {
+			s := c.sym // of a member template, its instance
+			if s.t.fn.recv == nil {
+				continue
+			}
 			if ot := xs[0].ty(); ot.kind == kStruct && s.t.fn.recv.elem.kind == kStruct && ot.rec != s.t.fn.recv.elem.rec && len(c.ranks) > 0 && c.ranks[0] < rkConv {
 				// A base's operator: the object is converted to the
 				// base, as it is for a function that is no member
@@ -905,6 +1055,9 @@ func (p *parser) overloaded(op string, xs []expr, at pos) expr {
 		}
 	}
 	for _, s := range others {
+		if s.friendOf != nil && !associated(s.friendOf, xs) {
+			continue
+		}
 		if c, ok := p.viable(s, nil, xs); ok {
 			c.ranks = c.ranks[1:]
 			cands = append(cands, c)
@@ -915,12 +1068,18 @@ func (p *parser) overloaded(op string, xs []expr, at pos) expr {
 	}
 	best := cands[0]
 	for _, c := range cands[1:] {
-		if better(c, best) {
+		if better(c, best) || !better(best, c) && best.tmpl && (!c.tmpl || p.moreSpecialized(c.from, best.from)) {
 			best = c
 		}
 	}
 	for _, c := range cands {
 		if c.sym != best.sym && !better(best, c) {
+			if c.tmpl && !best.tmpl {
+				continue // a function that is not a template's is better
+			}
+			if c.tmpl && best.tmpl && p.moreSpecialized(best.from, c.from) {
+				continue
+			}
 			p.errorAt(at, "use of overloaded %s is ambiguous:\n\t%s:%d: %s\n\t%s:%d: %s", name,
 				best.sym.p.file, best.sym.p.line, best.sym.t, c.sym.p.file, c.sym.p.line, c.sym.t)
 		}
@@ -1098,7 +1257,11 @@ func (p *parser) newExpr(at pos) expr {
 	}
 	var count expr
 	if !paren && p.accept("[") {
-		count = p.convert(p.rvalue(p.expr()), tULong)
+		n := p.expr()
+		if c := p.classTo(n, (*ctype).isInteger, at); c != nil {
+			n = c
+		}
+		count = p.convert(p.rvalue(n), tULong)
 		p.expect("]")
 		for p.accept("[") {
 			n := p.constInt(p.conditional())

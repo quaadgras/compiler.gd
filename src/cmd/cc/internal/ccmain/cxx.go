@@ -214,11 +214,36 @@ func (p *parser) usingDecl() {
 		return
 	}
 	p.accept("typename")
-	sym, _, n := p.qualName(0)
+	sym, in, n := p.qualName(0)
+	var name string
+	if sym == nil && in != nil && p.isAt(n, "operator") {
+		// using Base::operator==;
+		p.pos += n + 1
+		name = p.operatorName()
+		sym = in.find(name)
+		n = 0
+	}
+	if in != nil && in.kind == skClass && p.cls != nil && p.cls.rec.cls != nil && n > 0 {
+		// using Base::Base; inherits its constructors.
+		tag := in.rec.tag
+		same := sym != nil && sym.kind == symTypedef && sym.t.kind == kStruct && sym.t.rec == in.rec
+		if !same && sym == nil && n > 2 {
+			// Through a typedef of the base, or its name.
+			same = p.peekAt(n-1).text == p.peekAt(n-3).text || p.peekAt(n-1).text == tag
+		}
+		if same {
+			p.pos += n
+			p.expect(";")
+			p.cls.rec.cls.inherit = append(p.cls.rec.cls.inherit, in.rec)
+			return
+		}
+	}
 	if sym == nil {
 		p.errorf("using declaration of an undeclared name")
 	}
-	name := p.peekAt(n - 1).text
+	if name == "" {
+		name = p.peekAt(n - 1).text
+	}
 	p.pos += n
 	p.expect(";")
 	if old := p.sc.vars[name]; old != nil && old != sym && !old.tagName {

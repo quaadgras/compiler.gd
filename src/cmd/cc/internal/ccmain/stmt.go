@@ -209,11 +209,11 @@ func (p *parser) statement() stmt {
 			if p.cxx && p.accept("constexpr") {
 				// The branch not taken is not parsed.
 				p.expect("(")
-				c := p.rvalue(p.expr())
+				c := p.expr()
 				if c.ty().kind == kStruct {
 					c = p.boolOf(c, at)
 				}
-				v, ok := p.foldTruth(c)
+				v, ok := p.foldTruth(p.rvalue(c))
 				if !ok {
 					p.errorAt(at, "the condition of if constexpr is not a constant")
 				}
@@ -529,9 +529,12 @@ func (p *parser) labeledBody() stmt {
 // own.
 func (p *parser) subStatement() stmt {
 	p.push()
-	s := p.statement()
-	p.pop()
-	return s
+	defer p.pop()
+	if p.cxx && p.isDecl() {
+		// A declaration, in a scope of its own.
+		return &block{list: p.declaration()}
+	}
+	return p.statement()
 }
 
 func (p *parser) loopBody() stmt {

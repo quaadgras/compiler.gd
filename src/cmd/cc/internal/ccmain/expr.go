@@ -202,6 +202,7 @@ func (p *parser) conditional() expr {
 		}
 	}
 	if p.cxx {
+		x, y = p.condLvalues(x, y, at)
 		if pr := p.classCond(c, x, y, at); pr != nil {
 			return pr
 		}
@@ -949,8 +950,10 @@ func (p *parser) unaryExpr() expr {
 				if p.is("{") {
 					// _Alignof (T){...}
 					x := p.postfix(p.compoundLiteral(ty, at))
+					p.complete(baseElem(x.ty()))
 					return p.intc(x.ty().alignof(), tULong, at)
 				}
+				p.complete(baseElem(ty))
 				return p.intc(ty.alignof(), tULong, at)
 			}
 			if p.is("(") && p.isTypeStart(1) {
@@ -1245,7 +1248,18 @@ func (p *parser) postfix(x expr) expr {
 			}
 			x = e
 		case p.accept("["):
-			i := p.rvalue(p.expr())
+			ie := p.expr()
+			if p.cxx {
+				// A class's object converts: to an integer, or to
+				// the pointer that is indexed.
+				if c := p.classTo(ie, func(t *ctype) bool { return t.isInteger() || t.isPtr() && !t.isRef() }, at); c != nil {
+					ie = c
+				}
+				if c := p.classTo(x, func(t *ctype) bool { return t.isPtr() && !t.isRef() }, at); c != nil {
+					x = c
+				}
+			}
+			i := p.rvalue(ie)
 			p.expect("]")
 			if s, ok := x.(*strLit); ok && p.cxx && s.t.elem.sizeof() == 1 {
 				// C++: a character of a string literal is a constant
@@ -1392,6 +1406,18 @@ func (p *parser) primary() expr {
 		}
 		return &intConst{node{t.ty, at}, t.ival}
 	case tkFloat:
+		if t.ud != "" && p.cxx {
+			name := `operator""` + t.ud
+			sym := p.lookup(name)
+			if sym == nil || sym.kind != symFunc {
+				p.errorAt(at, "no literal operator for the suffix %s", t.ud)
+			}
+			arg := &floatConst{node{tLDouble, at}, t.fval}
+			if f := p.resolve(funcSet(sym), nil, []expr{arg}, at, name, true); f != nil {
+				return p.callFunc(f, nil, []expr{arg}, at)
+			}
+			p.errorAt(at, "no literal operator for the suffix %s takes a floating constant", t.ud)
+		}
 		if t.imag {
 			return &complexConst{node{complexOf(t.ty), at}, 0, t.fval}
 		}
@@ -1830,6 +1856,19 @@ func (p *parser) foldInt(e expr) (int64, bool) {
 	case *call:
 		if constFnBody(e) != nil {
 			return p.foldConstCall(e)
+		}
+	case *deref:
+		// What a constexpr function's result refers to.
+		x := e.x
+		for {
+			c, ok := x.(*cast)
+			if !ok {
+				break
+			}
+			x = c.x
+		}
+		if c, ok := x.(*call); ok && c.t.isRef() && constFnBody(c) != nil {
+			return p.foldConstCall(c)
 		}
 	case *cast:
 		if e.t.isInteger() {

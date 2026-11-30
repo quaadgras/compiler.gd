@@ -13,8 +13,9 @@ import "strings"
 
 // classInfo is what a class has that a C struct has not.
 type classInfo struct {
-	scope *scope // its members' names
-	t     *ctype
+	inherit []*record // the bases whose constructors it inherits
+	scope   *scope    // its members' names
+	t       *ctype
 
 	late  []lateFunc        // member functions defined in the class: parsed when it is complete
 	nsdmi map[*field]defArg // default member initializers
@@ -700,8 +701,12 @@ func (p *parser) declareMember(ct *ctype, name string, t *ctype, s specs, at pos
 	if s.friend {
 		// A friend is a function of the enclosing namespace.
 		p.declTo = p.nsScope()
+		n := len(p.u.syms)
 		sym := p.cxxDeclareFunc(name, t, s, at)
 		p.declTo = nil
+		if len(p.u.syms) > n && p.is("{") {
+			sym.friendOf = ct.rec // a new one
+		}
 		if p.is("{") {
 			sym.comdat = true
 			ci.late = append(ci.late, lateFunc{sym, t.fn, name, p.pos, at})
@@ -926,6 +931,7 @@ func (p *parser) completeClass(t *ctype) {
 		sym := implicit("~"+r.tag, &funcType{ret: tVoid, proto: true, dtor: true}, !ci.nontrivDtor)
 		later(sym, func() { p.implicitDtor(sym, t) })
 	}
+	p.inheritCtors(t, at)
 	p.buildVtable(t, at)
 	if !lazy {
 		for _, sym := range todo {
@@ -968,6 +974,80 @@ func (p *parser) completeClass(t *ctype) {
 		p.defineFunc(lf.sym, lf.ft, lf.name, lf.at, true)
 		p.restoreFunc(st)
 		p.pos, p.cls = save, saveCls
+	}
+}
+
+// inheritCtors declares the constructors that the class t inherits (using
+// Base::Base): each constructs the base, and the members as a constructor
+// with no initializers does.
+func (p *parser) inheritCtors(t *ctype, at pos) {
+	ci := t.rec.cls
+	for _, r := range ci.inherit {
+		var base *baseClass
+		for _, b := range ci.bases {
+			if b.t.rec == r {
+				base = b
+			}
+		}
+		if base == nil {
+			p.errorAt(at, "%s inherits the constructors of a class that is no base of it", t)
+		}
+		if r.cls == nil {
+			continue
+		}
+		for o := r.cls.scope.vars["{ctor}"]; o != nil; o = o.next {
+			if o.tmpl != nil || o.deleted {
+				continue
+			}
+			ps := o.t.fn.params[1:]
+			if len(ps) == 1 {
+				et := ps[0]
+				if et.isRef() {
+					et = et.elem
+				}
+				if et.kind == kStruct && et.rec == r {
+					continue // a copy or a move
+				}
+			}
+			ft := funcType{ret: tVoid, proto: true, ctor: true, variadic: o.t.fn.variadic, params: ps}
+			if names := o.t.fn.names; len(names) > 0 {
+				ft.names = names[1:]
+			}
+			if d := o.t.fn.defaults; len(d) > 0 {
+				ft.defaults = d[1:]
+			}
+			mt := &ctype{kind: kFunc, fn: withRecv(&ft, t.unqual())}
+			own := false
+			for c := ci.scope.vars["{ctor}"]; c != nil; c = c.next {
+				own = own || c.tmpl == nil && sameParams(c.t.fn, mt.fn)
+			}
+			if own {
+				continue
+			}
+			save := p.sc
+			p.sc, p.declIn = ci.scope, nil
+			sym := p.cxxDeclareFunc(t.rec.tag, mt, specs{inline: true}, at)
+			p.sc = save
+			if inBlock(ci.scope) {
+				sym.linkage = 0
+			}
+			sym.comdat, sym.explicit = true, o.explicit
+			ci.addMethod(sym)
+			ci.userCtor, ci.noProvided = true, false
+			sym.synth = func() {
+				p.synth(sym, func(params []*symbol) []stmt {
+					var args []expr
+					for _, s := range params[1:] {
+						e := p.unref(&varRef{node{s.t, at}, s})
+						if s.t.ref == 2 || s.t.kind == kStruct {
+							p.xvalue(e)
+						}
+						args = append(args, e)
+					}
+					return p.initMembers(t, nil, map[*baseClass]memInit{base: {args: args, at: at}}, at)
+				})
+			}
+		}
 	}
 }
 

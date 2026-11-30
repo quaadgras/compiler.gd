@@ -1525,6 +1525,7 @@ const predefined = `
 #define __STDC__ 1
 #define __STDC_VERSION__ 202311L
 #define __STDC_HOSTED__ 1
+#define __STDCPP_DEFAULT_NEW_ALIGNMENT__ 16ul
 #define __STDC_UTF_16__ 1
 #define __STDC_UTF_32__ 1
 #define __STDC_EMBED_NOT_FOUND__ 0
@@ -1686,6 +1687,10 @@ func convertNumber(t token) (token, error) {
 	if isFloat {
 		t.kind, t.ty = tkFloat, tDouble
 		num := low
+		if i := strings.Index(low, "_"); i > 0 && !hex {
+			// C++: a user-defined literal, 0.5_r.
+			t.ud, t.ty, num = t.text[len(t.text)-(len(low)-i):], tLDouble, low[:i]
+		}
 		switch {
 		case strings.HasSuffix(low, "f32") || strings.HasSuffix(low, "f64"):
 			if strings.HasSuffix(low, "f32") {

@@ -277,6 +277,8 @@ type symbol struct {
 	staticN     int
 	capInit     expr // a lambda's initialized capture: what initializes it
 
+	friendOf *record // a function that only a friend declaration of the class declares: found by its arguments alone
+
 	bind func(at pos) expr // a structured binding's name: what it stands for
 }
 

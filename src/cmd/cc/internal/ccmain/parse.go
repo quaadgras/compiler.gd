@@ -129,6 +129,15 @@ func parse(file string, toks []token) (u *unit, err error) {
 		}
 	}()
 	p := &parser{file: file, toks: toks, fe: defaultPragmas, cxx: isCxxFile(file)}
+	if p.cxx {
+		// restrict is no word of C++'s (the headers of C's library,
+		// which are cc's own, have it all the same).
+		for i := range toks {
+			if t := &toks[i]; t.kind == tkIdent && t.text == "restrict" && !strings.HasPrefix(t.file, "<") {
+				t.text = "restrict_"
+			}
+		}
+	}
 	p.u = &unit{file: file, tags: map[string]*ctype{}}
 	p.push()
 	p.sc.kind = skNamespace

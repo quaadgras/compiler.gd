@@ -236,6 +236,12 @@ func (m *mangler) typ(t *ctype, raw bool) {
 		m.b.WriteString("DU" + itoa(t.n) + "_")
 		return
 	default:
+		if raw && t.isCap() {
+			// As a template's argument: Atomic<intptr_t> is not
+			// Atomic<long>.
+			m.b.WriteString("u8__intcap" + builtinCodes[t.kind])
+			return
+		}
 		m.b.WriteString(builtinCodes[t.kind])
 		return
 	}

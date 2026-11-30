@@ -73,6 +73,9 @@ func (p *parser) cxxDeclareFunc(name string, t *ctype, s specs, at pos) *symbol 
 				o.comdat = true
 			}
 			o.always = o.always || s.attrs.always
+			if !s.friend {
+				o.friendOf = nil
+			}
 			return o
 		}
 	}
@@ -253,6 +256,8 @@ func (p *parser) convRank(a expr, pt *ctype) int {
 			}
 			if r == rkExact {
 				r = rkQual
+			} else {
+				r++
 			}
 			return r
 		}

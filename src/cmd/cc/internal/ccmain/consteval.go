@@ -50,7 +50,7 @@ const (
 // foldConstCall is the value of c, a call of a constexpr function, if it
 // is a constant.
 func (p *parser) foldConstCall(c *call) (v int64, ok bool) {
-	if !c.t.isInteger() || is128(c.t) {
+	if t := constRefd(c.t); !t.isInteger() || is128(t) {
 		return 0, false
 	}
 	ev := &constEval{p: p}
@@ -90,23 +90,91 @@ func (ev *constEval) call(c *call, fr *constFrame) int64 {
 	if fd == nil || len(c.args) != len(fd.params) || ev.depth >= constEvalDepth {
 		ev.fail()
 	}
-	args := make([]int64, len(c.args))
-	for i, a := range c.args {
-		args[i] = ev.expr(a, fr)
-	}
 	nf := &constFrame{vals: map[*symbol]int64{}}
 	for i, ps := range fd.params {
-		if ps == nil || !ps.t.isInteger() || is128(ps.t) {
+		if ps == nil {
 			ev.fail()
 		}
-		nf.vals[ps] = wrap(ps.t, args[i])
+		pt := constRefd(ps.t)
+		if !pt.isInteger() || is128(pt) || ps.t.isRef() && pt.q&qConst == 0 {
+			ev.fail()
+		}
+		nf.vals[ps] = wrap(pt, ev.value(c.args[i], fr))
 	}
 	ev.depth++
 	if ev.stmt(fd.body, nf) != ceReturn {
 		ev.fail()
 	}
 	ev.depth--
-	return wrap(c.t, nf.ret)
+	return wrap(constRefd(c.t), nf.ret)
+}
+
+// constRefd is what t refers to, if it is a reference, and t if not: a
+// reference to a constant integer is its value here.
+func constRefd(t *ctype) *ctype {
+	if t.isRef() {
+		return t.elem
+	}
+	return t
+}
+
+// value is the value of e, or of what it refers to if it is a reference.
+func (ev *constEval) value(e expr, fr *constFrame) int64 {
+	if e.ty().isRef() {
+		return ev.refd(e, fr)
+	}
+	return ev.expr(e, fr)
+}
+
+// refd is the value of what the pointer e, a reference's, points to.
+func (ev *constEval) refd(e expr, fr *constFrame) int64 {
+	ev.step()
+	switch e := e.(type) {
+	case *cast:
+		return ev.refd(e.x, fr)
+	case *cond:
+		if ev.expr(e.c, fr) != 0 {
+			return ev.refd(e.x, fr)
+		}
+		return ev.refd(e.y, fr)
+	case *varRef:
+		if s := ev.local(e, fr); s != nil && s.t.isRef() {
+			return fr.vals[s]
+		}
+	case *call:
+		return ev.call(e, fr)
+	case *seqExpr:
+		// A temporary that is made for the reference.
+		if v, ok := tempInit(e); ok {
+			return ev.expr(v, fr)
+		}
+	case *addrOf:
+		if q, ok := e.x.(*seqExpr); ok {
+			if v, ok := tempInit(q); ok {
+				return ev.expr(v, fr)
+			}
+		}
+		return ev.expr(e.x, fr)
+	}
+	ev.fail()
+	return 0
+}
+
+// tempInit is what the temporary that q makes, a reference's, is
+// initialized with (materialize).
+func tempInit(q *seqExpr) (expr, bool) {
+	if len(q.pre) != 1 {
+		return nil, false
+	}
+	s, ok := q.pre[0].(*exprStmt)
+	if !ok {
+		return nil, false
+	}
+	a, ok := s.x.(*assign)
+	if !ok || a.op != "=" {
+		return nil, false
+	}
+	return a.y, true
 }
 
 func (ev *constEval) step() {
@@ -150,7 +218,7 @@ func (ev *constEval) stmt(s stmt, fr *constFrame) int {
 		if s.x == nil {
 			ev.fail()
 		}
-		fr.ret = ev.expr(s.x, fr)
+		fr.ret = ev.value(s.x, fr)
 		return ceReturn
 	case *ifStmt:
 		if ev.expr(s.c, fr) != 0 {
@@ -235,6 +303,8 @@ func (ev *constEval) expr(e expr, fr *constFrame) int64 {
 	switch e := e.(type) {
 	case *intConst:
 		return e.v
+	case *deref:
+		return wrap(t, ev.refd(e.x, fr))
 	case *cast:
 		if !e.x.ty().isInteger() {
 			ev.fail()

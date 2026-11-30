@@ -537,6 +537,8 @@ func (ip *initParser) element(t *ctype, off int64, f *field, afterDesignator boo
 	var x expr
 	if p.cxx && t.isRef() {
 		x = p.bindRef(t, e, e.at(), "initializer")
+	} else if p.cxx && e.ty().kind == kStruct && t.kind != kStruct {
+		x = p.initConvert(e, t, e.at(), "initializer")
 	} else {
 		x = p.assignConvert(p.rvalue(e), t, e.at(), "initializer")
 	}

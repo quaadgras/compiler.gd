@@ -76,7 +76,7 @@ func (p *parser) trait(name string, ts []*ctype, at pos) bool {
 	case "__is_enum":
 		return t.enum != nil
 	case "__is_class":
-		return t.kind == kStruct && !t.rec.union
+		return t.kind == kStruct && !t.rec.union && !isPMF(t)
 	case "__is_union":
 		return t.kind == kStruct && t.rec.union
 	case "__is_same", "__is_same_as":
@@ -115,8 +115,12 @@ func (p *parser) trait(name string, ts []*ctype, at pos) bool {
 		return t.q&qConst != 0
 	case "__is_volatile":
 		return t.q&qVolatile != 0
-	case "__is_member_pointer", "__is_member_object_pointer", "__is_member_function_pointer":
-		return false
+	case "__is_member_pointer":
+		return memPtrOf(t) != nil
+	case "__is_member_object_pointer":
+		return memPtrOf(t) != nil && !isPMF(t)
+	case "__is_member_function_pointer":
+		return isPMF(t)
 	case "__is_scalar":
 		return scalar(t)
 	case "__is_fundamental":
@@ -203,7 +207,11 @@ func (p *parser) trait(name string, ts []*ctype, at pos) bool {
 		if to.kind == kArray || to.kind == kFunc {
 			return false
 		}
-		return p.convRank(p.dummy(t, at), to) != rkNone
+		save, saveT := p.userConv, p.explicitT
+		p.userConv, p.explicitT = 0, nil
+		r := p.convRank(p.dummy(t, at), to)
+		p.userConv, p.explicitT = save, saveT
+		return r != rkNone
 	}
 	p.errorAt(at, "the type trait %s is not supported", name)
 	return false

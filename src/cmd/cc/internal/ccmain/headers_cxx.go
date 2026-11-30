@@ -234,7 +234,7 @@ struct pair {
 	constexpr pair(const T1 &a, const T2 &b) : first(a), second(b) {}
 	template <class U1, class U2> constexpr pair(const pair<U1, U2> &o) : first(o.first), second(o.second) {}
 	template <class U1, class U2> constexpr pair(pair<U1, U2> &&o) : first(static_cast<U1 &&>(o.first)), second(static_cast<U2 &&>(o.second)) {}
-	template <class U1, class U2, class = enable_if_t<is_convertible_v<U1, T1> && is_convertible_v<U2, T2>>>
+	template <class U1, class U2, class = enable_if_t<is_constructible_v<T1, U1> && is_constructible_v<T2, U2>>>
 	constexpr pair(U1 &&a, U2 &&b) : first(static_cast<U1 &&>(a)), second(static_cast<U2 &&>(b)) {}
 };
 template <class T1, class T2> constexpr pair<decay_t<T1>, decay_t<T2>> make_pair(T1 &&a, T2 &&b) {
@@ -825,6 +825,7 @@ bool __go_RecursiveMutexTryLock(__go_rmutex<> *m);
 void __go_RecursiveMutexUnlock(__go_rmutex<> *m);
 void __go_CondInit(__go_cond<> *c);
 void __go_CondWait(__go_cond<> *c, __go_mutex<> *m);
+bool __go_CondWaitFor(__go_cond<> *c, __go_mutex<> *m, long ns);
 void __go_CondSignal(__go_cond<> *c);
 void __go_CondBroadcast(__go_cond<> *c);
 class condition_variable;
@@ -948,6 +949,7 @@ void call_once(once_flag &flag, F &&f, A &&...a) {
 	sysHeaders["condition_variable"] = `#ifndef __CC_CONDITION_VARIABLE
 #define __CC_CONDITION_VARIABLE
 #include <mutex>
+#include <chrono>
 namespace std {
 enum class cv_status { no_timeout, timeout };
 class condition_variable {
@@ -964,6 +966,19 @@ public:
 	void wait(unique_lock<mutex> &lock, P pred) {
 		while (!pred())
 			wait(lock);
+	}
+	template <class R, class P> cv_status wait_for(unique_lock<mutex> &lock, const chrono::duration<R, P> &d) {
+		return __go_CondWaitFor(&__c, &lock.mutex()->__m, chrono::duration_cast<chrono::nanoseconds>(d).count()) ? cv_status::no_timeout : cv_status::timeout;
+	}
+	template <class C, class D> cv_status wait_until(unique_lock<mutex> &lock, const chrono::time_point<C, D> &t) { return wait_for(lock, t - C::now()); }
+	template <class C, class D, class P> bool wait_until(unique_lock<mutex> &lock, const chrono::time_point<C, D> &t, P pred) {
+		while (!pred())
+			if (wait_until(lock, t) == cv_status::timeout)
+				return pred();
+		return true;
+	}
+	template <class R, class Pd, class P> bool wait_for(unique_lock<mutex> &lock, const chrono::duration<R, Pd> &d, P pred) {
+		return wait_until(lock, chrono::steady_clock::now() + chrono::duration_cast<chrono::nanoseconds>(d), pred);
 	}
 };
 class condition_variable_any {
@@ -1055,6 +1070,8 @@ public:
 `
 	sysHeaders["thread"] = `#ifndef __CC_THREAD
 #define __CC_THREAD
+#include <chrono>
+#include <time.h>
 #include <pthread.h>
 #include <sched.h>
 #include <unistd.h>
@@ -1122,6 +1139,16 @@ public:
 };
 namespace this_thread {
 inline void yield() noexcept { sched_yield(); }
+template <class R, class P> void sleep_for(const chrono::duration<R, P> &d) {
+	long ns = chrono::duration_cast<chrono::nanoseconds>(d).count();
+	if (ns > 0) {
+		struct timespec t;
+		t.tv_sec = ns / 1000000000;
+		t.tv_nsec = ns % 1000000000;
+		nanosleep(&t, nullptr);
+	}
+}
+template <class C, class D> void sleep_until(const chrono::time_point<C, D> &t) { sleep_for(t - C::now()); }
 inline thread::id get_id() noexcept { return thread::id(pthread_self()); }
 }
 }
