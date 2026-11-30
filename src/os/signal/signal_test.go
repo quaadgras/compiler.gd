@@ -325,7 +325,7 @@ func TestDetectNohup(t *testing.T) {
 			// nohup doesn't work on new LUCI darwin builders due to the
 			// type of launchd service the test run under. See
 			// https://go.dev/issue/63875.
-			if runtime.GOOS == "darwin" && strings.Contains(string(out), "nohup: can't detach from console: Inappropriate ioctl for device") {
+			if nohupCannotDetach(out) {
 				t.Skip("Skipping nohup test due to darwin builder limitation. See https://go.dev/issue/63875.")
 			}
 
@@ -412,6 +412,18 @@ func TestStop(t *testing.T) {
 			}
 		})
 	}
+}
+
+// nohupCannotDetach reports whether out is what macOS's nohup prints when
+// the kind of launchd service it runs under has no console to detach from:
+// ENOTTY on the LUCI builders, ESRCH under a system-wide service.
+func nohupCannotDetach(out []byte) bool {
+	if runtime.GOOS != "darwin" {
+		return false
+	}
+	s := string(out)
+	return strings.Contains(s, "nohup: can't detach from console: Inappropriate ioctl for device") ||
+		strings.Contains(s, "nohup: can't detach from console: No such process")
 }
 
 // Test that when run under nohup, an uncaught SIGHUP does not kill the program.
@@ -507,7 +519,7 @@ func TestNohup(t *testing.T) {
 					// nohup doesn't work on new LUCI darwin builders due to the
 					// type of launchd service the test run under. See
 					// https://go.dev/issue/63875.
-					if runtime.GOOS == "darwin" && strings.Contains(string(out), "nohup: can't detach from console: Inappropriate ioctl for device") {
+					if nohupCannotDetach(out) {
 						// TODO(go.dev/issue/63799): A false-positive in vet reports a
 						// t.Skip here as invalid. Switch back to t.Skip once fixed.
 						t.Logf("Skipping nohup test due to darwin builder limitation. See https://go.dev/issue/63875.")
