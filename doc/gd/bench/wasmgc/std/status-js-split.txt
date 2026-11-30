@@ -183,6 +183,7 @@ internal/c23/devctl SKIP no test files
 internal/c23/dirent SKIP no test files
 internal/c23/err SKIP no test files
 internal/c23/errno SKIP no test files
+internal/c23/execinfo SKIP no test files
 internal/c23/fcntl SKIP no test files
 internal/c23/fmtmsg SKIP no test files
 internal/c23/fnmatch SKIP no test files
