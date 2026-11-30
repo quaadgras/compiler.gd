@@ -182,6 +182,12 @@ func runClean(ctx context.Context, cmd *base.Command, args []string) {
 				base.Error(err)
 			}
 
+			// And the C and C++ of packages, as Go (//go:cc).
+			if err := sh.RemoveAll(filepath.Join(dir, "gd-cc")); err != nil && !printedErrors {
+				printedErrors = true
+				base.Error(err)
+			}
+
 			logFile := filepath.Join(dir, "log.txt")
 			if err := sh.RemoveAll(logFile); err != nil && !printedErrors {
 				printedErrors = true

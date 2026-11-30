@@ -1,0 +1,272 @@
+# A package with //go:cc lines has C and C++, which cmd/cc translates and
+# any Go program that imports the package links to (doc/gd/cc.md).
+
+[!GOOS:linux] skip
+[!GOARCH:amd64] [!GOARCH:arm64] skip
+env CGO_ENABLED=0
+env GOCACHE=$WORK/cache
+env GOTRACEBACK=none
+
+# The program calls the engine, and the engine the program.
+go run -v ./prog
+stderr 'example.com/engine: go tool cc: 4 of 4 files translated'
+cmp stdout want.txt
+
+# Nothing changed.
+go build -v -o prog.exe ./prog
+stderr '0 of 4 files translated'
+
+# A header changed: the two files that include it are translated.
+cp util2.h engine/core/util.h
+go build -v -o prog.exe ./prog
+stderr '2 of 4 files translated'
+exec ./prog.exe
+stdout 'area 48'
+
+# The package alone, its test, and vet.
+go build ./engine
+go vet ./engine ./prog
+go test ./engine
+go list -deps ./prog
+stdout '^example.com/engine$'
+
+# Tags choose the files.
+go run -tags fancy ./prog
+stdout 'style fancy'
+
+# What nothing defines is the linker's to say.
+! go build -o bad.exe ./bad
+stderr 'c_engine_on_start'
+
+# A vendored copy has the headers.
+cd app
+go mod vendor
+exists vendor/example.com/engine/core/util.h
+go run -mod=vendor .
+stdout 'area 48'
+cd ..
+
+# An inherited flag, a bad line, and a pattern that matches nothing.
+! go build ./errflag
+stderr 'errflag.go:1:1: //go:cc: flag -O2 is not one of'
+! go build ./errfiles
+stderr 'errfiles.go:1:1: //go:cc: pattern x/\*.cc: no matching files found'
+! go build ./errverb
+stderr '//go:cc: file is not one of files, flags, extern and undef'
+! go build ./errcc
+stderr 'example.com/errcc: bad.cc:2:'
+
+# A package main may have its main in C.
+go run ./cmain one two
+stdout 'cmain 2 one'
+
+-- go.mod --
+module example.com
+
+go 1.27
+-- want.txt --
+constructed
+started level 3
+area 24
+wide 2 4
+callback 42
+file core/shape.cpp
+style plain
+-- engine/engine.go --
+//go:cc flags -I. -DLEVEL=3
+//go:cc files core/**/*.cpp !core/skip/*.cpp
+//go:cc files -DWIDTH=2 -- lib/wide.c
+//go:cc files -DWIDTH=4 -- lib/wide.c
+//go:cc flags -include core/style_plain.h -- core/shape.cpp !core/none.cpp
+
+// Package engine is a C++ library.
+package engine
+
+// Version is Go's.
+const Version = "1.0"
+-- engine/fancy.go --
+//go:cc flags -DFANCY
+
+//go:build fancy
+
+package engine
+-- engine/engine_test.go --
+package engine
+
+import "testing"
+
+func TestVersion(t *testing.T) {
+	if Version != "1.0" {
+		t.Error(Version)
+	}
+}
+-- engine/core/util.h --
+#pragma once
+inline int scale(int x) { return x * 2; }
+-- util2.h --
+#pragma once
+inline int scale(int x) { return x * 4; }
+-- engine/core/style_plain.h --
+#ifdef FANCY
+#define STYLE "fancy"
+#else
+#define STYLE "plain"
+#endif
+-- engine/core/shape.cpp --
+#include <stdio.h>
+#include "core/util.h"
+#include "util.h"
+
+struct Shape {
+	virtual int area() = 0;
+	virtual ~Shape() {}
+};
+struct Rect : Shape {
+	int w, h;
+	Rect(int w, int h) : w(w), h(h) {}
+	int area() override { return scale(w * h); }
+};
+struct Announce {
+	Announce() { printf("constructed\n"); fflush(stdout); }
+} announce;
+
+extern "C" {
+void engine_on_start(int level);
+int engine_on_value(int x);
+int wide2(void);
+int wide4(void);
+
+void engine_start() { engine_on_start(LEVEL); }
+int engine_area(int w, int h) {
+	Shape *s = new Rect(w, h);
+	int a = s->area();
+	delete s;
+	return a;
+}
+void engine_report() {
+	printf("wide %d %d\n", wide2(), wide4());
+	printf("callback %d\n", engine_on_value(41));
+	printf("file %s\n", __FILE__);
+	printf("style %s\n", STYLE);
+	fflush(stdout);
+}
+}
+-- engine/core/sub/more.cpp --
+#include "core/util.h"
+int more(int x) { return scale(x); }
+int main() { return more(1); }
+-- engine/core/skip/skip.cpp --
+#error not compiled
+-- engine/lib/wide.c --
+#define CAT2(a, b) a##b
+#define CAT(a, b) CAT2(a, b)
+int CAT(wide, WIDTH)(void) { return WIDTH; }
+-- prog/prog.go --
+package main
+
+import (
+	_ "unsafe"
+
+	_ "example.com/engine"
+)
+
+//go:linkname engineStart example.com/engine.c_engine_start
+func engineStart()
+
+//go:linkname engineArea example.com/engine.c_engine_area
+func engineArea(w, h int32) int32
+
+//go:linkname engineReport example.com/engine.c_engine_report
+func engineReport()
+
+//go:linkname engineOnStart example.com/engine.c_engine_on_start
+func engineOnStart(level int32) { println2("started level", level) }
+
+//go:linkname engineOnValue example.com/engine.c_engine_on_value
+func engineOnValue(x int32) int32 { return x + 1 }
+
+func main() {
+	engineStart()
+	println2("area", engineArea(3, 4))
+	engineReport()
+}
+-- prog/print.go --
+package main
+
+import "fmt"
+
+func println2(s string, x int32) { fmt.Println(s, x) }
+-- prog/empty.s --
+-- app/go.mod --
+module app
+
+go 1.27
+
+require example.com v0.0.0
+
+replace example.com => ../
+-- app/app.go --
+package main
+
+import (
+	"fmt"
+	_ "unsafe"
+
+	_ "example.com/engine"
+)
+
+//go:linkname engineArea example.com/engine.c_engine_area
+func engineArea(w, h int32) int32
+
+//go:linkname engineOnStart example.com/engine.c_engine_on_start
+func engineOnStart(level int32) {}
+
+//go:linkname engineOnValue example.com/engine.c_engine_on_value
+func engineOnValue(x int32) int32 { return x }
+
+func main() { fmt.Println("area", engineArea(3, 4)) }
+-- app/empty.s --
+-- bad/bad.go --
+package main
+
+import (
+	_ "unsafe"
+
+	_ "example.com/engine"
+)
+
+//go:linkname engineStart example.com/engine.c_engine_start
+func engineStart()
+
+func main() { engineStart() }
+-- bad/empty.s --
+-- errflag/errflag.go --
+//go:cc files -O2 -- a.cc
+
+package errflag
+-- errfiles/errfiles.go --
+//go:cc files x/*.cc
+
+package errfiles
+-- errverb/errverb.go --
+//go:cc file a.cc
+
+package errverb
+-- errcc/errcc.go --
+//go:cc files bad.cc
+
+package errcc
+-- errcc/bad.cc --
+int f() {
+	return undeclared;
+}
+-- cmain/cmain.go --
+//go:cc files main.c
+
+package main
+-- cmain/main.c --
+#include <stdio.h>
+int main(int argc, char **argv) {
+	printf("cmain %d %s\n", argc - 1, argv[1]);
+	return 0;
+}

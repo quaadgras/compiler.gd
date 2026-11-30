@@ -1505,8 +1505,8 @@ func (p *pp) builtins() {
 	num := func(n int) []token {
 		return []token{{kind: tkPPNum, text: strconv.Itoa(n)}}
 	}
-	p.macros["__FILE__"] = &macro{builtin: func(t token) []token { return str(t.file) }}
-	p.macros["__BASE_FILE__"] = &macro{builtin: func(t token) []token { return str(t.file) }}
+	p.macros["__FILE__"] = &macro{builtin: func(t token) []token { return str(p.read.display(t.file)) }}
+	p.macros["__BASE_FILE__"] = &macro{builtin: func(t token) []token { return str(p.read.display(t.file)) }}
 	p.macros["__LINE__"] = &macro{builtin: func(t token) []token { return num(t.line) }}
 	p.macros["__COUNTER__"] = &macro{builtin: func(t token) []token { p.counter++; return num(p.counter - 1) }}
 	p.macros["__INCLUDE_LEVEL__"] = &macro{builtin: func(t token) []token { return num(max(len(p.files)-2, 0)) }}

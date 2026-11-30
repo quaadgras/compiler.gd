@@ -38,10 +38,22 @@ type inputs struct {
 	mu      sync.Mutex
 	files   map[string][sha256.Size]byte // by path: the hash of what was read
 	missing map[string]bool              // paths that could not be read
+	root    string                       // the directory that __FILE__ is relative to, if not ""
 }
 
 func newInputs() *inputs {
 	return &inputs{files: map[string][sha256.Size]byte{}, missing: map[string]bool{}}
+}
+
+// display is what __FILE__ says of the file path.
+func (in *inputs) display(path string) string {
+	if in == nil || in.root == "" {
+		return path
+	}
+	if rel, ok := strings.CutPrefix(path, in.root+string(filepath.Separator)); ok {
+		return filepath.ToSlash(rel)
+	}
+	return path
 }
 
 // readFile is os.ReadFile, recorded.

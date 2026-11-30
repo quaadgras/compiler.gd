@@ -726,6 +726,86 @@ unions, memory that malloc was given no type for, arrays summed from
 one past their end, and a handle that C keeps, across collections
 (`TestInterop`).
 
+## Packages of C and C++ (`//go:cc`)
+
+A Go package may have C and C++ that `cmd/cc` translates, with no cgo: a
+program imports it as any package, and links to its functions.
+`//go:cc` lines, before the package clause of a Go file, say which files
+and how:
+
+```go
+//go:build linux
+
+//go:cc flags -I. -Ithirdparty/zlib -DX11_ENABLED
+//go:cc files core/**/*.cpp main/*.cpp !core/**/*_test.cpp
+//go:cc files -DPCRE2_CODE_UNIT_WIDTH=16 -- thirdparty/pcre2/src/*.c
+//go:cc files -DPCRE2_CODE_UNIT_WIDTH=32 -- thirdparty/pcre2/src/*.c
+//go:cc flags -D__x86_64__ -- core/config/engine.cpp
+//go:cc extern gd_on_*
+
+package godot
+```
+
+- `files [flag... --] pattern...` adds files, of the package's directory
+  and below it. A pattern is `path.Match`'s, with `**` for any number of
+  directories; `!pattern` takes away from those before it in the line. A
+  file that two lines add with different flags is translated twice. What
+  would not be in the module (another module's directory, a name that
+  begins with `.` or `_`, a symbolic link) matches nothing.
+- `flags flag... [-- pattern...]` is for every file, or for those that
+  match. The flags are `-D`, `-U`, `-I` and `-include`. A file has those
+  that are for every file, then its `files` line's, then those that
+  match it. Directories are relative to the package's.
+- `extern name...` and `undef`: see below.
+
+The lines of all the files that build constraints choose are together
+what is built, so a constraint or a `-tags` is what a build system's
+option would be. C and C++ in the package's directory that no line names
+is not looked at.
+
+The flags are the whole of what a file is translated with: `cmd/cc`
+defines no macro of an architecture or a system (`__x86_64__`,
+`__linux__`), which much C takes for leave to use assembly; a file that
+has to know is given one with `-D`.
+
+What is built is the package's. A function with C's linkage, `f`, is the
+Go function `c_f`:
+
+```go
+import _ "github.com/splizard/godot"
+
+//go:linkname engineStart github.com/splizard/godot.c_engine_start
+func engineStart()
+
+//go:linkname onFrame github.com/splizard/godot.c_gd_on_frame
+func onFrame(dt float64) { ... }
+```
+
+The second is what the C++ only declares and calls, and the program
+defines. Nothing compares the Go declaration with C's: C's `int` is
+`int32`, `long` `int64` (`int32` on wasm32), a pointer `unsafe.Pointer`,
+and a struct that is returned is stored through a pointer that is the
+first parameter. A function that neither defines is an error of the
+linker's, which names it, if the program can reach its call. With
+`//go:cc undef` the call panics instead, and the functions that the
+program's Go defines have to be said (`extern`).
+
+C++'s objects are constructed by the package's `init`, before the
+`init` of what imports it. A `main` of C's is an ordinary function
+(`c_main`), except in a package `main` that has none of Go's, whose main
+it is.
+
+The translation is kept in `$GOCACHE/gd-cc`, with the hash of every file
+that it read, and the objects in `$GOCACHE/gd-units`
+([units.md](units.md)): a build looks at those files, and translates and
+compiles the ones that changed. `go build -v` says how many were
+translated. `__FILE__` is relative to the package's directory. `go mod
+vendor` copies the package's whole tree but for its Go, since which
+headers are included is known only to the translation.
+
+Not done: `go list` does not list the files; a cross build is for the
+`GOOS` and `GOARCH` of the environment, not of `go env -w`'s file.
+
 ## Native code: calls and dlopen (linux/amd64)
 
 A program of cc's calls a native library's functions with no C

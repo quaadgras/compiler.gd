@@ -51,6 +51,8 @@ type Builder struct {
 	NeedCompiledGoFiles bool // list needs p.CompiledGoFiles
 	AllowErrors         bool // errors don't immediately exit the program
 
+	ccTranslations ccTranslations // the C and C++ of packages (gd fork; ccunits_gd.go)
+
 	objdirSeq int // counter for NewObjdir
 	pkgSeq    int
 

@@ -437,6 +437,13 @@ func (b *Builder) buildActionID(a *Action) cache.ActionID {
 	for _, file := range inputFiles {
 		fmt.Fprintf(h, "file %s %s\n", file, b.fileHash(filepath.Join(p.Dir, file)))
 	}
+	if p.Internal.CC != nil && p.Error == nil {
+		if r, err := b.ccUnits(p); err != nil {
+			fmt.Fprintf(h, "cc error %s\n", err) // build reports it
+		} else {
+			fmt.Fprintf(h, "cc %s\n", r.Sum)
+		}
+	}
 	for _, a1 := range a.Deps {
 		p1 := a1.Package
 		if p1 != nil {
@@ -809,6 +816,22 @@ func (b *Builder) build(ctx context.Context, a *Action) (err error) {
 		cfiles = nil
 	}
 
+	var ccUnits []string // the package's C and C++, as Go that is compiled file by file (gd fork)
+	if p.Internal.CC != nil {
+		r, err := b.ccUnits(p)
+		if err != nil {
+			return ccError(p, err)
+		}
+		root, err := b.ccRoot(a, r)
+		if err != nil {
+			return err
+		}
+		// First: its init function, which runs C++'s constructors, is
+		// the package's first.
+		gofiles = append([]string{root}, gofiles...)
+		ccUnits = r.Units
+	}
+
 	if p.UsesCgo() || p.UsesSwig() {
 		if runCgoPr == nil {
 			base.Fatalf("internal error: could not find runCgoProvider")
@@ -949,7 +972,7 @@ func (b *Builder) build(ctx context.Context, a *Action) (err error) {
 
 	// Compile Go.
 	objpkg := objdir + "_pkg_.a"
-	ofile, out, err := BuildToolchain.gc(b, a, objpkg, icfg.Bytes(), embedcfg, symabis, len(sfiles) > 0, pgoProfile, gofiles)
+	ofile, out, err := BuildToolchain.gc(b, a, objpkg, icfg.Bytes(), embedcfg, symabis, len(sfiles) > 0, pgoProfile, append(gofiles, ccUnits...))
 	if len(out) > 0 && (p.UsesCgo() || p.UsesSwig()) && !cfg.BuildX {
 		// Fix up output referring to cgo-generated code to be more readable.
 		// Replace *[100]_Ctype_foo with *[100]C.foo.

@@ -57,3 +57,24 @@ func Headers() []string {
 // headers: the Go cmd/cc generates imports internal/c23 and those whose
 // functions it calls.
 func LibcPackages() []string { return ccmain.LibcPackages() }
+
+// A PackageConfig is a Go package whose C and C++ PackageUnits
+// translates, for the go command (//go:cc).
+type PackageConfig = ccmain.PackageConfig
+
+// A PackageFile is a file of one.
+type PackageFile = ccmain.PackageFile
+
+// A PackageResult is what PackageUnits wrote.
+type PackageResult = ccmain.PackageResult
+
+// PackageUnits translates the C and C++ files of a package to Go files
+// that are compiled one by one, and those only that changed since it
+// last did.
+func PackageUnits(c PackageConfig) (*PackageResult, error) { return ccmain.PackageUnits(c) }
+
+// CheckFlags reports what is wrong with the flags of a PackageFile.
+func CheckFlags(flags []string) error {
+	_, _, err := ccmain.CheckFlags("", flags)
+	return err
+}

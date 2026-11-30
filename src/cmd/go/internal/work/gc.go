@@ -103,6 +103,9 @@ func (gcToolchain) gc(b *Builder, a *Action, archive string, importcfg, embedcfg
 		// linknames to the runtime (which has no assembly).
 		extFiles++
 	}
+	if p.Internal.CC != nil {
+		extFiles++ // what the Go declares, the C may define (gd fork)
+	}
 	if extFiles == 0 {
 		defaultGcFlags = append(defaultGcFlags, "-complete")
 	}

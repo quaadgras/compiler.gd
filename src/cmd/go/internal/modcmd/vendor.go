@@ -338,6 +338,14 @@ func vendorPkg(s *modload.Loader, vdir, pkg string) {
 		}
 		return
 	}
+	if load.HasCC(bp) {
+		// Its C and C++, with the headers.
+		tree, err := load.CCTree(bp.Dir)
+		if err != nil {
+			base.Fatalf("go: %v", err)
+		}
+		embeds = append(embeds, tree...)
+	}
 	for _, embed := range embeds {
 		embedDst := filepath.Join(dst, embed)
 		if copiedFiles[embedDst] {

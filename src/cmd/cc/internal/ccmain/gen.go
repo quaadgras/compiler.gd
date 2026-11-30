@@ -36,6 +36,11 @@ type options struct {
 	// imports "C", so that nothing clashes with the package's own names
 	undef bool   // a call of an undefined function panics, instead of being an error
 	unit  string // the unit's tag, if the Go is of one C file that Go compiles by itself (units.go)
+	// In a package that the go command builds (PackageUnits): what no
+	// unit defines is not an error, but the linker's to find, in the Go
+	// of the program; with undef, what extern matches is.
+	link   bool
+	extern func(name string) bool
 	debug bool   // write the assertions that Go lays each record out as C does
 }
 

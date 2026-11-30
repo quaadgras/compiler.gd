@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -69,6 +70,7 @@ type unitInfo struct {
 	Opaques []string          // the types it has only declared
 	Types   map[string]string // the classes it defines: the Go type, and its layout
 	Main    bool              // it has main
+	Sum     string            // the hash of its Go
 	Inputs  map[string]string // what the translation read, and its hash ("" for a file that was not there)
 }
 
@@ -102,6 +104,23 @@ func (pg *pkgGen) unitPre() string {
 		return ""
 	}
 	return pg.o.unit + "_"
+}
+
+// hash16 says which content b is.
+func hash16(b []byte) string {
+	h := sha256.Sum256(b)
+	return hex.EncodeToString(h[:16])
+}
+
+// firstErrors are the first few of errs that are errors: those of other
+// files than the first that has one are as useful.
+func firstErrors(errs []error) (list []error) {
+	for _, err := range errs {
+		if err != nil && len(list) < 10 {
+			list = append(list, err)
+		}
+	}
+	return list
 }
 
 func hash8(s string) string {
@@ -332,7 +351,7 @@ func (h *fileHashes) of(path string) string {
 }
 
 // ccKey says which cc this is: another's translation is not kept.
-func ccKey() string {
+var ccKey = sync.OnceValue(func() string {
 	exe, err := os.Executable()
 	if err != nil {
 		return "?"
@@ -343,25 +362,45 @@ func ccKey() string {
 	}
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:8])
+})
+
+// A unitFile is a file to translate to a unit.
+type unitFile struct {
+	path    string   // what it is read as
+	name    string   // what it is called: path, or relative to the package
+	tag     string   // its unit's
+	incDirs []string // searched for #include
+	pre     string   // what is read before it: the flags' macros and files
 }
 
 // translateUnits translates each of files to a unit in dir, or keeps
 // the unit that is there if nothing its translation read has changed,
 // and writes the root. It reports how many it translated.
 func translateUnits(files []string, o options, incDirs []string, dir string) (translated int, err error) {
-	if err := os.MkdirAll(dir, 0o777); err != nil {
-		return 0, err
+	ufs := make([]unitFile, len(files))
+	for i, f := range files {
+		ufs[i] = unitFile{path: f, name: f, tag: unitTag(f), incDirs: incDirs}
 	}
-	opts := fmt.Sprintf("%s|%s|%v|%q|%s", o.pkg, o.prefix, o.debug, incDirs, ccKey())
-	infos := make([]*unitInfo, len(files))
+	translated, _, err = translateUnitFiles(ufs, o, dir, "")
+	return translated, err
+}
+
+// translateUnitFiles is translateUnits. The names in what it writes are
+// relative to the directory root, if that is not "".
+func translateUnitFiles(files []unitFile, o options, dir, root string) (translated int, infos []*unitInfo, err error) {
+	if err := os.MkdirAll(dir, 0o777); err != nil {
+		return 0, nil, err
+	}
+	key := ccKey()
+	infos = make([]*unitInfo, len(files))
 	errs := make([]error, len(files))
 	hashes := &fileHashes{m: map[string]string{}}
 	var count atomic.Int64
 	one := func(i int) {
-		f := files[i]
-		tag := unitTag(f)
+		f, tag := files[i].path, files[i].tag
+		opts := fmt.Sprintf("%s|%s|%v|%v|%q|%s|%s|%x", o.pkg, o.prefix, o.debug, o.main, files[i].incDirs, root, key, sha256.Sum256([]byte(files[i].pre+predefinedMacros())))
 		goFile, infoFile := filepath.Join(dir, tag+".go"), filepath.Join(dir, tag+".ccu")
-		if old := readUnitInfo(infoFile); old != nil && old.Options == opts && old.File == f {
+		if old := readUnitInfo(infoFile); old != nil && old.Options == opts && old.File == files[i].name {
 			fresh := true
 			for path, sum := range old.Inputs {
 				if hashes.of(path) != sum {
@@ -377,13 +416,18 @@ func translateUnits(files []string, o options, incDirs []string, dir string) (tr
 				return
 			}
 		}
-		in := newInputs()
+	in := newInputs()
+		in.root = root
 		b, err := in.readFile(f)
 		if err != nil {
 			errs[i] = err
 			return
 		}
-		toks, err := lexUnitIn([]source{{f, string(b)}}, incDirs, in)
+		srcs := []source{{f, string(b)}}
+		if files[i].pre != "" {
+			srcs = []source{{filepath.Join(root, "<command-line>"), files[i].pre}, {f, string(b)}}
+		}
+		toks, err := lexUnitIn(srcs, files[i].incDirs, in)
 		if err != nil {
 			errs[i] = err
 			return
@@ -395,7 +439,7 @@ func translateUnits(files []string, o options, incDirs []string, dir string) (tr
 		}
 		uo := o
 		uo.unit = tag
-		src, pg, err := generate(f, []*unit{u}, uo)
+		src, pg, err := generate(files[i].name, []*unit{u}, uo)
 		if err != nil {
 			if src != nil {
 				os.WriteFile(goFile, src, 0o666) // to look at
@@ -407,7 +451,8 @@ func translateUnits(files []string, o options, incDirs []string, dir string) (tr
 		// not kept with it.)
 		info := new(unitInfo)
 		*info = pg.info
-		info.Tag, info.File, info.Options = tag, f, opts
+		info.Tag, info.File, info.Options = tag, files[i].name, opts
+		info.Sum = hash16(src)
 		info.Inputs = map[string]string{}
 		for path, sum := range in.files {
 			info.Inputs[path] = hex.EncodeToString(sum[:])
@@ -455,10 +500,8 @@ func translateUnits(files []string, o options, incDirs []string, dir string) (tr
 		}()
 	}
 	wg.Wait()
-	for _, err := range errs {
-		if err != nil {
-			return int(count.Load()), err
-		}
+	if err := errors.Join(firstErrors(errs)...); err != nil {
+		return int(count.Load()), nil, err
 	}
 	// The units of files that are no longer the program's.
 	have := map[string]bool{}
@@ -473,17 +516,17 @@ func translateUnits(files []string, o options, incDirs []string, dir string) (tr
 			}
 		}
 	}
-	root, err := unitRoot(infos, o)
+	rootGo, err := unitRoot(infos, o)
 	if err != nil {
-		return int(count.Load()), err
+		return int(count.Load()), nil, err
 	}
 	rootFile := filepath.Join(dir, "cc_root.go")
-	if old, err := os.ReadFile(rootFile); err != nil || string(old) != string(root) {
-		if err := writeRename(rootFile, root); err != nil {
-			return int(count.Load()), err
+	if old, err := os.ReadFile(rootFile); err != nil || string(old) != string(rootGo) {
+		if err := writeRename(rootFile, rootGo); err != nil {
+			return int(count.Load()), nil, err
 		}
 	}
-	return int(count.Load()), nil
+	return int(count.Load()), infos, nil
 }
 
 func readUnitInfo(name string) *unitInfo {
@@ -536,10 +579,13 @@ func unitRoot(infos []*unitInfo, o options) ([]byte, error) {
 			}
 		}
 		for goName, cName := range in.Undefs {
-			if _, ok := defs[goName]; !ok {
+			if _, ok := defs[goName]; !ok && !(o.link && (!o.undef || o.extern != nil && o.extern(cName))) {
 				undef[goName], undefIn[goName] = cName, in.File
 			}
 		}
+	}
+	if o.main && main == "" && o.link {
+		o.main = false // the package's Go has it
 	}
 	if o.main && main == "" {
 		return nil, fmt.Errorf("no main function")
