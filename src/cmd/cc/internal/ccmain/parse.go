@@ -31,13 +31,14 @@ type scope struct {
 }
 
 type parser struct {
-	nbind int // structured bindings so far
-	file  string
-	toks  []token
-	pos   int
-	sc    *scope
-	u     *unit
-	fn    *funcDecl
+	nbind       int // structured bindings so far
+	unevaluated int // within the operand of a sizeof, or the like
+	file        string
+	toks        []token
+	pos         int
+	sc          *scope
+	u           *unit
+	fn          *funcDecl
 
 	breakOK     int // depth of loops and switches
 	continueOK  int
@@ -768,7 +769,9 @@ func (p *parser) declSpecs() specs {
 			if p.isTypeStart(0) && !isDecltype && (!p.cxx || p.typeArgAhead()) {
 				ty = p.typeName()
 			} else {
+				p.unevaluated++
 				e := p.expr()
+				p.unevaluated--
 				ty = e.ty()
 				if ty.isVM() && p.fn != nil || p.paramVLA != nil {
 					// A variably modified operand is evaluated
@@ -1079,6 +1082,8 @@ func (p *parser) recordSpec(union bool, kw token) *ctype {
 		r.packed = kw.pack
 	}
 	var fields []*field
+	r.open = &fields
+	defer func() { r.open = nil }()
 	var saveSc *scope
 	var saveCls *ctype
 	if p.cxx {

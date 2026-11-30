@@ -160,6 +160,17 @@ func isAggregate(t *ctype) bool {
 // What is left over is rest.
 func (p *parser) elide(t *ctype, args []expr) (out, rest []expr) {
 	var slots []*ctype
+	if ci := classOf(t); ci != nil {
+		for _, b := range ci.bases {
+			// An empty base is an element, though it takes no room.
+			if b.f != nil || len(args) == 0 {
+				continue
+			}
+			if l, ok := args[0].(*initList); ok && len(l.args) == 0 {
+				args = args[1:]
+			}
+		}
+	}
 	if t.kind == kStruct {
 		fields := t.rec.fields
 		if t.rec.union && len(fields) > 1 {

@@ -6,6 +6,7 @@ package ccmain
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -141,6 +142,28 @@ func funcSet(sym *symbol) []*symbol {
 	for o := sym; o != nil; o = o.next {
 		set = append(set, o)
 	}
+	if sym.sc != nil && sym.sc.kind == skNamespace {
+		// The functions of an unnamed namespace are found with those of
+		// the one it is in.
+		in := func(v *symbol) {
+			if v == nil || v.kind != symFunc || v == sym {
+				return
+			}
+			for o := v; o != nil; o = o.next {
+				if !slices.Contains(set, o) {
+					set = append(set, o)
+				}
+			}
+		}
+		for _, u := range sym.sc.using {
+			if u.anon && u.parent == sym.sc {
+				in(u.vars[sym.src])
+			}
+		}
+		if sym.sc.anon && sym.sc.parent != nil {
+			in(sym.sc.parent.vars[sym.src])
+		}
+	}
 	if sym.sc != nil {
 		own := set
 		for _, u := range sym.sc.usedFuncs {
@@ -188,6 +211,39 @@ const (
 	rkEllipsis = 40
 	rkNone     = -1
 )
+
+// refConv is the conversion function of the class of a that gives a
+// reference that one of type pt binds to: nil if there is none, or if a is
+// no class's object.
+func (p *parser) refConv(a expr, pt *ctype) *symbol {
+	t := a.ty()
+	if t.kind != kStruct || pt.ref != 1 || p.userConv > 0 {
+		return nil
+	}
+	var find func(t *ctype, depth int) *symbol
+	find = func(t *ctype, depth int) *symbol {
+		ci := classOf(t)
+		if ci == nil || depth > 8 {
+			return nil
+		}
+		for _, m := range ci.methods {
+			if m.tmpl != nil || m.explicit || m.deleted || m.t.fn.conv == nil || m.t.fn.conv.ref != 1 {
+				continue
+			}
+			to := m.t.fn.conv.elem
+			if sameType(to.unqual(), pt.elem.unqual()) && pt.elem.q&to.q == to.q && m.t.fn.recv.elem.q&a.ty().q == a.ty().q {
+				return m
+			}
+		}
+		for _, b := range ci.bases {
+			if m := find(b.t, depth+1); m != nil {
+				return m
+			}
+		}
+		return nil
+	}
+	return find(t, 0)
+}
 
 // valueType is the type of e as a value: arrays and functions as
 // pointers, without qualifiers.
@@ -261,6 +317,9 @@ func (p *parser) convRank(a expr, pt *ctype) int {
 			}
 			return r
 		}
+		if p.refConv(a, pt) != nil {
+			return rkUser
+		}
 		if pt.ref == 1 && to.q&qConst == 0 {
 			return rkNone
 		}
@@ -297,7 +356,7 @@ func (p *parser) convRank(a expr, pt *ctype) int {
 			}
 			return rkConv
 		}
-		if compatible(pt.elem.unqual(), vt.elem.unqual()) {
+		if pt.elem.chr == vt.elem.chr && compatible(pt.elem.unqual(), vt.elem.unqual()) {
 			return rkQual // C's compatible types (an array of unknown length)
 		}
 		// A pointer to arrays, to one of arrays whose elements are
@@ -652,28 +711,13 @@ func (p *parser) cxxCallArgs(x expr, args []expr, at pos) expr {
 			if x.noADL {
 				break
 			}
-			t := a.ty()
-			for t.kind == kPtr || t.kind == kArray {
-				t = t.elem
-			}
-			var sc *scope
-			switch {
-			case t.kind == kStruct:
-				sc = t.rec.sc
-			case t.enum != nil:
-				sc = t.enum.sc
-			}
-			for sc != nil && sc.kind != skNamespace {
-				sc = sc.parent
-			}
-			if sc == nil {
-				continue
-			}
-			if s := sc.find(x.name); s != nil && s.kind == symFunc {
-				for _, o := range funcSet(s) {
-					if !seen[o] {
-						seen[o] = true
-						set = append(set, o)
+			for _, sc := range argScopes(a.ty()) {
+				if s := sc.find(x.name); s != nil && s.kind == symFunc {
+					for _, o := range funcSet(s) {
+						if !seen[o] {
+							seen[o] = true
+							set = append(set, o)
+						}
 					}
 				}
 			}

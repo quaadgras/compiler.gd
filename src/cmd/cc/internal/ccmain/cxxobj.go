@@ -4,6 +4,8 @@
 
 package ccmain
 
+import "slices"
+
 import "strings"
 
 // What C++ does with objects of class type (doc/gd/cxx.md):
@@ -935,6 +937,7 @@ func (p *parser) classConvRank(a expr, vt, pt *ctype) int {
 	}
 	if vt.kind == kStruct {
 		oq := a.ty().q
+		best := rkEllipsis
 		for _, s := range p.convFuncs(vt, pt) {
 			if rq := s.t.fn.recv.elem.q; rq&oq != oq {
 				continue
@@ -952,9 +955,20 @@ func (p *parser) classConvRank(a expr, vt, pt *ctype) int {
 				}
 				continue
 			}
-			if p.convRank(&goVal{node{ct.unqual(), a.at()}, ""}, pt) != rkNone {
+			// Of two conversions by one function, the better is that with
+			// the better conversion of what it gives.
+			switch r := p.convRank(&goVal{node{ct.unqual(), a.at()}, ""}, pt); {
+			case r == rkNone:
+			case r <= rkQual:
 				return rkUser
+			case r < rkConv:
+				best = min(best, rkUser+1)
+			default:
+				best = min(best, rkUser+2)
 			}
+		}
+		if best < rkEllipsis {
+			return best
 		}
 	}
 	return rkNone
@@ -1002,22 +1016,54 @@ func (p *parser) operatorSets(name string, xs []expr) (members, others []*symbol
 		}
 	}
 	for _, x := range xs {
+		for _, sc := range argScopes(x.ty()) {
+			add(sc.find(name))
+		}
+	}
+	return
+}
+
+// argScopes are the namespaces whose functions an argument of type t
+// finds: those of its class or enumeration, of the class's bases and of
+// its template arguments.
+func argScopes(t *ctype) []*scope {
+	var out []*scope
+	var add func(t *ctype, depth int, args bool)
+	add = func(t *ctype, depth int, args bool) {
+		for t != nil && (t.kind == kPtr || t.kind == kArray) {
+			t = t.elem
+		}
+		if t == nil || depth > 8 {
+			return
+		}
 		var sc *scope
-		t := x.ty()
 		switch {
 		case t.kind == kStruct:
 			sc = t.rec.sc
+			if ci := classOf(t); ci != nil {
+				for _, b := range ci.bases {
+					add(b.t, depth+1, false)
+				}
+			}
+			if t.rec.inst != nil && args {
+				for _, a := range flatArgs(t.rec.inst.args) {
+					if a.t != nil {
+						add(a.t, depth+1, true)
+					}
+				}
+			}
 		case t.enum != nil:
 			sc = t.enum.sc
 		}
 		for sc != nil && sc.kind != skNamespace {
 			sc = sc.parent
 		}
-		if sc != nil {
-			add(sc.find(name))
+		if sc != nil && !slices.Contains(out, sc) {
+			out = append(out, sc)
 		}
 	}
-	return
+	add(t, 0, true)
+	return out
 }
 
 // overloaded is the call of the overloaded operator op with the

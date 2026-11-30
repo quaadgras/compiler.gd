@@ -517,8 +517,33 @@ func (p *parser) isLvalueCxx(e expr) bool {
 		return true
 	case *member:
 		return p.isLvalueCxx(e.x)
+	case *assign:
+		// (A class's is a copy of its bytes, which C has too.)
+		return assignedLvalue(e) != nil
+	case *incDec:
+		return assignedLvalue(e) != nil
 	}
 	return isLvalue(e)
+}
+
+// assignedLvalue is the lvalue that the assignment, or the prefix ++ or
+// --, e gives: nil if e is none, or if naming it again would do more than
+// that.
+func assignedLvalue(e expr) expr {
+	var x expr
+	switch e := e.(type) {
+	case *assign:
+		x = e.x
+	case *incDec:
+		if e.post {
+			return nil
+		}
+		x = e.x
+	}
+	if x == nil || x.ty().kind == kStruct || bitField(x) != nil || !isLvalue(x) || !noEffects(x) {
+		return nil
+	}
+	return x
 }
 
 // temporary makes an unnamed object of type t: a local, or at file scope
@@ -573,6 +598,15 @@ func (p *parser) bindRef(t *ctype, e expr, at pos, what string) expr {
 		// of its temporary.
 		e = p.materializePR(pr)
 	}
+	if et.kind == kStruct && !sameType(to.unqual(), et.unqual()) && !isBaseOf(to, et) {
+		if m := p.refConv(e, t); m != nil {
+			if pr, ok := e.(*classPR); ok {
+				e = p.materializePR(pr)
+			}
+			e = p.callFunc(m, e, nil, at)
+			et = e.ty()
+		}
+	}
 	lv := p.isLvalueCxx(e) && et.kind != kFunc
 	same := sameType(to.unqual(), et.unqual()) || isBaseOf(to, et) || similarArrays(to, et)
 	if same && (lv && t.ref == 1 || !lv && isLvalue(e)) {
@@ -586,6 +620,10 @@ func (p *parser) bindRef(t *ctype, e expr, at pos, what string) expr {
 			p.errorAt(at, "cannot bind an rvalue reference to an lvalue of type %s", et)
 		}
 		if f := bitField(e); f != nil {
+			if t.ref == 1 && to.q&qConst != 0 {
+				// A const reference: to a temporary.
+				return &cast{node{t, at}, p.addressOf(p.materialize(p.rvalue(e), to), at)}
+			}
 			p.errorAt(at, "cannot bind a reference to a bit-field")
 		}
 		return &cast{node{t, at}, p.baseAddr(p.addressOf(e, at), to, at)}
@@ -823,7 +861,12 @@ func (p *parser) castTo(e expr, t *ctype, at pos, how string) expr {
 		// To a base, or (static_cast) from one.
 		x = p.derivedAddr(p.baseAddr(x, t.elem, at), t.elem, at)
 	}
-	return p.convertAt(x, t.unqual(), at)
+	c := p.convertAt(x, t.unqual(), at)
+	if c.ty().isPtr() && t.isPtr() && !sameType(c.ty(), t.unqual()) {
+		// Of types that are one to C (char16_t and unsigned short).
+		c = &cast{node{t.unqual(), at}, c}
+	}
+	return c
 }
 
 // functionalCast parses T(args) or T{args}, after the type T: a
@@ -1201,6 +1244,10 @@ func (p *parser) paramAhead(i int) bool {
 func (p *parser) funcQuals(ft *funcType) {
 	for {
 		switch {
+		case p.is("&"), p.is("&&"):
+			// (A member for lvalues, or for rvalues, is taken for both.)
+			p.next()
+			continue
 		case p.is("const"):
 			ft.thisQ |= qConst
 		case p.is("volatile"):
@@ -1334,6 +1381,16 @@ func (p *parser) cxxInit(sym *symbol, s specs, at pos) bool {
 			args = []expr{p.initExpr()}
 		}
 		sym.t = p.ctad(t.ctad, args, at).qualified(t.q)
+		p.complete(sym.t)
+		if isAggregate(sym.t) && (len(args) != 1 || !sameType(args[0].ty().unqual(), sym.t.unqual())) {
+			l, ok := soleList(args)
+			if !ok {
+				l = &initList{node: node{tVoid, at}, args: args}
+			}
+			sym.ctor = p.listInit(&varRef{node{sym.t, at}, sym}, sym.t, l, at)
+			sym.defined = true
+			return true
+		}
 		sym.ctor = p.constructAt(&varRef{node{sym.t, at}, sym}, sym.t, args, at, mValue)
 	} else if hasAuto(t) {
 		var e expr
@@ -1805,6 +1862,11 @@ func (p *parser) cxxUnary(t token, at pos) (expr, bool) {
 				}
 			}
 		}
+		if t.text == "*" {
+			if c := p.classTo(x, func(t *ctype) bool { return t.isPtr() && !t.isRef() }, at); c != nil {
+				return p.derefOf(p.rvalue(c), at), true
+			}
+		}
 		p.errorAt(at, "no match for operator%s (operand type is %s)", t.text, x.ty())
 	}
 	p.rewind(save)
@@ -1846,6 +1908,12 @@ func (p *parser) classOperand(x, y expr, at pos) expr {
 	if c := p.convertClass(x, valueType(&goVal{node{to, at}, ""}), at); c != nil {
 		return c
 	}
+	if to.isArith() {
+		// With an enumeration: the arithmetic type the class converts to.
+		if c := p.classTo(x, (*ctype).isArith, at); c != nil {
+			return c
+		}
+	}
 	if to.isInteger() {
 		// With an integer: the pointer the class converts to, if it
 		// is to one type of pointer and to nothing arithmetic (buf + n,
@@ -1866,6 +1934,12 @@ func (p *parser) classOperand(x, y expr, at pos) expr {
 			if c := p.convertClass(x, via, at); c != nil {
 				return c
 			}
+		}
+	}
+	if to.isPtr() {
+		// With a pointer: the integer the class converts to.
+		if c := p.classTo(x, (*ctype).isInteger, at); c != nil {
+			return c
 		}
 	}
 	if to.isPtr() && to.elem.kind == kStruct {

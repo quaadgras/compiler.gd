@@ -1125,6 +1125,56 @@ public:
 				return i - 1;
 		return npos;
 	}
+	size_t rfind(basic_string_view o) const {
+		if (o.__n > __n)
+			return npos;
+		for (size_t i = __n - o.__n + 1; i > 0; i--)
+			if (substr(i - 1, o.__n).compare(o) == 0)
+				return i - 1;
+		return npos;
+	}
+	bool __in(C c, basic_string_view o) const {
+		for (size_t i = 0; i < o.__n; i++)
+			if (o.__p[i] == c)
+				return true;
+		return false;
+	}
+	size_t find_first_of(basic_string_view o, size_t pos = 0) const {
+		for (size_t i = pos; i < __n; i++)
+			if (__in(__p[i], o))
+				return i;
+		return npos;
+	}
+	size_t find_first_not_of(basic_string_view o, size_t pos = 0) const {
+		for (size_t i = pos; i < __n; i++)
+			if (!__in(__p[i], o))
+				return i;
+		return npos;
+	}
+	size_t find_last_of(basic_string_view o) const {
+		for (size_t i = __n; i > 0; i--)
+			if (__in(__p[i - 1], o))
+				return i - 1;
+		return npos;
+	}
+	size_t find_last_not_of(basic_string_view o) const {
+		for (size_t i = __n; i > 0; i--)
+			if (!__in(__p[i - 1], o))
+				return i - 1;
+		return npos;
+	}
+	size_t find_first_of(C c, size_t pos = 0) const { return find(c, pos); }
+	size_t find_last_of(C c) const { return rfind(c); }
+	size_t find_first_not_of(C c, size_t pos = 0) const { return find_first_not_of(basic_string_view(&c, 1), pos); }
+	size_t find_last_not_of(C c) const { return find_last_not_of(basic_string_view(&c, 1)); }
+	bool starts_with(basic_string_view o) const { return substr(0, o.__n).compare(o) == 0; }
+	size_t copy(C *d, size_t n, size_t pos = 0) const {
+		if (n > __n - pos)
+			n = __n - pos;
+		for (size_t i = 0; i < n; i++)
+			d[i] = __p[pos + i];
+		return n;
+	}
 };
 template <class C, class Tr> bool operator==(basic_string_view<C, Tr> a, basic_string_view<C, Tr> b) { return a.compare(b) == 0; }
 template <class C, class Tr> bool operator!=(basic_string_view<C, Tr> a, basic_string_view<C, Tr> b) { return a.compare(b) != 0; }

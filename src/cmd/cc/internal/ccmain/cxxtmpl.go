@@ -946,8 +946,10 @@ func (p *parser) replay(start int, sc *scope, f func()) {
 // not reported (a substitution failure is not an error).
 func (p *parser) try(f func()) (ok bool) {
 	p.trying++
+	unevaluated := p.unevaluated
 	defer func() {
 		p.trying--
+		p.unevaluated = unevaluated
 		if r := recover(); r != nil {
 			pe, isParse := r.(parseError)
 			if !isParse {
@@ -2396,6 +2398,17 @@ func (p *parser) ctad(tm *template, args []expr, at pos) *ctype {
 				return t
 			}
 		}
+	}
+	if tm.name == "array" && inStd(tm) && len(args) > 0 {
+		// std::array's deduction guide: of as many as there are.
+		if l, ok := soleList(args); ok && len(l.args) > 0 {
+			args = l.args
+		}
+		t := valueType(args[0])
+		if pr, ok := args[0].(*classPR); ok {
+			t = pr.t.unqual()
+		}
+		return p.instance(tm, []targ{{t: t}, {isVal: true, v: int64(len(args)), vt: tULong}}).t
 	}
 	if !tm.ctorsDone {
 		tm.ctorsDone = true

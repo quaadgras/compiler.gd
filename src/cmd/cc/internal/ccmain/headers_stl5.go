@@ -1558,4 +1558,203 @@ template <class C, class Tr> bool operator==(basic_string_view<C, Tr> a, const C
 template <class C, class Tr> bool operator!=(basic_string_view<C, Tr> a, const C *b) { return a.compare(basic_string_view<C, Tr>(b)) != 0; }
 template <class C, class Tr> bool operator==(const C *a, basic_string_view<C, Tr> b) { return b == a; }
 ` + st[i:]
+
+	editHeader("list", "	void push_back(const T &v) { emplace(end(), v); }\n", `	template <class I, class = enable_if_t<!is_integral_v<I>>> iterator insert(const_iterator pos, I first, I last) {
+		iterator r = iterator(pos.__p, this);
+		for (bool one = false; first != last; ++first) {
+			iterator i = emplace(pos, *first);
+			if (!one)
+				r = i;
+			one = true;
+		}
+		return r;
+	}
+	void push_back(const T &v) { emplace(end(), v); }
+`)
+	editHeader("ostream", "inline ios_base &boolalpha(", `inline ios_base &left(ios_base &b) {
+	b.setf(ios_base::left, ios_base::adjustfield);
+	return b;
+}
+inline ios_base &right(ios_base &b) {
+	b.setf(ios_base::right, ios_base::adjustfield);
+	return b;
+}
+inline ios_base &internal(ios_base &b) {
+	b.setf(ios_base::internal, ios_base::adjustfield);
+	return b;
+}
+inline ios_base &noboolalpha(ios_base &b) {
+	b.unsetf(ios_base::boolalpha);
+	return b;
+}
+inline ios_base &uppercase(ios_base &b) {
+	b.setf(ios_base::uppercase);
+	return b;
+}
+inline ios_base &showbase(ios_base &b) {
+	b.setf(ios_base::showbase);
+	return b;
+}
+inline ios_base &boolalpha(`)
+	editHeader("ostream", "floatfield = 24, basefield = 7;", "floatfield = 24, basefield = 7,\n		left = 128, right = 256, internal = 512, adjustfield = 896, uppercase = 1024, showbase = 2048;")
+	editHeader("ostream", `	void __put(const char *s, size_t n) {
+		for (int i = (int)n; i < __width; i++) {
+			if (__f)
+				fputc(__fill, __f);
+			else if (__str)
+				__str->push_back(__fill);
+		}
+		__width = 0;
+		if (__f)
+			fwrite(s, 1, n, __f);
+		else if (__str)
+			__str->append(s, n);
+	}
+`, `	void __pad(int n) {
+		for (; n > 0; n--) {
+			if (__f)
+				fputc(__fill, __f);
+			else if (__str)
+				__str->push_back(__fill);
+		}
+	}
+	void __put(const char *s, size_t n) {
+		int pad = __width - (int)n;
+		__width = 0;
+		if (!(__flags & left))
+			__pad(pad);
+		if (__f)
+			fwrite(s, 1, n, __f);
+		else if (__str)
+			__str->append(s, n);
+		if (__flags & left)
+			__pad(pad);
+	}
+`)
+	ii := `	pair<iterator, bool> insert(K &&k) {
+		__node *n = this->__find(k);
+		if (n)
+			return pair<iterator, bool>(iterator(n, this), false);
+		n = this->__alloc();
+		new ((void *)&n->__v) K(static_cast<K &&>(k));
+		this->__put(this->__upper(n->__v), n);
+		return pair<iterator, bool>(iterator(n, this), true);
+	}
+	iterator insert(const_iterator, const K &k) { return insert(k).first; }`
+	editHeader("set", "	iterator insert(const_iterator, const K &k) { return insert(k).first; }", ii)
+	sysHeaders["sys/timex.h"] = "#ifndef __CC_SYS_TIMEX_H\n#define __CC_SYS_TIMEX_H\n#include <sys/time.h>\n#endif\n"
+	sysHeaders["complex"] = `#ifndef __CC_COMPLEX
+#define __CC_COMPLEX
+#include <cmath>
+namespace std {
+template <class T> class complex {
+	T __r, __i;
+
+public:
+	typedef T value_type;
+	constexpr complex(const T &r = T(), const T &i = T()) : __r(r), __i(i) {}
+	constexpr T real() const { return __r; }
+	constexpr T imag() const { return __i; }
+};
+template <class T> complex<T> operator+(const complex<T> &a, const complex<T> &b) { return complex<T>(a.real() + b.real(), a.imag() + b.imag()); }
+template <class T> complex<T> operator-(const complex<T> &a, const complex<T> &b) { return complex<T>(a.real() - b.real(), a.imag() - b.imag()); }
+template <class T> complex<T> operator*(const complex<T> &a, const complex<T> &b) { return complex<T>(a.real() * b.real() - a.imag() * b.imag(), a.real() * b.imag() + a.imag() * b.real()); }
+template <class T> T abs(const complex<T> &a) { return hypot(a.real(), a.imag()); }
+}
+#endif
+`
+	ty := sysHeaders["type_traits"]
+	i = strings.LastIndex(ty, "}\n#endif")
+	sysHeaders["type_traits"] = ty[:i] + `template <class, class R, class F, class... A> struct __is_invocable_r : false_type {};
+template <class R, class F, class... A> struct __is_invocable_r<void_t<decltype(declval<F>()(declval<A>()...))>, R, F, A...>
+	: bool_constant<is_void_v<R> || is_convertible_v<decltype(declval<F>()(declval<A>()...)), R>> {};
+template <class R, class F, class... A> struct is_invocable_r : __is_invocable_r<void, R, F, A...> {};
+template <class R, class F, class... A> inline constexpr bool is_invocable_r_v = is_invocable_r<R, F, A...>::value;
+template <class, class F, class... A> struct __is_invocable : false_type {};
+template <class F, class... A> struct __is_invocable<void_t<decltype(declval<F>()(declval<A>()...))>, F, A...> : true_type {};
+template <class F, class... A> struct is_invocable : __is_invocable<void, F, A...> {};
+template <class F, class... A> inline constexpr bool is_invocable_v = is_invocable<F, A...>::value;
+` + ty[i:]
+
+	editHeader("string", "	template <class S, class = enable_if_t<is_convertible_v<const S &, basic_string_view<C, Tr>> && !is_convertible_v<const S &, const C *>>> basic_string &operator=(const S &o) {", `	template <class I, class = enable_if_t<!is_integral_v<I>>> basic_string &assign(I first, I last) {
+		basic_string t(first, last);
+		__go_SliceSwap(&__s, &t.__s);
+		return *this;
+	}
+	template <class S, class = enable_if_t<is_convertible_v<const S &, basic_string_view<C, Tr>> && !is_convertible_v<const S &, const C *>>> basic_string &operator=(const S &o) {`)
+	cmp := func(h, tmpl, t string) {
+		m := sysHeaders[h]
+		i := strings.LastIndex(m, "}\n#endif")
+		sysHeaders[h] = m[:i] + strings.ReplaceAll(`template <TMPL> bool operator==(const TYPE &a, const TYPE &b) {
+	if (a.size() != b.size())
+		return false;
+	auto i = a.begin(), j = b.begin();
+	for (; i != a.end(); ++i, ++j)
+		if (!(*i == *j))
+			return false;
+	return true;
+}
+template <TMPL> bool operator!=(const TYPE &a, const TYPE &b) { return !(a == b); }
+template <TMPL> bool operator<(const TYPE &a, const TYPE &b) {
+	auto i = a.begin(), j = b.begin();
+	for (; i != a.end() && j != b.end(); ++i, ++j) {
+		if (*i < *j)
+			return true;
+		if (*j < *i)
+			return false;
+	}
+	return i == a.end() && j != b.end();
+}
+`, "TYPE", t) + m[i:]
+		sysHeaders[h] = strings.ReplaceAll(sysHeaders[h], "TMPL", tmpl)
+	}
+	cmp("map", "class K, class T, class L, class A", "map<K, T, L, A>")
+	cmp("map", "class K, class T, class L, class A", "multimap<K, T, L, A>")
+	cmp("set", "class K, class L, class A", "set<K, L, A>")
+	cmp("set", "class K, class L, class A", "multiset<K, L, A>")
+	cmp("list", "class T, class A", "list<T, A>")
+
+	ty = sysHeaders["type_traits"]
+	if !strings.Contains(ty, "extent_v") {
+		i = strings.LastIndex(ty, "}\n#endif")
+		sysHeaders["type_traits"] = ty[:i] + `template <class T, unsigned N = 0> struct extent : integral_constant<size_t, 0> {};
+template <class T> struct extent<T[], 0> : integral_constant<size_t, 0> {};
+template <class T, size_t L> struct extent<T[L], 0> : integral_constant<size_t, L> {};
+template <class T, size_t L, unsigned N> struct extent<T[L], N> : extent<T, N - 1> {};
+template <class T, unsigned N = 0> inline constexpr size_t extent_v = extent<T, N>::value;
+` + ty[i:]
+	}
+	if !strings.Contains(sysHeaders["type_traits"], "stddef.h") {
+		editHeader("type_traits", "#define __CC_TYPE_TRAITS\n", "#define __CC_TYPE_TRAITS\n#include <stddef.h>\n")
+	}
+	editHeader("map", "	template <class I> void insert(I first, I last) {\n		for (; first != last; ++first)\n			insert(*first);\n	}\n	template <class KK, class... Args> pair<iterator, bool> emplace(KK &&k, Args &&...args) {", `	template <class I> void insert(I first, I last) {
+		for (; first != last; ++first)
+			insert(*first);
+	}
+	iterator insert(const_iterator, const value_type &v) { return insert(v).first; }
+	iterator insert(const_iterator, value_type &&v) { return insert(static_cast<value_type &&>(v)).first; }
+	template <class KK, class... Args> pair<iterator, bool> emplace(KK &&k, Args &&...args) {`)
+	is := sysHeaders["istream"]
+	i = strings.LastIndex(is, "}\n#endif")
+	sysHeaders["istream"] = is[:i] + `template <class C> class istreambuf_iterator {
+	basic_istream<C> *__s;
+
+public:
+	typedef input_iterator_tag iterator_category;
+	typedef C value_type;
+	typedef ptrdiff_t difference_type;
+	typedef C *pointer;
+	typedef C reference;
+	istreambuf_iterator() : __s(nullptr) {}
+	istreambuf_iterator(basic_istream<C> &s) : __s(&s) {}
+	C operator*() const { return (C)__s->peek(); }
+	istreambuf_iterator &operator++() {
+		__s->get();
+		return *this;
+	}
+	bool __end() const { return !__s || __s->peek() < 0; }
+	bool operator==(const istreambuf_iterator &o) const { return __end() == o.__end(); }
+	bool operator!=(const istreambuf_iterator &o) const { return __end() != o.__end(); }
+};
+` + is[i:]
 }

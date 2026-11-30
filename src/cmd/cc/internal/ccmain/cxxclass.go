@@ -102,6 +102,21 @@ func nontrivialABI(t *ctype) bool {
 	return ci != nil && (ci.nontrivCopy || ci.nontrivDtor)
 }
 
+// openField is the member name of r, whose body is being parsed if it is
+// not complete.
+func (r *record) openField(name string) *field {
+	fields := r.fields
+	if r.open != nil {
+		fields = *r.open
+	}
+	for _, f := range fields {
+		if f.name == name && name != "" {
+			return f
+		}
+	}
+	return nil
+}
+
 func (s *scope) findMember(name string, seen map[*scope]bool) *symbol {
 	r := s.rec
 	if r == nil || r.cls == nil {
@@ -119,7 +134,7 @@ func (s *scope) findMember(name string, seen map[*scope]bool) *symbol {
 		r.cls.syms["{name}"] = sym
 		return sym
 	}
-	if r.lookupField(name) != nil {
+	if r.lookupField(name) != nil || r.openField(name) != nil {
 		if sym := r.cls.syms[name]; sym != nil {
 			return sym
 		}
@@ -1482,6 +1497,12 @@ func (p *parser) thisObject(at pos) expr {
 // fieldRef is the non-static data member sym named by itself (or
 // qualified by the scope in): this's.
 func (p *parser) fieldRef(sym *symbol, in *scope, at pos) expr {
+	if p.unevaluated > 0 && (p.lambda == nil && p.this == nil || p.this != nil && p.this.t.elem.rec != sym.sc.rec && !isBaseOf(sym.sc.rec.cls.t, p.this.t.elem)) {
+		// sizeof C::member: its type alone.
+		if f := sym.sc.rec.openField(sym.src); f != nil {
+			return &goVal{node{f.t, at}, ""}
+		}
+	}
 	obj := p.thisObject(at)
 	if sc := sym.sc; sc != nil && sc.kind == skClass && sc.rec != nil && sc.rec.cls != nil && sc.rec != obj.ty().rec && isBaseOf(sc.rec.cls.t, obj.ty()) {
 		// A base's member, which one of the class's own may hide.

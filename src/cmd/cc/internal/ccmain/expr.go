@@ -932,7 +932,9 @@ func (p *parser) unaryExpr() expr {
 				}
 				return p.withVLA(n, p.sizeofType(ty, at))
 			}
+			p.unevaluated++
 			x := p.unaryExpr()
+			p.unevaluated--
 			if x.ty().isVLA() {
 				// The operand of a variable length array type is
 				// evaluated.
@@ -1103,6 +1105,12 @@ func (p *parser) addressOf(x expr, at pos) expr {
 	if v, ok := constAddr(x); ok {
 		if m, isMember := x.(*member); !isMember || m.f.bits < 0 {
 			return &intConst{node{ptrTo(x.ty()), at}, v}
+		}
+	}
+	if p.cxx {
+		if lv := assignedLvalue(x); lv != nil {
+			// The object, once it is assigned.
+			return &seqExpr{node{ptrTo(lv.ty()), at}, []stmt{&exprStmt{x}}, p.addressOf(lv, at)}
 		}
 	}
 	switch x := x.(type) {

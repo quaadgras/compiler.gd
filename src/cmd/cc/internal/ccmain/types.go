@@ -116,6 +116,7 @@ type record struct {
 	cls  *classInfo // C++: a class's members that are not fields (cxxclass.go)
 	mtag string     // C++: its name as mangled, if it is a template's instance
 	inst *tinst     // C++: the template's instance it is
+	open *[]*field  // its members so far, while its body is parsed
 	mp   *memPtr    // C++: the pointer to member function it is (cxxmemptr.go)
 }
 
