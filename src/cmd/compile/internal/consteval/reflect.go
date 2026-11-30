@@ -350,7 +350,11 @@ func (in *interp) reflectCall(n *ir.CallExpr, fn *ir.Func, name string, args []v
 	case "DeepEqual":
 		return in.deepEqual(n, args[0], args[1], 0), true
 	case "Kind.String":
-		return reflect.Kind(args[0].(int64)).String(), true
+		k := reflect.Kind(args[0].(int64))
+		if k > reflect.UnsafePointer {
+			return nil, false // its number, which is of the target's int
+		}
+		return k.String(), true
 	case "StructTag.Get":
 		return reflect.StructTag(args[0].(string)).Get(args[1].(string)), true
 	case "StructTag.Lookup":

@@ -63,7 +63,9 @@ func convs(x int64) int64 {
 
 // Floats.
 
-func f64(x float64) float64 { return (x*x + 1/x - 0.1) / 3 }
+// (The products are converted so that no machine fuses them with a sum:
+// the compiler's evaluation does not.)
+func f64(x float64) float64 { return (float64(x*x) + 1/x - 0.1) / 3 }
 func f32(x float32) float32 {
 	s := float32(0)
 	for i := 0; i < 100; i++ {
@@ -92,7 +94,7 @@ func floatCmp(x, y float64) int {
 func newton(x float64) float64 {
 	z := x / 2
 	for i := 0; i < 30; i++ {
-		z -= (z*z - x) / (2 * z)
+		z -= (float64(z*z) - x) / (2 * z)
 	}
 	return z
 }
@@ -302,7 +304,7 @@ func (p point) moved(d int) point { p.x += d; return p }
 
 type celsius float64
 
-func (c celsius) fahrenheit() float64 { return float64(c)*9/5 + 32 }
+func (c celsius) fahrenheit() float64 { return float64(float64(c)*9/5) + 32 }
 
 func structs(n int) int {
 	p := point{x: n, y: 2, tag: "pt"}
