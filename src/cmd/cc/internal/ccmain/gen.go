@@ -76,6 +76,7 @@ type pkgGen struct {
 	declared map[*symbol]bool
 	refs     map[*symbol]bool // nil: not being made
 	refFunc  bool             // it refers to a function
+	refLoad  bool             // it loads a variable
 	tlsSelf  *symbol          // the thread-local object whose maker is being written
 
 	// The struct and union types that a unit completes, by what names

@@ -506,8 +506,16 @@ func (g *gen) trv(e expr) (string, bool) {
 		if e.sym.kind == symFunc {
 			return g.tfuncPtr(e.sym), true
 		}
+		if in := e.sym.init; g.refs != nil && e.sym.global && in != nil && in.scalar != nil && e.sym.t.q&qConst != 0 && e.sym.t.isPtr() && staticInit(in.scalar) && sameType(in.scalar.ty().unqual(), e.sym.t.unqual()) {
+			// In an object's declaration, a constant pointer is what
+			// it was initialized with (const char *const a = "a";
+			// const char *const l[] = {a};).
+			return g.rv(in.scalar), true
+		}
+		g.refLoad = true
 		return g.load(g.tlv(e, false)), true
 	case *deref, *member, *compoundLit:
+		g.refLoad = true
 		return g.load(g.tlv(e, false)), true
 	case *decay:
 		if e.x.ty().kind == kFunc {
@@ -1452,7 +1460,7 @@ func (g *gen) staticInitFor(s *symbol, shared bool) (string, bool) {
 		// What Go would compute as the package starts (a call, an
 		// address that is not an element's or a field's): a unit's
 		// variables are given such values by its own function.
-		for _, call := range []string{"unsafe.Add(", "c23.String(", "c23.LabelAddr(", "c23.Addr(", "math."} {
+		for _, call := range []string{"unsafe.Add(", "c23.String(", "c23.LabelAddr(", "c23.Addr(", "c23.Conv", "c23.ByteView(", "math."} {
 			if strings.Contains(lit, call) {
 				return "", false
 			}
@@ -1483,13 +1491,14 @@ func (g *gen) staticInit(s *symbol) (string, bool) {
 	if s.init == nil || s.tls {
 		return "", false
 	}
-	g.refs, g.refFunc = map[*symbol]bool{}, false
+	g.refs, g.refFunc, g.refLoad = map[*symbol]bool{}, false, false
 	var lit string
 	ok := false
 	pre := g.capture(func() { lit, ok = g.initLit(s.t, s.init) })
 	refs, refFunc := g.refs, g.refFunc
 	g.refs, g.refFunc = nil, false
-	if !ok || pre != "" || refFunc {
+	if !ok || pre != "" || refFunc || g.refLoad && g.o.unit != "" {
+		// (What is loaded is what Go would load as the package starts.)
 		return "", false
 	}
 	for r := range refs {
