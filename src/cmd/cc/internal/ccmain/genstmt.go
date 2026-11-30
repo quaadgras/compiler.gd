@@ -202,6 +202,9 @@ func (g *gen) funcLit(f *funcDecl) string {
 
 	locals, text = usedLocals(locals, g.cells.String(), text, g.inBody)
 
+	if !needsFlat(f) && !g.jmp && g.cells.Len() == 0 {
+		locals, text = sinkLocals(locals, text, len(f.labels) != 0 || len(f.addrLabels) != 0 || strings.Contains(text, "goto "))
+	}
 	fb.WriteString(locals)
 	fb.WriteString(g.cells.String())
 	if g.flatSt != nil {
