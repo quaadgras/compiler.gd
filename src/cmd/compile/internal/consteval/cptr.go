@@ -5,7 +5,10 @@
 package consteval
 
 import (
+	"strings"
+
 	"cmd/compile/internal/ir"
+	"cmd/compile/internal/noder"
 	"cmd/compile/internal/types"
 )
 
@@ -24,8 +27,188 @@ import (
 // are. Anything else that is done to it ends the evaluation.
 
 type uptr struct {
-	r ref
-	t *types.Type // the type of r's slots; nil for the nil pointer
+	r   ref
+	t   *types.Type // the type of r's slots; nil for the nil pointer
+	raw *rawMem     // what malloc returned, if nothing gave it a type yet
+}
+
+// A rawMem is the memory of a malloc(n). It has slots once it is
+// used as a pointer to some type, and then only as that.
+type rawMem struct {
+	n int64
+	s []value
+	t *types.Type
+}
+
+// typed returns p as a pointer to elements of the type t, making
+// malloc's memory of them if it has no type yet. With no t it
+// returns p if it has a type.
+func (in *interp) typed(n ir.Node, p uptr, t *types.Type) uptr {
+	m := p.raw
+	if m == nil {
+		return p
+	}
+	if m.s == nil {
+		if t == nil {
+			in.unsupported(n, "memory of no type")
+		}
+		types.CalcSize(in.gd, t)
+		if t.Size() == 0 {
+			in.unsupported(n, "memory of "+t.String())
+		}
+		count := m.n / t.Size()
+		in.step(n, count)
+		m.s = make([]value, count)
+		for i := range m.s {
+			m.s[i] = in.zero(n, t)
+		}
+		m.t = t
+	}
+	return uptr{r: ref{s: m.s}, t: m.t}
+}
+
+// A leaf is a number or a pointer in memory, off bytes from where a
+// walk of the memory started.
+type leaf struct {
+	s   []value
+	i   int
+	t   *types.Type
+	off int64
+}
+
+// leaves returns the numbers and pointers of the size bytes at p.
+func (in *interp) leaves(n ir.Node, p uptr, size int64) []leaf {
+	if p.t == nil {
+		in.panics(n, "nil pointer")
+	}
+	var out []leaf
+	var walk func(s []value, i int, t *types.Type, off int64)
+	walk = func(s []value, i int, t *types.Type, off int64) {
+		if off >= size {
+			return
+		}
+		in.step(n, 1)
+		switch {
+		case t.IsArray():
+			a := s[i].(*agg)
+			for k := range a.e {
+				walk(a.e, k, t.Elem(), off+int64(k)*t.Elem().Size())
+			}
+		case t.IsStruct():
+			a := s[i].(*agg)
+			for k, f := range t.Fields() {
+				walk(a.e, k, f.Type, off+f.Offset)
+			}
+		case t.IsInteger(), t.IsFloat(), t.IsBoolean(), t.IsPtr():
+			if off+t.Size() > size {
+				in.unsupported(n, "part of a value")
+			}
+			out = append(out, leaf{s, i, t, off})
+		default:
+			in.unsupported(n, "memory of "+t.String())
+		}
+	}
+	types.CalcSize(in.gd, p.t)
+	if p.t.Size() == 0 {
+		in.unsupported(n, "memory of "+p.t.String())
+	}
+	for i, off := p.r.i, int64(0); off < size; i, off = i+1, off+p.t.Size() {
+		if i >= len(p.r.s) {
+			in.panics(n, "out of the object")
+		}
+		walk(p.r.s, i, p.t, off)
+	}
+	return out
+}
+
+// memcpy copies size bytes from src to dst, which hold the same.
+func (in *interp) memcpy(n ir.Node, dstv, srcv value, size int64) {
+	dst, ok := dstv.(uptr)
+	src, ok2 := srcv.(uptr)
+	if !ok || !ok2 || size < 0 {
+		in.unsupported(n, "memcpy")
+	}
+	if size == 0 {
+		return
+	}
+	src = in.typed(n, src, nil)
+	dst = in.typed(n, dst, src.t)
+	if dst.r.ro {
+		in.panics(n, "store in constant data")
+	}
+	from, to := in.leaves(n, src, size), in.leaves(n, dst, size)
+	if len(from) != len(to) {
+		in.unsupported(n, "memcpy to another type")
+	}
+	vals := make([]value, len(from))
+	for i, f := range from {
+		t := to[i]
+		same := f.t.Kind() == t.t.Kind() || f.t.IsInteger() && t.t.IsInteger() && f.t.Size() == t.t.Size() ||
+			f.t.IsPtr() && t.t.IsPtr() && types.Identical(f.t, t.t)
+		if !same || f.off != t.off || isUptr(f.t) {
+			in.unsupported(n, "memcpy to another type")
+		}
+		vals[i] = f.s[f.i]
+		if x, ok := vals[i].(int64); ok {
+			vals[i] = norm(t.t, x)
+		}
+	}
+	for i, t := range to {
+		t.s[t.i] = vals[i]
+	}
+}
+
+// memset sets size bytes at dst to c.
+func (in *interp) memset(n ir.Node, dstv value, c, size int64) {
+	dst, ok := dstv.(uptr)
+	if !ok || size < 0 {
+		in.unsupported(n, "memset")
+	}
+	if size == 0 {
+		return
+	}
+	if dst.raw != nil && dst.raw.s == nil {
+		if c&0xff == 0 {
+			return // it has zeros when it has a type
+		}
+		in.unsupported(n, "memset of memory of no type")
+	}
+	dst = in.typed(n, dst, nil)
+	if dst.r.ro {
+		in.panics(n, "store in constant data")
+	}
+	b := c & 0xff
+	for _, l := range in.leaves(n, dst, size) {
+		switch {
+		case b == 0:
+			l.s[l.i] = in.zero(n, l.t)
+		case l.t.IsInteger():
+			l.s[l.i] = norm(l.t, b*0x0101010101010101)
+		default:
+			in.unsupported(n, "memset of "+l.t.String())
+		}
+	}
+}
+
+// allocOf returns T if n is c23.AllocOf[T](size), whose first argument
+// is the dictionary of the instance.
+func (in *interp) allocOf(n *ir.CallExpr) *types.Type {
+	name := ir.StaticCalleeName(n.Fun)
+	if s := name.Sym(); !strings.HasPrefix(s.Name, "AllocOf[") || s.Pkg == nil || s.Pkg.Path != "internal/c23" {
+		return nil
+	}
+	if len(n.Args) < 2 || n.Args[0].Op() != ir.OADDR {
+		return nil
+	}
+	dict, ok := n.Args[0].(*ir.AddrExpr).X.(*ir.Name)
+	if !ok {
+		return nil
+	}
+	targs := noder.DictTypeArgs(in.gd, dict)
+	if len(targs) != 1 || targs[0].HasShape() {
+		return nil
+	}
+	return targs[0]
 }
 
 // An addr is the uintptr that a pointer was converted to.
@@ -65,10 +248,13 @@ func (in *interp) convPtr(n ir.Node, to, from *types.Type, v value) value {
 		if v.s == nil {
 			return uptr{}
 		}
-		return uptr{v, from.Elem()}
+		return uptr{r: v, t: from.Elem()}
 	case uptr:
 		if isUptr(to) {
 			return v
+		}
+		if v.raw != nil && to.IsPtr() {
+			v = in.typed(n, v, to.Elem())
 		}
 		if to.Kind() == types.TUINTPTR {
 			if v.t == nil {
@@ -96,6 +282,7 @@ func (in *interp) addPtr(n ir.Node, p uptr, off int64) value {
 	if off == 0 {
 		return p
 	}
+	p = in.typed(n, p, nil)
 	if p.t == nil {
 		in.panics(n, "arithmetic of the nil pointer")
 	}
@@ -126,6 +313,9 @@ func (in *interp) cString(n ir.Node, fn *ir.Func, s string) value {
 // cBytes returns the bytes of the C string at p, without the 0.
 func (in *interp) cBytes(n ir.Node, v value) []byte {
 	p, ok := v.(uptr)
+	if ok {
+		p = in.typed(n, p, nil)
+	}
 	if !ok || p.t == nil || p.t.Size() != 1 || !p.t.IsInteger() {
 		in.unsupported(n, "string")
 	}
@@ -152,6 +342,30 @@ func (in *interp) c23Call(n *ir.CallExpr, fn *ir.Func, name string, args []value
 		if s, ok := args[0].(string); ok {
 			return in.cString(n, fn, s), true
 		}
+	case "Malloc", "AllocRaw", "Calloc":
+		size, ok := args[0].(int64)
+		if name == "Calloc" {
+			m, ok2 := args[1].(int64)
+			if !ok2 || m != 0 && uint64(size) > uint64(callSteps)/uint64(m) {
+				in.unsupported(n, "calloc")
+			}
+			size *= m
+		}
+		if !ok || uint64(size) > callSteps {
+			in.unsupported(n, "malloc")
+		}
+		return uptr{raw: &rawMem{n: size}}, true
+	case "Free", "Free1":
+		return nil, true
+	case "Memcpy1", "Memmove", "Memmove1":
+		size, _ := args[2].(int64)
+		in.memcpy(n, args[0], args[1], size)
+		return args[0], true
+	case "Memset", "Memset1":
+		c, _ := args[1].(int64)
+		size, _ := args[2].(int64)
+		in.memset(n, args[0], c, size)
+		return args[0], true
 	case "Strlen1":
 		return int64(len(in.cBytes(n, args[0]))), true
 	case "Strcmp1":

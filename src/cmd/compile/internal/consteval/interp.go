@@ -76,6 +76,11 @@ const (
 type frame struct {
 	vars    map[*ir.Name][]value
 	results []*ir.Name
+	// inits has, for the expression that is evaluated, the variables
+	// that hold what their declarations gave them.
+	inits map[*ir.Name]ir.Node
+	// zeroed has those that assignments fill, before the expression.
+	zeroed map[*ir.Name]bool
 }
 
 type interp struct {
@@ -284,9 +289,14 @@ func (in *interp) slot(f *frame, n *ir.Name) []value {
 	if s, ok := f.vars[n]; ok {
 		return s
 	}
+	if e, ok := f.inits[n]; ok {
+		s := []value{in.eval(f, e)}
+		f.vars[n] = s
+		return s
+	}
 	switch n.Class {
 	case ir.PAUTO, ir.PPARAMOUT:
-		if f.vars == nil || n.IsClosureVar() {
+		if f.vars == nil || f.inits != nil && !f.zeroed[n] || n.IsClosureVar() {
 			break
 		}
 		s := []value{in.zero(n, n.Type())}
@@ -1046,6 +1056,13 @@ func (in *interp) call(f *frame, n *ir.CallExpr) value {
 	if t := staticTypeOf(in.gd, n); t != nil {
 		return iface{n.Type(), rtype{t}}
 	}
+	if t := in.allocOf(n); t != nil {
+		size, ok := in.eval(f, n.Args[1]).(int64)
+		if !ok || uint64(size) > callSteps {
+			in.unsupported(n, "malloc")
+		}
+		return in.typed(n, uptr{raw: &rawMem{n: size}}, t).r
+	}
 	args := make([]value, len(n.Args))
 	for i, a := range n.Args {
 		args[i] = in.eval(f, a)
@@ -1140,6 +1157,12 @@ func (in *interp) native(n *ir.CallExpr, fn *ir.Func, args []value) (value, bool
 		}
 	case "math/bits":
 		switch sym.Name {
+		case "Mul64":
+			hi, lo := bits.Mul64(uint64(args[0].(int64)), uint64(args[1].(int64)))
+			return tuple{int64(hi), int64(lo)}, true
+		case "Add64":
+			sum, carry := bits.Add64(uint64(args[0].(int64)), uint64(args[1].(int64)), uint64(args[2].(int64)))
+			return tuple{int64(sum), int64(carry)}, true
 		case "RotateLeft", "RotateLeft8", "RotateLeft16", "RotateLeft32", "RotateLeft64":
 			t := fn.Type().Param(0).Type
 			size := uint64(t.Size()) * 8

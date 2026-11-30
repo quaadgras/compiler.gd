@@ -253,22 +253,36 @@ func (in *interp) typeMethod(n ir.Node, t *types.Type, name string, args []value
 		return in.structField(n, t, arg(t.NumFields()))
 	case "NumIn":
 		must(k == abi.Func)
-		return int64(t.NumParams())
+		return int64(len(userParams(t)))
 	case "NumOut":
 		must(k == abi.Func)
 		return int64(t.NumResults())
 	case "In":
 		must(k == abi.Func)
-		return typ(t.Param(arg(t.NumParams())).Type)
+		ps := userParams(t)
+		return typ(ps[arg(len(ps))].Type)
 	case "Out":
 		must(k == abi.Func)
 		return typ(t.Result(arg(t.NumResults())).Type)
 	case "IsVariadic":
 		must(k == abi.Func)
-		return t.IsVariadic()
+		ps := userParams(t)
+		return len(ps) > 0 && ps[len(ps)-1].IsDDD()
 	}
 	in.unsupported(n, "reflect.Type."+name)
 	return nil
+}
+
+// userParams returns the parameters of the function type t that the
+// program wrote: not the buffers that the compiler adds for results.
+func userParams(t *types.Type) []*types.Field {
+	var ps []*types.Field
+	for _, p := range t.Params() {
+		if !p.IsOutBufParam() {
+			ps = append(ps, p)
+		}
+	}
+	return ps
 }
 
 // structField is the reflect.StructField of the field i of t.

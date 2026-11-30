@@ -217,6 +217,8 @@ func parsed(s string) string {
 	return itoa(n * 2)
 }
 
+func returnsPointer(n int, more ...string) *int { n += len(more); return &n }
+
 func main() {
 	var x T
 	var p *T
@@ -285,6 +287,25 @@ func main() {
 	check("TypeFor iface", reflect.TypeFor[fmt.Stringer]().String(), "fmt.Stringer")
 	check("TypeFor PkgPath", reflect.TypeFor[fmt.Stringer]().PkgPath(), "fmt")
 	check("TypeFor error", reflect.TypeFor[error]().PkgPath()+reflect.TypeFor[error]().Name(), "error")
+
+	// And through a variable that nothing assigns to.
+	t := reflect.TypeOf(x)
+	check("local Type Size", t.Size(), xt.Size())
+	check("local Type Field", t.Field(3).Type.Elem().Field(1).Name, xt.Field(3).Type.Elem().Field(1).Name)
+	u := reflect.TypeOf(x)
+	if len(os.Args) > 5 {
+		u = reflect.TypeOf(p)
+	}
+	check("assigned Type", u.Kind(), reflect.Struct)
+
+	// A function that returns a pointer has the parameters that it was written with.
+	ft := reflect.TypeOf(returnsPointer)
+	rft := run(reflect.TypeOf)(returnsPointer)
+	check("func NumIn", ft.NumIn(), rft.NumIn())
+	check("func In", ft.In(1).String(), rft.In(1).String())
+	check("func IsVariadic", ft.IsVariadic(), rft.IsVariadic())
+	check("func NumOut", ft.NumOut(), rft.NumOut())
+	check("func String", ft.String(), rft.String())
 
 	if failed {
 		os.Exit(1)

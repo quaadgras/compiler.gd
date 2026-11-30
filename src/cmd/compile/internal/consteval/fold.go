@@ -126,7 +126,8 @@ func Package(gd *base.Invocation, pkg *ir.Package) {
 		return
 	}
 	for _, fn := range pkg.Funcs {
-		fo := &folder{gd: gd, st: stateOf(gd), fn: fn, stmts: make(map[ir.Node]bool)}
+		fo := &folder{gd: gd, st: stateOf(gd), fn: fn, stmts: make(map[ir.Node]bool), defLoop: make(map[*ir.Name]ir.Node),
+			pos: make(map[ir.Node]stmtPos), stores: make(map[*ir.Name][]ir.Node)}
 		ir.WithFunc(gd, fn, func() {
 			fo.mark(fn.Body)
 			ir.EditChildren(fn, fo.edit)
@@ -140,11 +141,183 @@ type folder struct {
 	fn    *ir.Func
 	stmts map[ir.Node]bool  // the nodes that are statements, whose values nothing uses
 	temps map[*ir.Name]bool // the temporaries of the expression that is tried
+
+	// For the variables that an expression may read (see local).
+	inits   map[*ir.Name]ir.Node   // of the expression that is tried: what they hold
+	loop    ir.Node                // the innermost loop around the node that is visited
+	defLoop map[*ir.Name]ir.Node   // the innermost loop around each declaration
+	uses    map[*ir.Name]int       // how many times each is read or has its address taken
+	jumps   bool                   // whether the function has a goto
+	cur     ir.Node                // the statement that is visited
+	pos     map[ir.Node]stmtPos    // where each statement that was reached is
+	stores  map[*ir.Name][]ir.Node // the assignments to each variable, or to parts of it, that were reached
+	prelude []ir.Node              // of the expression that is tried: the assignments to run first
+	zeroed  map[*ir.Name]bool      // of the expression that is tried: the variables that they fill
+}
+
+// A stmtPos is the place of a statement: the list that it is in, by
+// its first statement, and its index there.
+type stmtPos struct {
+	list ir.Node
+	i    int
+}
+
+// baseVar returns the variable that the addressable expression n is, or
+// is a part of, if n has no pointer to follow and no index to compute.
+func baseVar(n ir.Node) *ir.Name {
+	for {
+		switch x := n.(type) {
+		case *ir.Name:
+			return x
+		case *ir.SelectorExpr:
+			if x.Op() != ir.ODOT {
+				return nil
+			}
+			n = x.X
+		case *ir.IndexExpr:
+			if !x.X.Type().IsArray() || x.Index.Op() != ir.OLITERAL {
+				return nil
+			}
+			n = x.X
+		case *ir.ParenExpr:
+			n = x.X
+		default:
+			return nil
+		}
+	}
+}
+
+// declared notes the loop that the variable that s declares is in.
+func (fo *folder) declared(s ir.Node) {
+	if as, ok := s.(*ir.AssignStmt); ok && as.Def {
+		if name, ok := as.X.(*ir.Name); ok && name.Defn == as {
+			if _, ok := fo.defLoop[name]; !ok {
+				fo.defLoop[name] = fo.loop
+			}
+		}
+	}
+}
+
+// filled reports whether name is a variable of the third kind of
+// local, and adds its assignments to the prelude if it is.
+func (fo *folder) filled(name *ir.Name) bool {
+	st := fo.stores[name]
+	at, ok := fo.pos[fo.cur]
+	uses := fo.uses[name]
+	if as, ok := name.Defn.(*ir.AssignStmt); ok && len(st) > 0 && st[0] == ir.Node(as) {
+		uses++ // the declaration is the first of them, and was not counted
+	}
+	if len(st) == 0 || !ok || fo.jumps || uses != len(st)+1 {
+		return false
+	}
+	for i, s := range st {
+		as := s.(*ir.AssignStmt)
+		p := fo.pos[s]
+		if p.list != at.list || p.i >= at.i || i == 0 && as.X != ir.Node(name) {
+			return false
+		}
+	}
+	fo.zeroed[name] = true
+	for _, s := range st {
+		if y := s.(*ir.AssignStmt).Y; y != nil && !fo.evaluable(y) {
+			delete(fo.zeroed, name)
+			return false
+		}
+	}
+	fo.prelude = append(fo.prelude, st...)
+	return true
+}
+
+// count fills fo.uses.
+func (fo *folder) count() {
+	fo.uses = make(map[*ir.Name]int)
+	ir.VisitList(fo.fn.Body, func(n ir.Node) {
+		switch n := n.(type) {
+		case *ir.Name:
+			fo.uses[n]++
+		case *ir.AssignStmt:
+			if name, ok := n.X.(*ir.Name); ok && name.Defn == n {
+				fo.uses[name]--
+			}
+		case *ir.Decl:
+			fo.uses[n.X]--
+		case *ir.ClosureExpr:
+			for _, v := range n.Func.ClosureVars {
+				if v.Outer != nil {
+					fo.uses[v.Outer] += 2
+				}
+			}
+		case *ir.BranchStmt:
+			if n.Op() == ir.OGOTO {
+				fo.jumps = true
+			}
+		}
+	})
+}
+
+// local reports whether the expression that is tried may read the
+// variable name, or take its address if addr is set, as if it held
+// what its declaration gave it. It does if nothing else can have
+// changed it:
+//
+//   - nothing assigns to it or takes its address, and its value has
+//     no pointer for something else to store through; or
+//   - the expression is all that uses it, and runs at most once each
+//     time the declaration does; or
+//   - the expression is all that uses it but for assignments of
+//     constants to it and to its parts, the first of them to all of
+//     it, which are before the expression's statement in the list
+//     that it is in: it then holds what they give it. (It is what
+//     cmd/cc makes of a compound literal.)
+func (fo *folder) local(name *ir.Name, addr bool) bool {
+	if _, ok := fo.inits[name]; ok {
+		return true
+	}
+	if fo.zeroed[name] {
+		return true
+	}
+	if name.Class != ir.PAUTO || name.IsClosureVar() || name.Curfn != fo.fn {
+		return false
+	}
+	if fo.uses == nil {
+		fo.count()
+	}
+	if fo.filled(name) {
+		return true
+	}
+	as, ok := name.Defn.(*ir.AssignStmt)
+	if !ok || as.Op() != ir.OAS || as.X != name || as.Y == nil {
+		return false
+	}
+	loop, seen := fo.defLoop[name]
+	once := seen && loop == fo.loop && !fo.jumps && fo.uses[name] == 1
+	constant := !addr && !name.Addrtaken() && !ir.Reassigned(name)
+	if constant && !plain(name.Type()) {
+		call, ok := as.Y.(*ir.CallExpr)
+		constant = ok && call.Op() == ir.OCALLFUNC && staticTypeOf(fo.gd, call) != nil
+	}
+	if !once && !constant {
+		return false
+	}
+	fo.inits[name] = nil // while its value is looked at
+	if !fo.evaluable(as.Y) {
+		delete(fo.inits, name)
+		return false
+	}
+	fo.inits[name] = as.Y
+	return true
 }
 
 func (fo *folder) mark(list ir.Nodes) {
-	for _, n := range list {
+	for i, n := range list {
 		fo.stmts[n] = true
+		fo.pos[n] = stmtPos{list[0], i}
+		if as, ok := n.(*ir.AssignStmt); ok && as.Op() == ir.OAS {
+			// With no value, it gives the variable its zero value.
+			if name := baseVar(as.X); name != nil && name.Class == ir.PAUTO && (as.Y != nil || as.X == ir.Node(name)) {
+				fo.stores[name] = append(fo.stores[name], n)
+			}
+		}
 	}
 }
 
@@ -152,7 +325,24 @@ func (fo *folder) edit(n ir.Node) ir.Node {
 	if n == nil {
 		return n
 	}
-	fo.mark(n.Init())
+	// The statements of an init are part of the statement that it is in.
+	for _, s := range n.Init() {
+		fo.stmts[s] = true
+	}
+	fo.declared(n)
+	outer, cur := fo.loop, fo.cur
+	defer func() { fo.loop, fo.cur = outer, cur }()
+	if _, ok := fo.pos[n]; ok {
+		fo.cur = n
+	}
+	switch n.(type) {
+	case *ir.ForStmt, *ir.RangeStmt:
+		// What the loop's init declares is declared once.
+		for _, s := range n.Init() {
+			fo.declared(s)
+		}
+		fo.loop = n
+	}
 	switch n := n.(type) {
 	case *ir.BlockStmt:
 		fo.mark(n.List)
@@ -230,7 +420,13 @@ func (fo *folder) evaluable(n ir.Node) bool {
 	}
 	switch n.Op() {
 	case ir.ONAME:
-		return fo.temps[n.(*ir.Name)]
+		n := n.(*ir.Name)
+		return fo.temps[n] || fo.local(n, false)
+	case ir.OADDR:
+		name := baseVar(n.(*ir.AddrExpr).X)
+		return name != nil && fo.local(name, true)
+	case ir.OPTRLIT:
+		return fo.evaluable(n.(*ir.AddrExpr).X)
 	case ir.OLITERAL, ir.ONIL, ir.OTYPE:
 		return true
 	case ir.OCONV, ir.OCONVNOP, ir.OSTR2BYTES, ir.OSTR2RUNES, ir.OCONVIFACE:
@@ -295,6 +491,9 @@ func (fo *folder) try(n ir.Node) (lit ir.Node) {
 		return nil
 	}
 	fo.temps = make(map[*ir.Name]bool)
+	fo.inits = make(map[*ir.Name]ir.Node)
+	fo.zeroed = make(map[*ir.Name]bool)
+	fo.prelude = nil
 	if !fo.evaluable(n) {
 		return nil
 	}
@@ -337,7 +536,18 @@ func (fo *folder) try(n ir.Node) (lit ir.Node) {
 			gd.WarnfAt(n.Pos(), "consteval: %v not evaluated: %s (%d steps)", n, why, used)
 		}
 	}()
-	lit = in.result(n, t, in.eval(&frame{vars: make(map[*ir.Name][]value)}, n))
+	f := &frame{vars: make(map[*ir.Name][]value), inits: fo.inits, zeroed: fo.zeroed}
+	for _, s := range fo.prelude {
+		// Not its init, which declares.
+		as := s.(*ir.AssignStmt)
+		r := in.addr(f, as.X)
+		if as.Y == nil {
+			in.store(as, r, in.zero(as, as.X.Type()))
+		} else {
+			in.store(as, r, in.eval(f, as.Y))
+		}
+	}
+	lit = in.result(n, t, in.eval(f, n))
 	if lit != nil && len(fo.temps) != 0 {
 		// The temporaries go with the expression: nothing else may read them.
 		uses := func(n ir.Node) (c int) {

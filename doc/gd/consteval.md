@@ -34,6 +34,16 @@ package reflect), and `test/consteval_fold.go` checks which calls it takes.
   themselves: in `len(split("a,b"))` and `mk(3).x`, the call is not
   replaced, since a literal cannot say a slice or a pointer, but the
   expression around it is.
+- An argument may also be a variable of the function, or its address,
+  when it holds what its declaration gave it, a constant. That is so
+  when nothing assigns to it or takes its address and its value has no
+  pointer (`n := 10; fib(n)`, `t := reflect.TypeOf(x); t.Size()`); when
+  the call is all that uses it, in the loop that declares it
+  (`a := point{1, 2}; f(&a)`, `s := []int{1, 2}; sum(s)`); and when the
+  call is all that uses it but for assignments of constants to it and to
+  its fields, before the call's statement in the same list of statements,
+  which is what cmd/cc makes of a compound literal. `f(&point{1, 2})` is
+  an argument made of constants.
 - The call's value is used: a call that is a statement is left alone, and
   so are the calls of `go` and `defer`.
 
@@ -89,8 +99,7 @@ not an interface, and so is `reflect.TypeFor[T]().Field(0).Tag.Get("json")`.
 
 Not answered: methods (`NumMethod`, `Method`, `Implements`), `Set` and the
 other ways to change a value, `New`, `Zero`, `MakeSlice` and the like, maps
-and channels, and a `reflect.Type` that was put in a variable of the
-function that the call is in (`t := reflect.TypeOf(x)`, then `t.Size()`).
+and channels, and a `reflect.Type` in a variable that is assigned to again.
 
 ## 3. C and C++
 
@@ -109,9 +118,13 @@ cc writes for the rest (`consteval/cptr.go`):
 - a void pointer becomes a pointer of the type it had again.
 
 A pointer that leaves its object, a store in a string literal, and a
-pointer read as another type end the evaluation, as a panic does. Of the
-library, `strlen` and `strcmp` are answered; the rest is run if its body
-is there. `cmd/cc/testdata/programs/consteval.c` compares with gcc.
+pointer read as another type end the evaluation, as a panic does.
+
+Of the library, `malloc`, `calloc`, `free`, `memcpy`, `memmove`, `memset`,
+`strlen` and `strcmp` are answered; the rest is run if its body is there.
+What malloc returns has the type of the first pointer that it is used as,
+and zeros; `memcpy` is between memory of the same numbers at the same
+places, and `memset` to a byte other than 0 is of integers. `cmd/cc/testdata/programs/consteval.c` compares with gcc.
 
 ## 4. What is never run
 
@@ -149,7 +162,5 @@ steps per package, after which the pass stops.
 - Maps, function literals and function values, results with slices or
   pointers, package variables that nothing writes (tables).
 - The rest of package reflect (section 2).
-- C: a pointer to a local variable or a compound literal as an argument
-  (`dist(&a, &b)`: the compiler would have to know what the variable holds
-  at the call), `const` tables, `memcpy` and the rest of the library.
+- C: `const` tables, the rest of the library, memory read as another type.
 - A call whose result is not used could be removed.

@@ -689,9 +689,107 @@ func main() {
 	check("mkPadded", mkPadded(4), run(mkPadded)(4))
 	check("big", big(1)[5000], 5001)
 
+	locals()
+
 	if failed {
 		os.Exit(1)
 	}
+}
+
+func sumPt(p *point) int { p.x++; return p.x + p.y }
+func bumpInt(p *int) int { *p++; return *p }
+func incAll(s []int) {
+	for i := range s {
+		s[i]++
+	}
+}
+func sumSlice(s []int) int {
+	t := 0
+	for _, x := range s {
+		t += x
+	}
+	return t
+}
+
+func gotoLoop() int {
+	k, t, i := 0, 0, 0
+loop:
+	t += bumpInt(&k)
+	i++
+	if i < 3 {
+		goto loop
+	}
+	return t
+}
+
+// locals checks the calls whose arguments are variables that hold
+// what their declarations gave them, and those that do not.
+func locals() {
+	check("pointer to literal", sumPt(&point{x: 1, y: 2}), run(sumPt)(&point{x: 1, y: 2}))
+	a := point{x: 3, y: 4}
+	check("address of local", sumPt(&a), 8)
+
+	b := point{x: 1}
+	r1 := sumPt(&b)
+	r2 := sumPt(&b)
+	check("local used twice", r1*10+r2, 23)
+
+	k, t := 0, 0
+	for i := 0; i < 3; i++ {
+		t += bumpInt(&k)
+	}
+	check("local in a loop", t, 6)
+	t = 0
+	for i := 0; i < 3; i++ {
+		k2 := 10
+		t += bumpInt(&k2)
+	}
+	check("local of a loop", t, 33)
+	t = 0
+	for k3 := 0; t < 5; {
+		t += bumpInt(&k3)
+	}
+	check("local of a loop's init", t, 6)
+	check("goto", gotoLoop(), 6)
+
+	s := []int{1, 2, 3}
+	incAll(s)
+	check("slice changed", sumSlice(s), 9)
+	s2 := []int{1, 2, 3}
+	check("slice", sumSlice(s2), 6)
+
+	n := 10
+	check("constant local", fib(n)+fib(n), 110)
+	m := 5
+	m++
+	check("assigned local", fib(m), 8)
+
+	var c point
+	if len(os.Args) > 5 {
+		c = point{x: 100}
+	}
+	c.y = 1
+	check("filled in a branch", sumPt(&c), 2)
+	var d point
+	d = point{}
+	d.x = 5
+	d.y = 6
+	check("filled", sumPt(&d), 12)
+	var e point
+	e.y = 6
+	for i := 0; i < 2; i++ {
+		e.y++
+	}
+	e.x = 1
+	check("filled around a loop", sumPt(&e), 10)
+
+	k4 := 0
+	f := func() { k4 = 5 }
+	f()
+	check("captured", bumpInt(&k4), 6)
+
+	arr := [4]int{1, 2, 3, 4}
+	check("array element", bumpInt(&arr[2]), 4)
 }
 
 func hashInt(s string) int { return int(hash(s)) }
