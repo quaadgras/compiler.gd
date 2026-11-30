@@ -55,7 +55,7 @@ func TestNative(t *testing.T) {
 				if cgo == "1" {
 					// A package of the program's with cgo's:
 					// the runtime's dlopen is the libc's.
-					if err := os.WriteFile(filepath.Join(dir, "cgo.go"), []byte("package main\n\n// #include <stdlib.h>\nimport \"C\"\n\nvar _ = C.free\n"), 0o666); err != nil {
+					if err := os.WriteFile(filepath.Join(dir, "cgo.go"), []byte("package main\n\nimport \"C\"\n"), 0o666); err != nil {
 						t.Fatal(err)
 					}
 				}

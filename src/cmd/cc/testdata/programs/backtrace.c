@@ -1,9 +1,10 @@
-// execinfo.h: backtrace and backtrace_symbols_fd, which say the functions
-// that the program is in (what is printed is compared as far as whether
-// the function itself is in it; a C library without them, musl's (its header has no library behind it), prints
-// what they would).
+// execinfo.h: backtrace and backtrace_symbols, which say the functions
+// that the program is in: what is printed is whether the function itself
+// is among them. gcc's program prints what they would say: musl has
+// none (its header has no library behind it), and glibc's names no
+// function that is static.
 #include <stdio.h>
-#if defined(__GD_CC__) || defined(__GLIBC__)
+#if defined(__GD_CC__)
 #include <execinfo.h>
 #define HAVE_EXECINFO 1
 #endif
@@ -13,7 +14,7 @@
 
 static int __attribute__((noinline)) inner(void) {
 #ifndef HAVE_EXECINFO
-	return 1; // (musl has none: what gcc prints there)
+	return 1; // (gcc's: what a backtrace with the names would find)
 #else
 	void *pcs[16];
 	int n = backtrace(pcs, 16);

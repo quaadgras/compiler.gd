@@ -269,7 +269,7 @@ func convLoad(p unsafe.Pointer, t *abi.Type) unsafe.Pointer
 //
 //go:nocheckptr
 func ByteView(p unsafe.Pointer) unsafe.Pointer {
-	if uintptr(p)&(1<<54) != 0 {
+	if uint64(uintptr(p))&(1<<54) != 0 {
 		return byteViewEnd(uintptr(p))
 	}
 	return p
