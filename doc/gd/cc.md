@@ -791,9 +791,11 @@ linker's, which names it, if the program can reach its call. With
 program's Go defines have to be said (`extern`).
 
 C++'s objects are constructed by the package's `init`, before the
-`init` of what imports it. A `main` of C's is an ordinary function
-(`c_main`), except in a package `main` that has none of Go's, whose main
-it is.
+`init` of what imports it, those of one file before those of the next,
+in the order of the files' names. A `main` of C's is an ordinary function
+(`c_main`), and `cc_main`, with no parameters, calls it with the
+program's arguments and exits with what it returns; in a package `main`
+that has no main of Go's, it is the program's.
 
 The translation is kept in `$GOCACHE/gd-cc`, with the hash of every file
 that it read, and the objects in `$GOCACHE/gd-units`

@@ -291,7 +291,7 @@ func (pg *pkgGen) unitInits(b *strings.Builder) {
 // it.
 func (pg *pkgGen) unitMain(b *strings.Builder, u *unit) {
 	m := pg.ext["main"]
-	if !pg.o.main || m == nil || m.kind != symFunc || !m.defined {
+	if !pg.o.main && !pg.o.link || m == nil || m.kind != symFunc || !m.defined {
 		return
 	}
 	pg.info.Main = true

@@ -60,6 +60,10 @@ stderr 'example.com/errcc: bad.cc:2:'
 go run ./cmain one two
 stdout 'cmain 2 one'
 
+# Or be run by the program that imports it.
+! go run ./runmain
+stderr 'exit status 8'
+
 -- go.mod --
 module example.com
 
@@ -154,7 +158,7 @@ void engine_report() {
 -- engine/core/sub/more.cpp --
 #include "core/util.h"
 int more(int x) { return scale(x); }
-int main() { return more(1); }
+int main(int argc, char **argv) { return more(argc + 1); }
 -- engine/core/skip/skip.cpp --
 #error not compiled
 -- engine/lib/wide.c --
@@ -260,6 +264,26 @@ package errcc
 int f() {
 	return undeclared;
 }
+-- runmain/runmain.go --
+package main
+
+import (
+	_ "unsafe"
+
+	_ "example.com/engine"
+)
+
+//go:linkname engineMain example.com/engine.cc_main
+func engineMain()
+
+//go:linkname engineOnStart example.com/engine.c_engine_on_start
+func engineOnStart(level int32) {}
+
+//go:linkname engineOnValue example.com/engine.c_engine_on_value
+func engineOnValue(x int32) int32 { return x }
+
+func main() { engineMain() }
+-- runmain/empty.s --
 -- cmain/cmain.go --
 //go:cc files main.c
 

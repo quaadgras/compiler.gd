@@ -198,6 +198,9 @@ func ccPackage(bp *build.Package) (*CCPackage, error) {
 			}
 		}
 	}
+	// In the order of their names, whatever lines they are in: it is that
+	// of C++'s constructors.
+	slices.SortStableFunc(cc.Files, func(a, b cchost.PackageFile) int { return strings.Compare(a.Name, b.Name) })
 	return cc, nil
 }
 
