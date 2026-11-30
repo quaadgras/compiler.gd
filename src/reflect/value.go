@@ -1021,7 +1021,7 @@ func callReflect(ctxt *makeFuncImpl, frame unsafe.Pointer, retValid *bool, regs 
 
 	// Copy arguments into Values.
 	ptr := frame
-	in := make([]Value, 0, int(ftyp.InCount))
+	in := make([]Value, 0, len(ftyp.InSlice()))
 	for i, typ := range ftyp.InSlice() {
 		if typ.Size() == 0 {
 			in = append(in, Zero(toRType(typ)))

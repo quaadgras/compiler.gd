@@ -351,7 +351,7 @@ func (t rtype) NumIn() int {
 	if tt == nil {
 		panic("reflect: NumIn of non-func type")
 	}
-	return int(tt.InCount)
+	return tt.NumIn()
 }
 
 func (t rtype) NumOut() int {

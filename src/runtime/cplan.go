@@ -52,9 +52,12 @@ type cPlanWord struct {
 }
 
 // cPlanMaxWords is the most words of a type that has a cPlan: Godot's
-// classes (a Control, a Node) are thousands of bytes, and a conversion to
-// one that has no plan walks the type for each of its words.
-const cPlanMaxWords = 1 << 14
+// classes (a Control, a Node) are thousands of bytes, its canvas
+// renderer half a million (an array of 65536 pointers, converted to
+// by each call of a method of it through a pointer to a function), and
+// a conversion to one that has no plan walks the type for each of its
+// words.
+const cPlanMaxWords = 1 << 20
 
 // cPlans is where the cPlans are kept: a table of the types' addresses,
 // open addressing, in which a plan stays once it is in (as many as the
