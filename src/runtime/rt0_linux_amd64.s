@@ -15,7 +15,8 @@ TEXT _rt0_amd64_linux_zdata(SB),NOSPLIT|NOFRAME,$0
 	XORPS	X15, X15
 	XORL	R14, R14	// there is no g yet
 	LEAQ	runtime·end(SB), AX
-	SUBQ	$32, SP		// room for the callee to spill AX
+	LEAQ	runtime·text(SB), BX
+	SUBQ	$32, SP		// room for the callee to spill AX and BX
 	CALL	runtime·zdataStart<ABIInternal>(SB)
 	XORL	AX, AX
 	CALL	runtime·zdataWork<ABIInternal>(SB)

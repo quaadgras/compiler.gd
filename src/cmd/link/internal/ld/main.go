@@ -94,7 +94,7 @@ func setupFlags(ctxt *Link) {
 	fs.BoolVar(&ctxt.flagAsan, "asan", false, "enable ASan interface")
 	fs.BoolVar(&ctxt.flagAslr, "aslr", true, "enable ASLR for buildmode=c-shared on windows")
 	fs.Var(&ctxt.flagLean, "lean", "gd: leave out of the function table what only tracebacks use (file and line numbers, inlined calls, and the names of functions of C's, which are their package's ?), but for the runtime's functions; -s -w does so for the functions of C's, unless -lean=false")
-	fs.BoolVar(&ctxt.flagZdata, "zdata", false, "gd: compress the data of the program, which decompresses it when it starts (linux/amd64 and linux/arm64, static executables)")
+	fs.BoolVar(&ctxt.flagZdata, "zdata", false, "gd: compress the data of the program, which decompresses it when it starts (executables for linux, static, and darwin on amd64 and arm64, and for windows/amd64)")
 
 	fs.StringVar(&ctxt.flagFieldTrack, "k", "", "set field tracking `symbol`")
 	fs.StringVar(&ctxt.flagLibGCC, "libgcc", "", "compiler support lib for internal linking; use \"none\" to disable")
@@ -397,8 +397,8 @@ func Main(arch *sys.Arch, theArch Arch, args []string, workDir string, status *i
 		ctxt.abiInternalVer = 0
 	}
 
-	if ctxt.flagZdata && (ctxt.HeadType != objabi.Hlinux || buildcfg.GOARCH != "amd64" && buildcfg.GOARCH != "arm64" || ctxt.flagEntrySymbol != "") {
-		Exitf("-zdata is for linux/amd64 and linux/arm64, and without -E")
+	if ctxt.flagZdata && (!ctxt.zdataSupported() || ctxt.flagEntrySymbol != "") {
+		Exitf("-zdata is for linux and darwin on amd64 and arm64, and windows/amd64, and without -E")
 	}
 
 	startProfile(ctxt)
@@ -508,8 +508,8 @@ func Main(arch *sys.Arch, theArch Arch, args []string, workDir string, status *i
 	default:
 		addlibpath(ctxt, "command line", "command line", fs.Arg(0), "main", "", zerofp)
 	}
-	if ctxt.flagZdata && (ctxt.BuildMode != BuildModeExe || ctxt.linkShared) {
-		Exitf("-zdata requires -buildmode=exe")
+	if ctxt.flagZdata && (ctxt.BuildMode != BuildModeExe && (ctxt.BuildMode != BuildModePIE || ctxt.HeadType == objabi.Hlinux) || ctxt.linkShared) {
+		Exitf("-zdata requires -buildmode=exe, or on Windows and macOS -buildmode=pie")
 	}
 	bench.Start("loadlib")
 	ctxt.loadlib()

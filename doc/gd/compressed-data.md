@@ -16,41 +16,70 @@ program of C's or C++'s:
 
 What it costs:
 
-- Time to start: `go version` (about 37 MB of data, 32 processors) 23 ms, and
-  110 ms confined to one processor. The machine was not idle.
+- Time to start, for `cmd/go` (`go version`), which has about 37 MB of data:
+
+  | | without | with |
+  |---|---|---|
+  | Linux, 32 processors (not idle) | 17 ms | 40 ms; 127 ms confined to one |
+  | macOS, M-series, 10 processors | 35 ms | 53 ms |
+  | Windows, 8 processors | 84 ms | 130 ms |
+
 - Memory: read-only data is private memory rather than pages of the file
-  that can be dropped and read again, whether it is used or not (`go
-  version`: 61 MB rather than 41).
-- The sections are `SHT_NOBITS`, so tools that read the function table or
-  types of the file (`go tool objdump`) fail or find nothing. Symbols, DWARF, `go version -m` and
+  that can be dropped and read again, whether it is used or not (Linux:
+  61 MB rather than 41; macOS: 85 rather than 42).
+- Tools that read the function table or types of the file (`go tool
+  objdump`) fail or find nothing. Symbols, DWARF, `go version -m` and
   the build id are as they were, and debuggers of a running program work.
 - The linker takes longer: 4 s for Godot's 68 MB, on 32 processors.
 
-It is for linux/amd64 and linux/arm64, executables that are static, not
-position-independent, and linked internally; the linker refuses
-others. (What others need: the relocations a loader applies to data would
-have to be taken out of its tables and applied after decompression.)
+It is for executables that are linked internally (so without cgo), for
+
+- linux/amd64 and linux/arm64, static and not position-independent,
+- windows/amd64, position-independent (the default) or not,
+- darwin/amd64 and darwin/arm64, likewise.
+
+The linker refuses others.
 
 ## How
 
-`cmd/link/internal/ld/zdata.go` rewrites the finished ELF file. The
-read-only segment has no bytes in the file and is mapped writable. The
-writable one has what `.go.buildinfo` and `.go.fipsinfo`, at its beginning,
-need. A segment that is added, at the first multiple of 64 kB at or after
-`runtime.end`, has a header, a table of chunks (of up to 4 MB, each compressed on
+`cmd/link/internal/ld/zdata*.go` rewrite the finished file:
+
+- ELF: the read-only segment has no bytes in the file and is mapped writable. The
+  writable one has what `.go.buildinfo` and `.go.fipsinfo`, at its beginning,
+  need. A segment is added at the first multiple of 64 kB at or after
+  `runtime.end`.
+- PE: `.rdata` has no bytes in the file and is writable. `.data` has
+  its beginning, with `.go.buildinfo`, `.go.fipsinfo` and the import address table.
+  The section `.zdata` is added at the end, with a copy of the load configuration,
+  which is in `.rdata` and the loader reads. `.reloc` is as long in memory as
+  it was, since sections are contiguous there.
+- Mach-O: the segments are cut at pages into pieces that stay and pieces
+  without bytes in the file (`__RODATA_Z`, `__DATA_CONST_Z`, `__DATA_Z`). What
+  stays is the code and its stubs, what dyld binds (`__got`),
+  `__go_buildinfo` and `__go_fipsinfo`. The segment `__ZDATA` is added at the
+  first page at or after `runtime.end`. dyld's tables and the numbers of
+  symbols' sections are written anew, and the file is signed again.
+
+What is added has a header, a table of chunks (of up to 4 MB, each compressed on
 its own, or stored if that saves less than an eighth), the ranges to make
 read-only, and the chunks.
 
-The entry point is `_rt0_GOARCH_linux_zdata` rather than
-`_rt0_GOARCH_linux` (so a program without `-zdata` has none of this), which
-calls `zdataStart`, `zdataWork` and `zdataFinish` (`runtime/zdata_linux.go`)
-first. When they run there is no data with an initial value, no g, no
+A program that is not where it was linked to be has pointers in its data to
+change. The loader cannot change those that are compressed. They are taken out of
+`.reloc`, or of dyld's rebases, and each chunk has a list of its own, which
+the thread that decompresses it applies.
+
+The entry point is `_rt0_GOARCH_GOOS_zdata` rather than
+`_rt0_GOARCH_GOOS` (so a program without `-zdata` has none of this), which
+calls `zdataStart`, `zdataWork` and `zdataFinish` (`runtime/zdata_start.go`)
+first. When they run there is no data with an initial value, no g, none of Go's
 thread-local storage and no signal handler: they are nosplit, use no
 table and no string, and have no write barriers. The memory they need
-is in `.noptrbss`. With more than 2 MB of data they make up to 7 threads,
-with clone, which share the chunks and end before the program starts;
-if clone fails there are fewer. Then `mprotect` makes read-only data
-read-only and the segment is unmapped.
+is in `.noptrbss`. They may be at any address: nothing may assume more
+alignment of the program than the system's page. With more than 2 MB of data they make up to 7 threads
+(clone, CreateThread, pthread_create), which share the chunks and end before the
+program starts; if threads cannot be made there are fewer. Then read-only data is
+made so (mprotect, VirtualProtect).
 
 ## The format
 

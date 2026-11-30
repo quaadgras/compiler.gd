@@ -16,7 +16,8 @@ TEXT _rt0_arm64_linux_lib(SB),NOSPLIT,$0
 TEXT _rt0_arm64_linux_zdata(SB),NOSPLIT|NOFRAME,$0
 	MOVD	$0, g		// there is no g yet
 	MOVD	$runtime·end(SB), R0
-	SUB	$32, RSP	// room for the callee to spill R0
+	MOVD	$runtime·text(SB), R1
+	SUB	$32, RSP	// room for the callee to spill R0 and R1
 	BL	runtime·zdataStart<ABIInternal>(SB)
 	MOVD	$0, R0
 	BL	runtime·zdataWork<ABIInternal>(SB)

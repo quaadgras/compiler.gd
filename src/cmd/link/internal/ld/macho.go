@@ -1406,7 +1406,47 @@ func machoDyldInfo(ctxt *Link) {
 		}
 		panic("unknown segment")
 	}
+	place := func(addr uint64) (uint8, uint64) {
+		for _, seg := range []*sym.Segment{&ctxt.Segtext, &ctxt.Segrelrodata, &ctxt.Segdata} {
+			if addr >= seg.Vaddr && addr < seg.Vaddr+seg.Length {
+				return segId(seg), addr - seg.Vaddr
+			}
+		}
+		panic("unknown segment")
+	}
+	rebase.AddBytes(ctxt.machoRebaseTable(ctxt.machorebase, place))
+	bind.AddBytes(ctxt.machoBindTable(place))
 
+	// TODO: export table.
+	// The symbols names are encoded as a trie. I'm really too lazy to do that
+	// for now.
+	// Without it, the symbols are not dynamically exported, so they cannot be
+	// e.g. dlsym'd. But internal linking is not the default in that case, so
+	// it is fine.
+}
+
+// machoRebaseTable is dyld's table of the rebases. place is the number of
+// the segment that has an address, and the offset in it.
+func (ctxt *Link) machoRebaseTable(recs []machoRebaseRecord, place func(addr uint64) (uint8, uint64)) []byte {
+	// TODO: use more compact encoding. The encoding is stateful, and
+	// we can use delta encoding.
+	ldr := ctxt.loader
+	var t []byte
+	t = append(t, REBASE_OPCODE_SET_TYPE_IMM|REBASE_TYPE_POINTER)
+	for _, r := range recs {
+		seg, off := place(uint64(ldr.SymValue(r.sym) + r.off))
+		t = append(t, REBASE_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB|seg)
+		t = binary.AppendUvarint(t, off)
+
+		t = append(t, REBASE_OPCODE_DO_REBASE_IMM_TIMES|1)
+	}
+	t = append(t, REBASE_OPCODE_DONE)
+	return append(t, make([]byte, Rnd(int64(len(t)), 8)-int64(len(t)))...)
+}
+
+// machoBindTable is dyld's table of the binds, as machoRebaseTable is.
+func (ctxt *Link) machoBindTable(place func(addr uint64) (uint8, uint64)) []byte {
+	ldr := ctxt.loader
 	dylibId := func(s loader.Sym) int {
 		slib := ldr.SymDynimplib(s)
 		for i, lib := range ctxt.dylib {
@@ -1417,65 +1457,40 @@ func machoDyldInfo(ctxt *Link) {
 		return BIND_SPECIAL_DYLIB_FLAT_LOOKUP // don't know where it is from
 	}
 
-	// Rebase table.
-	// TODO: use more compact encoding. The encoding is stateful, and
-	// we can use delta encoding.
-	rebase.AddUint8(REBASE_OPCODE_SET_TYPE_IMM | REBASE_TYPE_POINTER)
-	for _, r := range ctxt.machorebase {
-		seg := ldr.SymSect(r.sym).Seg
-		off := uint64(ldr.SymValue(r.sym)+r.off) - seg.Vaddr
-		rebase.AddUint8(REBASE_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB | segId(seg))
-		rebase.AddUleb(off)
-
-		rebase.AddUint8(REBASE_OPCODE_DO_REBASE_IMM_TIMES | 1)
-	}
-	rebase.AddUint8(REBASE_OPCODE_DONE)
-	sz := Rnd(rebase.Size(), 8)
-	rebase.Grow(sz)
-	rebase.SetSize(sz)
-
-	// Bind table.
 	// TODO: compact encoding, as above.
 	// TODO: lazy binding?
-	bind.AddUint8(BIND_OPCODE_SET_TYPE_IMM | BIND_TYPE_POINTER)
+	var t []byte
+	t = append(t, BIND_OPCODE_SET_TYPE_IMM|BIND_TYPE_POINTER)
 	for _, r := range ctxt.machobind {
-		seg := ldr.SymSect(r.sym).Seg
-		off := uint64(ldr.SymValue(r.sym)+r.off) - seg.Vaddr
-		bind.AddUint8(BIND_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB | segId(seg))
-		bind.AddUleb(off)
+		seg, off := place(uint64(ldr.SymValue(r.sym) + r.off))
+		t = append(t, BIND_OPCODE_SET_SEGMENT_AND_OFFSET_ULEB|seg)
+		t = binary.AppendUvarint(t, off)
 
 		d := dylibId(r.targ)
 		if d > 0 && d < 128 {
-			bind.AddUint8(BIND_OPCODE_SET_DYLIB_ORDINAL_IMM | uint8(d)&0xf)
+			t = append(t, BIND_OPCODE_SET_DYLIB_ORDINAL_IMM|uint8(d)&0xf)
 		} else if d >= 128 {
-			bind.AddUint8(BIND_OPCODE_SET_DYLIB_ORDINAL_ULEB)
-			bind.AddUleb(uint64(d))
+			t = append(t, BIND_OPCODE_SET_DYLIB_ORDINAL_ULEB)
+			t = binary.AppendUvarint(t, uint64(d))
 		} else { // d <= 0
-			bind.AddUint8(BIND_OPCODE_SET_DYLIB_SPECIAL_IMM | uint8(d)&0xf)
+			t = append(t, BIND_OPCODE_SET_DYLIB_SPECIAL_IMM|uint8(d)&0xf)
 		}
 
 		flags := uint8(0)
 		if ldr.SymWeakBinding(r.targ) {
 			flags |= BIND_SYMBOL_FLAGS_WEAK_IMPORT
 		}
-		bind.AddUint8(BIND_OPCODE_SET_SYMBOL_TRAILING_FLAGS_IMM | flags)
+		t = append(t, BIND_OPCODE_SET_SYMBOL_TRAILING_FLAGS_IMM|flags)
 		// target symbol name as a C string, with _ prefix
-		bind.AddUint8('_')
-		bind.Addstring(ldr.SymExtname(r.targ))
+		t = append(t, '_')
+		t = append(t, ldr.SymExtname(r.targ)...)
+		t = append(t, 0)
 
-		bind.AddUint8(BIND_OPCODE_DO_BIND)
+		t = append(t, BIND_OPCODE_DO_BIND)
 	}
-	bind.AddUint8(BIND_OPCODE_DONE)
-	sz = Rnd(bind.Size(), 16) // make it 16-byte aligned, see the comment in doMachoLink
-	bind.Grow(sz)
-	bind.SetSize(sz)
-
-	// TODO: export table.
-	// The symbols names are encoded as a trie. I'm really too lazy to do that
-	// for now.
-	// Without it, the symbols are not dynamically exported, so they cannot be
-	// e.g. dlsym'd. But internal linking is not the default in that case, so
-	// it is fine.
+	t = append(t, BIND_OPCODE_DONE)
+	// make it 16-byte aligned, see the comment in doMachoLink
+	return append(t, make([]byte, Rnd(int64(len(t)), 16)-int64(len(t)))...)
 }
 
 // machoCodeSigSym creates and returns a symbol for code signature.

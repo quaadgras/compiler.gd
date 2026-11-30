@@ -6,6 +6,8 @@ package ld
 
 import (
 	"bytes"
+	"cmd/internal/objabi"
+	"cmd/internal/sys"
 	"cmd/link/internal/zdata"
 	"debug/elf"
 	"encoding/binary"
@@ -13,6 +15,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"sort"
 	"sync"
 )
 
@@ -24,13 +27,29 @@ func (ctxt *Link) zdata() {
 	if err != nil {
 		Exitf("-zdata: %v", err)
 	}
-	end := uint64(ctxt.loader.SymValue(ctxt.loader.Lookup("runtime.end", 0)))
-	out, err := zdataELF(old, end)
+	var out []byte
+	switch ctxt.HeadType {
+	case objabi.Hwindows:
+		out, err = ctxt.zdataPE(old)
+	case objabi.Hdarwin:
+		out, err = ctxt.zdataMacho(old)
+	default:
+		end := uint64(ctxt.loader.SymValue(ctxt.loader.Lookup("runtime.end", 0)))
+		out, err = zdataELF(old, end)
+	}
 	if err != nil {
 		Exitf("-zdata: %v", err)
 	}
-	// What is written has the mode of what the linker wrote.
-	if err := os.WriteFile(name, out, 0o777); err != nil {
+	// What is written has the mode of what the linker wrote. It is
+	// not the same file: macOS remembers the signature of one.
+	fi, err := os.Stat(name)
+	if err == nil {
+		err = os.Remove(name)
+	}
+	if err == nil {
+		err = os.WriteFile(name, out, fi.Mode().Perm())
+	}
+	if err != nil {
 		Exitf("-zdata: %v", err)
 	}
 	if ctxt.Debugvlog != 0 {
@@ -38,14 +57,140 @@ func (ctxt *Link) zdata() {
 	}
 }
 
+// zdataSupported reports whether the target's runtime has zdataStart.
+func (ctxt *Link) zdataSupported() bool {
+	if ctxt.portablePE || ctxt.portableMachO {
+		return false
+	}
+	switch ctxt.HeadType {
+	case objabi.Hlinux, objabi.Hdarwin:
+		return ctxt.Arch.Family == sys.AMD64 || ctxt.Arch.Family == sys.ARM64
+	case objabi.Hwindows:
+		return ctxt.Arch.Family == sys.AMD64
+	}
+	return false
+}
+
 const (
-	zdataMagic  = 0x31617461647a6467 // "gdzdata1"
-	zdataAlign  = 64 << 10
-	zdataHdrLen = 32
-	elfEhdrLen  = 64
-	elfPhdrLen  = 56
-	elfShdrLen  = 64
+	zdataMagic    = 0x31617461647a6467 // "gdzdata1"
+	zdataAlign    = 64 << 10
+	zdataHdrLen   = 48
+	zdataChunkLen = 48
+	zdataRangeLen = 16
+	elfEhdrLen    = 64
+	elfPhdrLen    = 56
+	elfShdrLen    = 64
 )
+
+// A zdataRegion is data to compress, and its address.
+type zdataRegion struct {
+	addr uint64
+	data []byte
+}
+
+// A zdataRange is memory to make read-only.
+type zdataRange struct{ addr, len uint64 }
+
+func zdataRound(x, align uint64) uint64 { return (x + align - 1) &^ (align - 1) }
+
+// zdataBlob makes the contents of the segment to add to a program, at the address
+// self. See the runtime's zdataHeader. relocs are the addresses of the pointers in
+// the regions that move with the program, in order.
+func zdataBlob(self uint64, regions []zdataRegion, relocs []uint64, rodata []zdataRange) ([]byte, error) {
+	le := binary.LittleEndian
+	type chunk struct {
+		dst    uint64
+		data   []byte
+		comp   []byte
+		reloc  []byte
+		nreloc int
+	}
+	var chunks []*chunk
+	for _, r := range regions {
+		addr, data := r.addr, r.data
+		for len(data) > 0 {
+			n := min(len(data), zdata.ChunkSize)
+			// The threads do not share pointers.
+			for n < len(data) {
+				i := sort.Search(len(relocs), func(i int) bool { return relocs[i]+8 > addr+uint64(n) })
+				if i == len(relocs) || relocs[i] >= addr+uint64(n) {
+					break
+				}
+				n = int(relocs[i] - addr)
+			}
+			c := &chunk{dst: addr, data: data[:n]}
+			chunks = append(chunks, c)
+			addr += uint64(n)
+			data = data[n:]
+			prev := c.dst
+			for len(relocs) > 0 && relocs[0] < addr {
+				if relocs[0] < prev || relocs[0]+8 > addr {
+					return nil, fmt.Errorf("unexpected relocation at %#x", relocs[0])
+				}
+				d := relocs[0] - prev
+				prev = relocs[0]
+				if d&7 == 0 {
+					d >>= 2
+				} else {
+					d = d<<1 | 1
+				}
+				c.reloc = binary.AppendUvarint(c.reloc, d)
+				c.nreloc++
+				relocs = relocs[1:]
+			}
+		}
+	}
+	if len(relocs) > 0 {
+		return nil, fmt.Errorf("unexpected relocation at %#x", relocs[0])
+	}
+
+	var wg sync.WaitGroup
+	sem := make(chan bool, runtime.GOMAXPROCS(0))
+	bad := make([]bool, len(chunks))
+	for i, c := range chunks {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			sem <- true
+			defer func() { <-sem }()
+			c.comp = zdata.Compress(c.data)
+			if len(c.comp) > len(c.data)/8*7 {
+				// Not worth the time.
+				c.comp = c.data
+				return
+			}
+			check := make([]byte, len(c.data))
+			bad[i] = !zdata.Decompress(check, c.comp) || !bytes.Equal(check, c.data)
+		}()
+	}
+	wg.Wait()
+	for _, b := range bad {
+		if b {
+			return nil, errors.New("internal error: the data does not decompress to what it was")
+		}
+	}
+
+	var table, body []byte
+	base := uint64(zdataHdrLen + zdataChunkLen*len(chunks) + zdataRangeLen*len(rodata))
+	for _, c := range chunks {
+		src := base + uint64(len(body))
+		body = append(body, c.comp...)
+		reloc := base + uint64(len(body))
+		body = append(body, c.reloc...)
+		for _, v := range []uint64{c.dst, uint64(len(c.data)), src, uint64(len(c.comp)), reloc, uint64(c.nreloc)} {
+			table = le.AppendUint64(table, v)
+		}
+	}
+	for _, r := range rodata {
+		table = le.AppendUint64(table, r.addr)
+		table = le.AppendUint64(table, r.len)
+	}
+	var blob []byte
+	for _, v := range []uint64{zdataMagic, self, base + uint64(len(body)), uint64(len(chunks)), uint64(len(rodata)), 0} {
+		blob = le.AppendUint64(blob, v)
+	}
+	return append(append(blob, table...), body...), nil
+}
 
 // zdataELF returns the executable file with its data compressed.
 // The text segment is as it was. The read-only segment is all zero and
@@ -68,14 +213,8 @@ func zdataELF(file []byte, end uint64) ([]byte, error) {
 		return nil, errors.New("unexpected program headers")
 	}
 
-	type chunk struct {
-		dst  uint64
-		data []byte
-		comp []byte
-	}
-	var chunks []*chunk
-	type addrRange struct{ addr, len uint64 }
-	var rodata []addrRange
+	var regions []zdataRegion
+	var rodata []zdataRange
 
 	progs := make([]elf.ProgHeader, phnum)
 	var text, loadEnd, memEnd uint64 // loadEnd is of the file, memEnd of memory
@@ -107,7 +246,7 @@ func zdataELF(file []byte, end uint64) ([]byte, error) {
 		}
 		keep := uint64(0) // what stays in the file
 		if ph.Flags&elf.PF_W == 0 {
-			rodata = append(rodata, addrRange{ph.Vaddr, (ph.Memsz + ph.Align - 1) &^ (ph.Align - 1)})
+			rodata = append(rodata, zdataRange{ph.Vaddr, zdataRound(ph.Memsz, ph.Align)})
 			progs[i].Flags |= elf.PF_W
 		}
 		for _, s := range f.Sections {
@@ -119,16 +258,11 @@ func zdataELF(file []byte, end uint64) ([]byte, error) {
 			}
 		}
 		progs[i].Filesz = keep
-		data := file[ph.Off+keep : ph.Off+ph.Filesz]
-		for dst := ph.Vaddr + keep; len(data) > 0; {
-			n := min(len(data), zdata.ChunkSize)
-			chunks = append(chunks, &chunk{dst: dst, data: data[:n]})
-			dst += uint64(n)
-			data = data[n:]
+		if data := file[ph.Off+keep : ph.Off+ph.Filesz]; len(data) > 0 {
+			regions = append(regions, zdataRegion{ph.Vaddr + keep, data})
 		}
 	}
-	round := func(x, align uint64) uint64 { return (x + align - 1) &^ (align - 1) }
-	addr := round(end, zdataAlign)
+	addr := zdataRound(end, zdataAlign)
 	if text == 0 || memEnd != end {
 		return nil, fmt.Errorf("the program ends at %#x, not at runtime.end, %#x", memEnd, end)
 	}
@@ -143,60 +277,17 @@ func zdataELF(file []byte, end uint64) ([]byte, error) {
 		return nil, errors.New("no room for a program header")
 	}
 
-	// Compress.
-	var wg sync.WaitGroup
-	sem := make(chan bool, runtime.GOMAXPROCS(0))
-	bad := make([]bool, len(chunks))
-	for i, c := range chunks {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			sem <- true
-			defer func() { <-sem }()
-			c.comp = zdata.Compress(c.data)
-			if len(c.comp) > len(c.data)/8*7 {
-				// Not worth the time.
-				c.comp = c.data
-				return
-			}
-			check := make([]byte, len(c.data))
-			bad[i] = !zdata.Decompress(check, c.comp) || !bytes.Equal(check, c.data)
-		}()
+	blob, err := zdataBlob(addr, regions, nil, rodata)
+	if err != nil {
+		return nil, err
 	}
-	wg.Wait()
-	for _, b := range bad {
-		if b {
-			return nil, errors.New("internal error: the data does not decompress to what it was")
-		}
-	}
-
-	// The segment. See the runtime's zdataHeader.
-	var blob, body []byte
-	base := uint64(zdataHdrLen + 32*len(chunks) + 16*len(rodata))
-	for _, c := range chunks {
-		blob = le.AppendUint64(blob, c.dst)
-		blob = le.AppendUint64(blob, uint64(len(c.data)))
-		blob = le.AppendUint64(blob, base+uint64(len(body)))
-		blob = le.AppendUint64(blob, uint64(len(c.comp)))
-		body = append(body, c.comp...)
-	}
-	for _, r := range rodata {
-		blob = le.AppendUint64(blob, r.addr)
-		blob = le.AppendUint64(blob, r.len)
-	}
-	size := base + uint64(len(body))
-	var hdr []byte
-	hdr = le.AppendUint64(hdr, zdataMagic)
-	hdr = le.AppendUint64(hdr, size)
-	hdr = le.AppendUint64(hdr, uint64(len(chunks)))
-	hdr = le.AppendUint64(hdr, uint64(len(rodata)))
-	blob = append(append(hdr, blob...), body...)
+	size := uint64(len(blob))
 
 	// Lay the file out: the text segment, the beginnings of the
 	// others, the new segment, and what is not loaded.
 	out := append([]byte(nil), file[:text]...)
 	pad := func(align uint64) {
-		out = append(out, make([]byte, round(uint64(len(out)), align)-uint64(len(out)))...)
+		out = append(out, make([]byte, zdataRound(uint64(len(out)), align)-uint64(len(out)))...)
 	}
 	newOff := make([]uint64, phnum)
 	for i, p := range f.Progs {
@@ -210,7 +301,7 @@ func zdataELF(file []byte, end uint64) ([]byte, error) {
 		newOff[i] = uint64(len(out))
 		if progs[i].Filesz == 0 {
 			// The kernel may check that they agree.
-			newOff[i] = round(newOff[i], p.Align)
+			newOff[i] = zdataRound(newOff[i], p.Align)
 		}
 		if (p.Vaddr-newOff[i])%p.Align != 0 {
 			return nil, errors.New("unaligned segment")
