@@ -69,6 +69,15 @@ protected:
 			old[i].~T();
 		}
 	}
+	// n elements, of a vector that has none: nothing is moved, which not
+	// every T can be.
+	T *__fresh(size_t n) {
+		if (n == 0)
+			return nullptr;
+		__go_SliceRealloc(&__s, n);
+		__go_SliceSetLen(&__s, n);
+		return __go_SliceData(&__s);
+	}
 	// One more element at the end, not constructed.
 	T *__more() {
 		size_t n = __go_SliceLen(&__s);
@@ -146,7 +155,11 @@ public:
 
 	vector() noexcept {}
 	explicit vector(const A &) noexcept {}
-	explicit vector(size_t n) { resize(n); }
+	explicit vector(size_t n) {
+		T *d = this->__fresh(n);
+		for (size_t i = 0; i < n; i++)
+			new ((void *)(d + i)) T();
+	}
 	vector(size_t n, const T &v) { assign(n, v); }
 	vector(const vector &o) {
 		this->__room(o.size());

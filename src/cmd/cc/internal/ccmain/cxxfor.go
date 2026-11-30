@@ -71,7 +71,7 @@ func (p *parser) rangeFor(at pos) stmt {
 	p.push()
 	defer p.pop()
 	s := p.declSpecs()
-	name, dt, _ := p.declarator(p.baseOr(s))
+	name, dt, _, bound := p.varDeclarator(s)
 	p.expect(":")
 	var rng expr
 	var list *initList
@@ -176,6 +176,9 @@ func (p *parser) rangeFor(at pos) stmt {
 	p.fn.locals = append(p.fn.locals, sym)
 	p.extending(sym, func() { p.initVar(sym, elem, at) })
 	p.finishVar(sym, mark, at)
+	if bound != nil {
+		p.bindNames(sym, bound, at)
+	}
 	body := p.loopBody()
 
 	inner := &block{list: []stmt{&declStmt{syms: append(sym.extended[:len(sym.extended):len(sym.extended)], sym)}, body}}

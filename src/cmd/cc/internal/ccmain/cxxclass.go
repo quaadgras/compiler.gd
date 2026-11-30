@@ -583,6 +583,19 @@ func (p *parser) staticMember(name string, t *ctype, s specs, at pos) {
 		}
 		return
 	}
+	if hasAuto(t) && p.is("=") {
+		// The type alone: an object of a class is constructed, below.
+		save := p.pos
+		p.next()
+		p.staticInit++
+		dt := p.autoType(t, p.initExpr(), at)
+		p.staticInit--
+		p.rewind(save)
+		if dt.kind == kStruct {
+			t = dt
+			sym.t = dt
+		}
+	}
 	if t.kind == kStruct {
 		// An object of a class: constructed when the program starts.
 		p.complete(t)
@@ -599,7 +612,10 @@ func (p *parser) staticMember(name string, t *ctype, s specs, at pos) {
 	p.translationTime++
 	if hasAuto(t) {
 		e := p.initExpr()
-		sym.t = constexprType(p.autoType(t, e, at))
+		sym.t = p.autoType(t, e, at)
+		if s.constx {
+			sym.t = constexprType(sym.t)
+		}
 		sym.init = &initializer{scalar: p.initConvert(e, sym.t, at, "initializer")}
 	} else {
 		sym.init = p.initializer(sym)
@@ -1356,11 +1372,16 @@ func (p *parser) specialMember(s specs, at pos) {
 		p.toks[p.pos].text, p.toks[p.pos+1].text = "{", "}"
 		p.toks[p.pos].kind, p.toks[p.pos+1].kind = tkPunct, tkPunct
 	}
-	if !p.is("{") && !p.is(":") {
+	if !p.is("{") && !p.is(":") && !p.defaultAhead() {
 		p.errorAt(at, "expected the definition of %s::%s", p.declIn.name, name)
 	}
 	s.noType = true
 	p.funcDef(name, t, s, a, at)
+}
+
+// defaultAhead reports whether = default, outside the class, is next.
+func (p *parser) defaultAhead() bool {
+	return p.cxx && p.is("=") && p.isAt(1, "default") && p.declIn != nil && p.declIn.kind == skClass
 }
 
 func (p *parser) thisObject(at pos) expr {

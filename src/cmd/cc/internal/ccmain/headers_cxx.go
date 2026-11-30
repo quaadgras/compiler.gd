@@ -103,6 +103,8 @@ template <class T> struct decay { typedef remove_cv_t<remove_reference_t<T>> typ
 template <class T> struct decay<T[]> { typedef T *type; };
 template <class T, size_t N> struct decay<T[N]> { typedef T *type; };
 template <class T, size_t N> struct decay<T (&)[N]> { typedef T *type; };
+template <class R, class... A> struct decay<R(A...)> { typedef R (*type)(A...); };
+template <class R, class... A> struct decay<R (&)(A...)> { typedef R (*type)(A...); };
 template <class T> using decay_t = typename decay<T>::type;
 
 template <class T> struct make_unsigned { typedef __make_unsigned(T) type; };
@@ -231,6 +233,9 @@ struct pair {
 	constexpr pair() : first(), second() {}
 	constexpr pair(const T1 &a, const T2 &b) : first(a), second(b) {}
 	template <class U1, class U2> constexpr pair(const pair<U1, U2> &o) : first(o.first), second(o.second) {}
+	template <class U1, class U2> constexpr pair(pair<U1, U2> &&o) : first(static_cast<U1 &&>(o.first)), second(static_cast<U2 &&>(o.second)) {}
+	template <class U1, class U2, class = enable_if_t<is_convertible_v<U1, T1> && is_convertible_v<U2, T2>>>
+	constexpr pair(U1 &&a, U2 &&b) : first(static_cast<U1 &&>(a)), second(static_cast<U2 &&>(b)) {}
 };
 template <class T1, class T2> constexpr pair<decay_t<T1>, decay_t<T2>> make_pair(T1 &&a, T2 &&b) {
 	return pair<decay_t<T1>, decay_t<T2>>(static_cast<T1 &&>(a), static_cast<T2 &&>(b));

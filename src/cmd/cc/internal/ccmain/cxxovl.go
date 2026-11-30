@@ -92,16 +92,30 @@ func (p *parser) cxxDeclareFunc(name string, t *ctype, s specs, at pos) *symbol 
 	if sc.kind == skTemplate {
 		// A function template's instance: not found by name, which
 		// finds the template.
-	} else if last != nil {
-		last.next = sym
 	} else {
-		sc.vars[key] = sym
+		sc.addFunc(key, head, last, sym)
 	}
 	if sc.parent == nil {
 		p.u.scope[sym.name] = sym
 	}
 	p.u.syms = append(p.u.syms, sym)
 	return sym
+}
+
+// addFunc adds sym to the functions of s that key finds: the list from
+// head to last, if there is one. If that is what a using declaration
+// before it named, it is another scope's, which it does not join (see
+// usingDecl).
+func (s *scope) addFunc(key string, head, last, sym *symbol) {
+	switch {
+	case head == nil:
+		s.vars[key] = sym
+	case head.sc != s:
+		s.usedFuncs = append(s.usedFuncs, head)
+		s.vars[key] = sym
+	default:
+		last.next = sym
+	}
 }
 
 func constThis(ft *funcType) bool {
@@ -125,15 +139,40 @@ func funcSet(sym *symbol) []*symbol {
 		set = append(set, o)
 	}
 	if sym.sc != nil {
+		own := set
 		for _, u := range sym.sc.usedFuncs {
 			if u.src == sym.src {
 				for o := u; o != nil; o = o.next {
-					set = append(set, o)
+					if !hidden(o, own) {
+						set = append(set, o)
+					}
 				}
 			}
 		}
 	}
 	return set
+}
+
+// hidden reports whether o, a base's member that a using declaration
+// names, is hidden by one of own, which the class declares: one with the
+// same parameters.
+func hidden(o *symbol, own []*symbol) bool {
+	if o.tmpl != nil || o.t.fn.recv == nil {
+		return false
+	}
+	for _, d := range own {
+		if d.tmpl != nil || d.t.fn.recv == nil || len(d.t.fn.params) != len(o.t.fn.params) || constThis(d.t.fn) != constThis(o.t.fn) || d.t.fn.variadic != o.t.fn.variadic {
+			continue
+		}
+		same := true
+		for i, pt := range o.t.fn.params {
+			same = same && (i == 0 || sameType(pt, d.t.fn.params[i]))
+		}
+		if same {
+			return true
+		}
+	}
+	return false
 }
 
 // Ranks of implicit conversions: less is better.

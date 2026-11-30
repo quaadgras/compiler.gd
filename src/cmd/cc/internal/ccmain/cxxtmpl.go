@@ -629,6 +629,32 @@ func (p *parser) templateDecl() {
 		}
 		break
 	}
+	if classKey && p.peekAt(j+1).kind == tkIdent && p.isAt(j+2, "::") {
+		// A specialization of another namespace's: struct std::hash<T>.
+		// It is parsed as one that is declared there, at its name.
+		in, k := p.sc, j+1
+		for in != nil && p.peekAt(k).kind == tkIdent && p.isAt(k+1, "::") {
+			var s *symbol
+			if k == j+1 {
+				s = p.lookup(p.peekAt(k).text)
+			} else {
+				s = in.find(p.peekAt(k).text)
+			}
+			in = nil
+			if s != nil && s.kind == symNamespace {
+				in = s.ns
+			}
+			k += 2
+		}
+		if in != nil && p.peekAt(k).kind == tkIdent && p.isAt(k+1, "<") {
+			p.toks[p.pos+k-1] = p.toks[p.pos+j]
+			p.pos += k - 1
+			save := p.sc
+			p.sc = in
+			defer func() { p.sc = save }()
+			tm.start, tm.sc, j = p.pos, in, 0
+		}
+	}
 	if classKey && p.peekAt(j+1).kind == tkIdent {
 		name := p.peekAt(j + 1).text
 		k := j + 2
@@ -843,7 +869,7 @@ func (p *parser) templateDecl() {
 			return
 		}
 	}
-	last.next = sym
+	sc.addFunc(key, head, last, sym)
 }
 
 // sameDeclTokens reports whether two function templates' declarations
@@ -1033,6 +1059,20 @@ func funcAddr(e expr) *symbol {
 	}
 }
 
+// constArg is the template argument that the value e is, if it is a
+// constant: an integer, a function's address or a null pointer.
+func (p *parser) constArg(e expr) (a targ, ok bool) {
+	a.isVal, a.vt = true, e.ty().unqual()
+	if v, ok := p.foldInt(e); ok {
+		a.v = v
+	} else if f := funcAddr(e); f != nil {
+		a.sym = f
+	} else if e.ty().kind != kNullptr && !isNullConst(e) {
+		return targ{}, false
+	}
+	return a, true
+}
+
 // templateArgs parses template arguments, at their "<".
 func (p *parser) templateArgs() []targ {
 	p.expect("<")
@@ -1077,16 +1117,13 @@ func (p *parser) templateArgs() []targ {
 			continue
 		} else {
 			e := p.rvalue(p.conditional())
-			a.isVal, a.vt = true, e.ty().unqual()
 			if d, ok := p.depValue(e); ok {
+				a.isVal, a.vt = true, e.ty().unqual()
 				a.dep, a.param = true, d
-			} else if v, ok := p.foldInt(e); ok {
-				a.v = v
-			} else if f := funcAddr(e); f != nil {
-				a.sym = f
-			} else if e.ty().kind == kNullptr || isNullConst(e) {
-				a.v = 0
+			} else if v, ok := p.constArg(e); ok {
+				a = v
 			} else if p.pattern > 0 {
+				a.isVal, a.vt = true, e.ty().unqual()
 				a.dep, a.param = true, -1
 			} else {
 				p.errorAt(e.at(), "a template argument is not a constant")
@@ -1180,11 +1217,11 @@ func (p *parser) fullArgs(tm *template, given []targ, at pos) []targ {
 					return
 				}
 				e := p.rvalue(p.conditional())
-				v, ok := p.foldInt(e)
+				v, ok := p.constArg(e)
 				if !ok {
 					p.errorAt(at, "the default argument of the template parameter %s is not a constant", tp.name)
 				}
-				a.isVal, a.v, a.vt = true, v, e.ty().unqual()
+				a = v
 			})
 			if tp.kind == 'v' && a.isVal {
 				if vt := p.valueParamType(tm, i, args); vt != nil {
@@ -1735,11 +1772,11 @@ func (p *parser) deduceRest(tm *template, bound []targ, set []bool, at pos) ([]t
 						return
 					}
 					e := p.rvalue(p.conditional())
-					v, ok := p.foldInt(e)
+					v, ok := p.constArg(e)
 					if !ok {
 						p.errorAt(at, "not a constant")
 					}
-					a.isVal, a.v, a.vt = true, v, e.ty().unqual()
+					a = v
 				})
 			})
 			if !ok {

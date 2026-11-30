@@ -463,6 +463,16 @@ public:
 		this->__link(n);
 		return pair<iterator, bool>(iterator(n), true);
 	}
+	pair<iterator, bool> insert(value_type &&v) {
+		__node *n = this->__find(v.first);
+		if (n)
+			return pair<iterator, bool>(iterator(n), false);
+		n = this->__alloc();
+		new ((void *)&n->__v) value_type(static_cast<value_type &&>(v));
+		n->__h = H()(n->__v.first);
+		this->__link(n);
+		return pair<iterator, bool>(iterator(n), true);
+	}
 	template <class I> void insert(I first, I last) {
 		for (; first != last; ++first)
 			insert(*first);
@@ -638,6 +648,15 @@ public:
 		n = this->__alloc();
 		new ((void *)&n->__v) value_type(v);
 		this->__put(this->__lower(v.first), n);
+		return pair<iterator, bool>(iterator(n, this), true);
+	}
+	pair<iterator, bool> insert(value_type &&v) {
+		__node *n = this->__find(v.first);
+		if (n)
+			return pair<iterator, bool>(iterator(n, this), false);
+		n = this->__alloc();
+		new ((void *)&n->__v) value_type(static_cast<value_type &&>(v));
+		this->__put(this->__lower(n->__v.first), n);
 		return pair<iterator, bool>(iterator(n, this), true);
 	}
 	template <class I> void insert(I first, I last) {

@@ -125,7 +125,7 @@ func (p *parser) declaration() []stmt {
 	var syms []*symbol
 	var out []stmt
 	for {
-		name, t, a := p.declarator(p.baseOr(s))
+		name, t, a, bound := p.varDeclarator(s)
 		a.merge(s.attrs)
 		if name == "" {
 			p.errorf("expected a declarator")
@@ -143,6 +143,9 @@ func (p *parser) declaration() []stmt {
 			continue
 		}
 		sym := p.declarator2(name, t, s, a, at)
+		if bound != nil {
+			p.bindNames(sym, bound, at)
+		}
 		if sym != nil && sym.once != nil {
 			if len(syms) > 0 {
 				out = append(out, &declStmt{syms: syms})
@@ -425,7 +428,10 @@ func (p *parser) statement() stmt {
 			} else {
 				x = p.expr()
 			}
-			if rt.isAuto {
+			if rt.isAuto && rt.declAuto {
+				rt = p.autoType(rt, x, at)
+				p.fn.sym.t.fn.ret = rt
+			} else if rt.isAuto {
 				// A deduced return type: this expression's.
 				if pr, ok := x.(*classPR); ok {
 					rt = pr.t.unqual()
@@ -584,9 +590,12 @@ func (p *parser) condDeclExpr(inFor bool) ([]stmt, expr) {
 again:
 	s := p.declSpecs()
 	for {
-		name, t, a := p.declarator(p.baseOr(s))
+		name, t, a, bound := p.varDeclarator(s)
 		a.merge(s.attrs)
 		sym := p.declarator2(name, t, s, a, at)
+		if bound != nil {
+			p.bindNames(sym, bound, at)
+		}
 		decls = append(decls, p.pendingVLA...)
 		p.pendingVLA = nil
 		if sym.kind == symVar && !sym.global {

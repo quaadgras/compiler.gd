@@ -747,6 +747,9 @@ func (p *parser) castTo(e expr, t *ctype, at pos, how string) expr {
 		// A cast to a reference: an lvalue (an xvalue, for &&) of the
 		// referred type, at e's address.
 		to := t.elem
+		if et := e.ty(); to.kind == kFunc && (et.kind == kFunc || et.isPtr() && et.elem.kind == kFunc) {
+			return e // (a reference to a function is its pointer: unref)
+		}
 		var ptr expr
 		if isLvalue(e) && (how == "reinterpret_cast" || how == "const_cast" || sameType(to.unqual(), e.ty().unqual()) || isBaseOf(to, e.ty()) || isBaseOf(e.ty(), to) || how == "") {
 			ptr = &cast{node{ptrTo(to), at}, p.derivedAddr(p.baseAddr(p.addressOf(e, at), to, at), to, at)}
@@ -875,6 +878,24 @@ func hasAuto(t *ctype) bool {
 // auto &, const auto *, ...) has, initialized with e.
 func (p *parser) autoType(t *ctype, e expr, at pos) *ctype {
 	var d *ctype
+	if t.declAuto {
+		// decltype(auto): an lvalue is a reference to it, but for the
+		// name of a variable or of a member, which has its own type.
+		// (A reference's name is one to what it refers to.)
+		switch x := e.(type) {
+		case *varRef:
+			return x.t.unqual()
+		case *member:
+			return x.t.unqual()
+		}
+		if p.isLvalueCxx(e) {
+			return refTo(e.ty(), 1)
+		}
+		if pr, ok := e.(*classPR); ok {
+			return pr.t.unqual()
+		}
+		return valueType(e)
+	}
 	if t.isRef() {
 		d = e.ty()
 		if t.ref == 2 && p.isLvalueCxx(e) {
@@ -1505,6 +1526,9 @@ func (p *parser) cxxName(at pos) expr {
 		return p.fieldRef(sym, in, at)
 	}
 	sym.used = true
+	if sym.bind != nil {
+		return sym.bind(at)
+	}
 	if sym.kind == symFunc && sym.tmpl != nil {
 		// A function template, by lookup: called.
 		if !p.is("(") && !(p.is(")") && p.isAt(1, "(")) {

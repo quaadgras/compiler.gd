@@ -31,12 +31,13 @@ type scope struct {
 }
 
 type parser struct {
-	file string
-	toks []token
-	pos  int
-	sc   *scope
-	u    *unit
-	fn   *funcDecl
+	nbind int // structured bindings so far
+	file  string
+	toks  []token
+	pos   int
+	sc    *scope
+	u     *unit
+	fn    *funcDecl
 
 	breakOK     int // depth of loops and switches
 	continueOK  int
@@ -722,7 +723,15 @@ func (p *parser) declSpecs() specs {
 			seen = true
 			continue
 		case "typeof", "typeof_unqual", "__typeof__", "__typeof", "__typeof_unqual__":
-			p.next()
+			// decltype's operand is an expression, if it starts with
+			// a type (decltype(T{}(x))).
+			isDecltype := p.next().text == "decltype"
+			if isDecltype && p.isAt(1, "auto") && p.isAt(2, ")") {
+				p.pos += 3
+				s.t = &ctype{kind: kInt, isAuto: true, declAuto: true}
+				seen = true
+				continue
+			}
 			if p.cxx && p.pattern > 0 {
 				// In a pattern: a type that may not be known.
 				start, sc := p.pos, p.sc
@@ -747,7 +756,7 @@ func (p *parser) declSpecs() specs {
 			}
 			p.expect("(")
 			var ty *ctype
-			if p.isTypeStart(0) {
+			if p.isTypeStart(0) && !isDecltype && (!p.cxx || p.typeArgAhead()) {
 				ty = p.typeName()
 			} else {
 				e := p.expr()
@@ -1023,10 +1032,15 @@ func (p *parser) recordSpec(union bool, kw token) *ctype {
 		if t, ok := p.sc.tags[tag]; ok {
 			return t
 		}
-		// A new incomplete type.
-		t := &ctype{kind: kStruct, rec: &record{tag: tag, union: union, id: p.nextRecord(), sc: p.sc, cdecl: !p.cxx || p.externC > 0}}
-		p.sc.tags[tag] = t
-		p.declareTag(p.sc, tag, t)
+		// A new incomplete type: in C++ one that a member's
+		// declaration names (struct T *p;) is the namespace's.
+		sc := p.sc
+		for p.cxx && !p.is(";") && (sc.kind == skClass || sc.kind == skTemplate) && sc.parent != nil {
+			sc = sc.parent
+		}
+		t := &ctype{kind: kStruct, rec: &record{tag: tag, union: union, id: p.nextRecord(), sc: sc, cdecl: !p.cxx || p.externC > 0}}
+		sc.tags[tag] = t
+		p.declareTag(sc, tag, t)
 		return t
 	}
 	if !p.is("{") {
@@ -2087,7 +2101,7 @@ func (p *parser) topLevel() {
 		if name == "" {
 			p.errorf("expected a declarator")
 		}
-		if t.kind == kFunc && first && (p.is("{") || p.isKRDecls(t)) {
+		if t.kind == kFunc && first && (p.is("{") || p.isKRDecls(t) || p.defaultAhead()) {
 			p.funcDef(name, t, s, a, at)
 			return
 		}
@@ -2451,6 +2465,18 @@ func (p *parser) funcDef(name string, t *ctype, s specs, a attrs, at pos) {
 	}
 	if s.constx && p.cxx {
 		sym.constFn = true
+	}
+	if p.defaultAhead() {
+		// A copy or move, defined as the implicit one is (what has
+		// no parameters has a body by now: specialMember).
+		ct := p.declIn.rec.cls.t
+		if len(ft.params) != 2 || !ft.params[1].isRef() || ft.params[1].elem.kind != kStruct || ft.params[1].elem.rec != ct.rec || !ft.ctor && name != "operator=" {
+			p.errorAt(at, "%s::%s cannot be defaulted", ct.rec.tag, name)
+		}
+		p.pos += 2
+		p.implicitCopy(sym, ct, name == "operator=", ft.params[1].ref == 2)
+		sym.fn.inline = s.inline
+		return
 	}
 	if p.cxx && (s.inline || s.constx || sym.comdat) && sym.src != "main" && p.fn == nil {
 		// An inline function is defined if it is used: its body is

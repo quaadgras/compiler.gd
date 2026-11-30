@@ -276,6 +276,8 @@ type symbol struct {
 	staticIn    *symbol   // a static local's function, and which of its statics it is: with the function's name, its name to every unit that has the function (units.go)
 	staticN     int
 	capInit     expr // a lambda's initialized capture: what initializes it
+
+	bind func(at pos) expr // a structured binding's name: what it stands for
 }
 
 type funcDecl struct {
@@ -284,16 +286,16 @@ type funcDecl struct {
 	// of them (materializePR), so the frame has one variable for the
 	// temporaries of a class that are never alive together.
 	freeTemps []*symbol
-	nstatic int // its static locals so far
-	sym     *symbol
-	params  []*symbol
-	body    *block
-	locals  []*symbol
-	labels  map[string]*label
-	hasGoto bool
-	usesVA  bool
-	inline  bool
-	setjmps int // calls of setjmp: their sites are 1...setjmps
+	nstatic   int // its static locals so far
+	sym       *symbol
+	params    []*symbol
+	body      *block
+	locals    []*symbol
+	labels    map[string]*label
+	hasGoto   bool
+	usesVA    bool
+	inline    bool
+	setjmps   int // calls of setjmp: their sites are 1...setjmps
 
 	labelIDs   int
 	addrLabels []*label // labels whose address is taken

@@ -1571,7 +1571,9 @@ typedef int wchar_t;
 typedef long max_align_t;
 typedef typeof(nullptr) nullptr_t;
 #define offsetof(type, member) __builtin_offsetof(type, member)
+#ifndef __cplusplus
 #define unreachable() __builtin_unreachable()
+#endif
 #define __STDC_VERSION_STDDEF_H__ 202311L
 #endif
 `,

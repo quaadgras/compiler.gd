@@ -232,6 +232,15 @@ func (p *parser) constructAt(dst expr, t *ctype, args []expr, at pos, mode int) 
 	return call
 }
 
+// soleList is the braced list that args is one of.
+func soleList(args []expr) (*initList, bool) {
+	if len(args) != 1 {
+		return nil, false
+	}
+	l, ok := args[0].(*initList)
+	return l, ok
+}
+
 // construct is a prvalue of the class t, made of args: T(args).
 func (p *parser) construct(t *ctype, args []expr, at pos, explicit bool) expr {
 	t = t.unqual()
@@ -240,6 +249,10 @@ func (p *parser) construct(t *ctype, args []expr, at pos, explicit bool) expr {
 		if _, ok := args[0].(*classPR); ok {
 			return args[0]
 		}
+	}
+	if l, ok := soleList(args); ok && isAggregate(t) {
+		// T({...}): a copy of what the list makes.
+		return &classPR{node{t, at}, func(dst expr) expr { return p.listInit(dst, t, l, at) }}
 	}
 	mode := mValue
 	if !explicit {
@@ -743,6 +756,13 @@ func (p *parser) convertClass(e expr, t *ctype, at pos) expr {
 // classConvRank ranks the conversion of a (of value type vt) to pt,
 // where one of the types is a class.
 func (p *parser) classConvRank(a expr, vt, pt *ctype) int {
+	if p.explicitT != nil {
+		// The call's own explicit template arguments are not those of
+		// the conversion's constructor or conversion function.
+		save := p.explicitT
+		p.explicitT = nil
+		defer func() { p.explicitT = save }()
+	}
 	if vt.kind == kStruct && pt.kind == kStruct {
 		if sameType(vt, pt) {
 			return rkExact

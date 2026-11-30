@@ -116,7 +116,7 @@ func (p *parser) listRank(l *initList, pt *ctype) int {
 		ci := classOf(pt)
 		if ci == nil || !ci.userCtor || ci.noProvided && len(l.args) > 0 && !ci.poly && len(ci.bases) == 0 {
 			// An aggregate: its members, in order.
-			if len(l.args) > len(pt.rec.fields) && !(len(l.args) == 1 && sameType(l.args[0].ty().unqual(), pt)) {
+			if args, rest := p.elide(pt, l.args); len(args)+len(rest) > len(pt.rec.fields) && !(len(l.args) == 1 && sameType(l.args[0].ty().unqual(), pt)) {
 				return rkNone
 			}
 			return rkUser
@@ -142,6 +142,68 @@ func (p *parser) listRank(l *initList, pt *ctype) int {
 		return p.convRank(l.args[0], pt)
 	}
 	return rkNone
+}
+
+// isAggregate reports whether a braced list initializes the class t
+// member by member.
+func isAggregate(t *ctype) bool {
+	if t.kind != kStruct || ilElem(t) != nil {
+		return false
+	}
+	ci := classOf(t)
+	return ci == nil || !ci.userCtor || ci.noProvided && !ci.poly && len(ci.bases) == 0
+}
+
+// elide groups the initializers args of the aggregate t, one for each of
+// its members or elements: those of a member that is an aggregate itself
+// need no braces of their own ({a, b} for a struct with an array of two).
+// What is left over is rest.
+func (p *parser) elide(t *ctype, args []expr) (out, rest []expr) {
+	var slots []*ctype
+	if t.kind == kStruct {
+		fields := t.rec.fields
+		if t.rec.union && len(fields) > 1 {
+			fields = fields[:1]
+		}
+		for _, f := range fields {
+			slots = append(slots, f.t)
+		}
+	}
+	for i := 0; len(args) > 0; i++ {
+		var et *ctype
+		switch {
+		case t.kind == kArray && (t.n < 0 || int64(i) < t.n):
+			et = t.elem.unqual()
+		case i < len(slots):
+			et = slots[i].unqual()
+		default:
+			return out, args
+		}
+		a := args[0]
+		_, braced := a.(*initList)
+		if !braced {
+			p.complete(baseElem(et))
+			inner := false
+			switch {
+			case et.kind == kArray:
+				_, str := a.(*strLit)
+				inner = !str || !baseElem(et).isInteger() || et.elem.kind == kArray
+			case isAggregate(et):
+				inner = len(et.rec.fields) > 0 && p.convRank(a, et) == rkNone
+			}
+			if inner {
+				sub, after := p.elide(et, args)
+				if len(after) < len(args) {
+					out = append(out, &initList{node: node{tVoid, a.at()}, args: sub})
+					args = after
+					continue
+				}
+			}
+		}
+		out = append(out, a)
+		args = args[1:]
+	}
+	return out, nil
 }
 
 // listInit is the expression that initializes the object dst of type t
@@ -175,7 +237,13 @@ func (p *parser) listInit(dst expr, t *ctype, l *initList, at pos) expr {
 		if t.rec.union && len(fields) > 1 {
 			fields = fields[:1]
 		}
-		if len(l.args) > len(fields) {
+		if l.names == nil {
+			args, rest := p.elide(t, l.args)
+			if len(rest) > 0 {
+				p.errorAt(at, "too many initializers for %s", t)
+			}
+			l = &initList{node: l.node, args: args}
+		} else if len(l.args) > len(fields) {
 			p.errorAt(at, "too many initializers for %s", t)
 		}
 		if l.names != nil {
@@ -212,9 +280,16 @@ func (p *parser) listInit(dst expr, t *ctype, l *initList, at pos) expr {
 		return &stmtExpr{node{tVoid, at}, &block{list: list}, nil}
 	case t.kind == kArray:
 		list := []stmt{&exprStmt{p.zeroObject(dst, at)}}
-		if t.n >= 0 && int64(len(l.args)) > t.n {
+		if len(l.args) == 1 && t.elem.sizeof() == 1 {
+			if s, ok := l.args[0].(*strLit); ok {
+				return p.copyBytes(dst, s, at)
+			}
+		}
+		args, rest := p.elide(t, l.args)
+		if len(rest) > 0 {
 			p.errorAt(at, "too many initializers for %s", t)
 		}
+		l = &initList{node: l.node, args: args}
 		base := p.rvalue(dst)
 		for i, a := range l.args {
 			elem := &deref{node{t.elem, at}, &binary{node{ptrTo(t.elem), at}, "+", base, p.intc(int64(i), tLong, at)}}
