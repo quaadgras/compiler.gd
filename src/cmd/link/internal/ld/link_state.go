@@ -98,6 +98,7 @@ type linkState struct {
 	flagAsan            bool
 	flagAslr            bool
 	flagLean            ternaryFlag
+	flagZdata           bool
 	leanC               bool // lean for the functions of C's only: what -s -w implies
 	flagFieldTrack      string
 	flagLibGCC          string

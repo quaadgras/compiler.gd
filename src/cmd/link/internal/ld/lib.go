@@ -382,6 +382,9 @@ func libinit(ctxt *Link) {
 			if buildcfg.GOARCH == "wasm" && buildcfg.GOWASM.GC {
 				ctxt.flagEntrySymbol = "runtime.rt0gc"
 			}
+			if ctxt.flagZdata {
+				ctxt.flagEntrySymbol += "_zdata"
+			}
 		case BuildModeShared, BuildModePlugin:
 			// No *flagEntrySymbol for -buildmode=shared and plugin
 		default:
