@@ -797,8 +797,9 @@ in the order of the files' names. A `main` of C's is an ordinary function
 program's arguments and exits with what it returns; in a package `main`
 that has no main of Go's, it is the program's.
 
-The translation is kept in `$GOCACHE/gd-cc`, with the hash of every file
-that it read, and the objects in `$GOCACHE/gd-units`
+The translation is kept in `$GOCACHE/gd-cc`, each file's by its flags and
+with the hash of every file that it read, so that several configurations
+are kept at once and share what is the same, and the objects in `$GOCACHE/gd-units`
 ([units.md](units.md)): a build looks at those files, and translates and
 compiles the ones that changed. `go build -v` says how many were
 translated. `__FILE__` is relative to the package's directory. `go mod

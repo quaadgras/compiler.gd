@@ -24,7 +24,7 @@ type PackageConfig struct {
 	Undef  bool          // a call of a function that nothing defines panics when it runs, unless Extern has it
 	Extern []string      // patterns of the functions that the program's Go defines
 	Files  []PackageFile // what to translate
-	Out    string        // the directory to write to
+	Out    string        // the directory to write to, which other configurations of the package may have too
 }
 
 // A PackageFile is a C or C++ file of a package, and the flags that it
@@ -37,7 +37,7 @@ type PackageFile struct {
 
 // A PackageResult is what PackageUnits wrote.
 type PackageResult struct {
-	Root       string   // the Go file that is compiled with the package's own
+	Root       []byte   // the Go that is compiled with the package's own
 	Units      []string // those that Go compiles one by one
 	Translated int      // how many of them were not there
 	Sum        string   // says what the Go is
@@ -75,12 +75,12 @@ func PackageUnits(c PackageConfig) (*PackageResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &PackageResult{Root: filepath.Join(c.Out, "cc_root.go"), Translated: n}
-	var sums strings.Builder
 	root, err := unitRoot(infos, o)
 	if err != nil {
 		return nil, err
 	}
+	r := &PackageResult{Root: root, Translated: n}
+	var sums strings.Builder
 	sums.WriteString(hash16(root))
 	for _, in := range infos {
 		r.Units = append(r.Units, filepath.Join(c.Out, in.Tag+".go"))

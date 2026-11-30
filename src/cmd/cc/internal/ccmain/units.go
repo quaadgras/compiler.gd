@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // Units (cc -units dir; doc/gd/cc.md).
@@ -398,7 +399,7 @@ func translateUnitFiles(files []unitFile, o options, dir, root string) (translat
 	var count atomic.Int64
 	one := func(i int) {
 		f, tag := files[i].path, files[i].tag
-		opts := fmt.Sprintf("%s|%s|%v|%v|%q|%s|%s|%x", o.pkg, o.prefix, o.debug, o.main, files[i].incDirs, root, key, sha256.Sum256([]byte(files[i].pre+predefinedMacros())))
+		opts := fmt.Sprintf("%s|%s|%v|%v|%q|%s|%s|%x", o.pkg, o.prefix, o.debug, o.main && !o.link, files[i].incDirs, root, key, sha256.Sum256([]byte(files[i].pre+predefinedMacros())))
 		goFile, infoFile := filepath.Join(dir, tag+".go"), filepath.Join(dir, tag+".ccu")
 		if old := readUnitInfo(infoFile); old != nil && old.Options == opts && old.File == files[i].name {
 			fresh := true
@@ -412,6 +413,10 @@ func translateUnitFiles(files []unitFile, o options, dir, root string) (translat
 				fresh = false
 			}
 			if fresh {
+				if st, err := os.Stat(infoFile); o.link && err == nil && time.Since(st.ModTime()) > time.Hour {
+					now := time.Now()
+					os.Chtimes(infoFile, now, now) // used
+				}
 				infos[i] = old
 				return
 			}
@@ -503,7 +508,9 @@ func translateUnitFiles(files []unitFile, o options, dir, root string) (translat
 	if err := errors.Join(firstErrors(errs)...); err != nil {
 		return int(count.Load()), nil, err
 	}
-	// The units of files that are no longer the program's.
+	// The units of files that are no longer the program's: at once, or,
+	// if the directory is several programs' (a package's, with other
+	// tags), when nothing used them for five days.
 	have := map[string]bool{}
 	for _, in := range infos {
 		have[in.Tag] = true
@@ -511,10 +518,16 @@ func translateUnitFiles(files []unitFile, o options, dir, root string) (translat
 	if old, err := filepath.Glob(filepath.Join(dir, "*.ccu")); err == nil {
 		for _, name := range old {
 			if tag := strings.TrimSuffix(filepath.Base(name), ".ccu"); !have[tag] {
+				if st, err := os.Stat(name); o.link && err == nil && time.Since(st.ModTime()) < 5*24*time.Hour {
+					continue
+				}
 				os.Remove(name)
 				os.Remove(filepath.Join(dir, tag+".go"))
 			}
 		}
+	}
+	if o.link {
+		return int(count.Load()), infos, nil // PackageUnits writes it
 	}
 	rootGo, err := unitRoot(infos, o)
 	if err != nil {

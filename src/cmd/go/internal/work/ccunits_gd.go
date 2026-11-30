@@ -27,7 +27,8 @@ import (
 // load.CCPackage) are translated before anything says whether the
 // package has to be compiled: which headers a file includes, only its
 // translation says. A translation is kept, with the hashes of what it
-// read, in a directory of the cache that is the package's, so that one
+// read, in a directory of the cache that is the package's, whatever its
+// tags chose (a file with other flags is another there), so that one
 // with nothing changed is only a look at those files; what it wrote is
 // then an input of the compilation, as a source file is.
 
@@ -47,7 +48,7 @@ type ccTranslation struct {
 // ccUnits translates p's C and C++.
 func (b *Builder) ccUnits(p *load.Package) (*cchost.PackageResult, error) {
 	if cfg.BuildN {
-		return &cchost.PackageResult{Root: "$WORK/cc_root.go"}, nil
+		return new(cchost.PackageResult), nil
 	}
 	c := cchost.PackageConfig{
 		Dir:    p.Dir,
@@ -57,23 +58,19 @@ func (b *Builder) ccUnits(p *load.Package) (*cchost.PackageResult, error) {
 		Extern: p.Internal.CC.Extern,
 		Files:  p.Internal.CC.Files,
 	}
-	// (Which of cc's is not in the key: it is in each unit's, and the
-	// directory is used again.)
 	key, val, _ := cfg.GetArchEnv()
-	id := fmt.Sprintf("%s\n%s\n%v %v %q\n%s %s %s=%s\n", p.ImportPath, p.Dir, c.Main, c.Undef, c.Extern, cfg.Goos, cfg.Goarch, key, val)
-	for _, f := range c.Files {
-		id += fmt.Sprintf("%q %q\n", f.Name, f.Flags)
-	}
-	sum := fmt.Sprintf("%x", sha256.Sum256([]byte(id)))[:32]
+	path, _, _ := strings.Cut(p.ImportPath, " ") // not which test's
+	sum := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s\n%s\n%s\n%s %s %s=%s\n", path, p.Name, p.Dir, cfg.Goos, cfg.Goarch, key, val))))[:32]
 
 	b.ccTranslations.mu.Lock()
 	if b.ccTranslations.m == nil {
 		b.ccTranslations.m = map[string]*ccTranslation{}
 	}
-	t := b.ccTranslations.m[sum]
+	memo := fmt.Sprint(sum, c.Main) // a package main's, and its test's
+	t := b.ccTranslations.m[memo]
 	if t == nil {
 		t = new(ccTranslation)
-		b.ccTranslations.m[sum] = t
+		b.ccTranslations.m[memo] = t
 	}
 	b.ccTranslations.mu.Unlock()
 	t.once.Do(func() {
@@ -159,11 +156,7 @@ func (b *Builder) ccRoot(a *Action, r *cchost.PackageResult) (string, error) {
 	if cfg.BuildN {
 		return root, nil
 	}
-	data, err := os.ReadFile(r.Root)
-	if err != nil {
-		return "", err
-	}
-	return root, os.WriteFile(root, data, 0o666)
+	return root, os.WriteFile(root, r.Root, 0o666)
 }
 
 // ccError is err, of a translation, with the files in it named from the

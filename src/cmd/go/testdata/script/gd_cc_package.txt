@@ -31,8 +31,16 @@ go list -deps ./prog
 stdout '^example.com/engine$'
 
 # Tags choose the files.
-go run -tags fancy ./prog
+go run -v -tags fancy ./prog
 stdout 'style fancy'
+stderr '4 of 4 files translated'
+
+# And back: the translations of both are kept. One file's flags are its own.
+go build -v -o prog.exe ./prog
+stderr '0 of 4 files translated'
+go run -v -tags wider ./prog
+stdout 'wide 2 8'
+stderr '2 of 4 files translated'
 
 # What nothing defines is the linker's to say.
 ! go build -o bad.exe ./bad
@@ -92,6 +100,12 @@ const Version = "1.0"
 //go:cc flags -DFANCY
 
 //go:build fancy
+
+package engine
+-- engine/wider.go --
+//go:cc flags -DWIDER -- lib/*.c
+
+//go:build wider
 
 package engine
 -- engine/engine_test.go --
@@ -164,7 +178,13 @@ int main(int argc, char **argv) { return more(argc + 1); }
 -- engine/lib/wide.c --
 #define CAT2(a, b) a##b
 #define CAT(a, b) CAT2(a, b)
-int CAT(wide, WIDTH)(void) { return WIDTH; }
+int CAT(wide, WIDTH)(void) {
+#ifdef WIDER
+	if (WIDTH == 4)
+		return 8;
+#endif
+	return WIDTH;
+}
 -- prog/prog.go --
 package main
 
