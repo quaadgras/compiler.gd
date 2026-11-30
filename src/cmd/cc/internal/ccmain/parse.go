@@ -1823,6 +1823,13 @@ func (p *parser) evalVLA(e expr) {
 
 // newLocal makes an unnamed local of the current function.
 func (p *parser) newLocal(what string, t *ctype, at pos) *symbol {
+	if t.align > 0 && !t.isAggregate() {
+		// A value of an object that is declared alignas: not aligned
+		// as it is.
+		c := *t
+		c.align = 0
+		t = &c
+	}
 	p.symN++
 	sym := &symbol{name: fmt.Sprintf("%s.%d", what, p.symN), kind: symVar, t: t, p: at, owner: p.fn}
 	p.fn.locals = append(p.fn.locals, sym)

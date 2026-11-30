@@ -647,6 +647,10 @@ func (g *gen) record(t *ctype) string {
 			bytes = true
 		}
 	}
+	padded := bytes && paddedLayout(t)
+	if padded {
+		bytes = false
+	}
 	// The key: the layout, which identifies the mirror. A C++ class's
 	// tag does not say which class it is (a template's instances share
 	// it, and classes of several scopes may), nor do its fields' types'
@@ -701,7 +705,10 @@ func (g *gen) record(t *ctype) string {
 		// the members around them, and are loaded and stored through
 		// the record's address (bitLoad): the other members are Go's
 		// fields, as they are in a record that has no bit-field.
-		bits, pos := hasBitField(r), int64(0)
+		bits, pos := hasBitField(r) || padded, int64(0)
+		if padded {
+			fields = append(fields, "_ [0]uint64")
+		}
 		for i, f := range r.fields {
 			if f.bits >= 0 {
 				continue
@@ -1037,6 +1044,34 @@ func naturalLayout(r *record) bool {
 	}
 	size := (off + align - 1) / align * align
 	return size == r.size && align == r.align
+}
+
+// paddedLayout reports whether the record t, which has pointers, is
+// aligned to more than Go aligns anything to, or has a member that is, and
+// is otherwise one whose members Go can have as its fields, with padding
+// between them that is written. (Go's struct is aligned to 8 bytes.)
+func paddedLayout(t *ctype) bool {
+	r := t.rec
+	if r.union || r.packed > 0 || r.align < 8 || !hasPointers(t) || target.ilp32() {
+		return false
+	}
+	over := r.align > 8
+	off := int64(0)
+	for i, f := range r.fields {
+		if f.packed || i == len(r.fields)-1 && f.t.sizeof() == 0 {
+			return false
+		}
+		if f.bits >= 0 {
+			continue
+		}
+		a := min(f.t.unqual().alignofNatural(), 8)
+		over = over || f.t.alignof() > 8
+		if f.off < off || f.off%a != 0 || f.t.kind == kArray && f.t.n < 0 {
+			return false
+		}
+		off = f.off + f.t.sizeof()
+	}
+	return over && off <= r.size && r.size%8 == 0
 }
 
 // hasBitField reports whether a member of r is a bit-field.
