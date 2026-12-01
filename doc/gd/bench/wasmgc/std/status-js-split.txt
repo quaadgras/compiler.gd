@@ -215,6 +215,7 @@ internal/c23/sched SKIP no test files
 internal/c23/search SKIP no test files
 internal/c23/semaphore SKIP no test files
 internal/c23/signal SKIP no test files
+internal/c23/simd SKIP no test files
 internal/c23/spawn SKIP no test files
 internal/c23/stdatomic SKIP no test files
 internal/c23/stdbit SKIP no test files
@@ -226,6 +227,7 @@ internal/c23/strings SKIP no test files
 internal/c23/sys/epoll SKIP no test files
 internal/c23/sys/eventfd SKIP no test files
 internal/c23/sys/file SKIP no test files
+internal/c23/sys/inotify SKIP no test files
 internal/c23/sys/ioctl SKIP no test files
 internal/c23/sys/ipc SKIP no test files
 internal/c23/sys/mman SKIP no test files
