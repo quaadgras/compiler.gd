@@ -67,6 +67,23 @@ func (v *Value) readSlot(seq uint64) *abi.EmptyInterface {
 	return &v.b
 }
 
+// copySlot copies a slot, which a writer may be writing: what is copied may
+// be torn. Each load is ordered before those after it, so that the load of
+// seq that says whether it is comes last, also where plain loads may be made
+// after it (arm64).
+//
+//go:nocheckptr
+func copySlot(slot *abi.EmptyInterface) (local abi.EmptyInterface) {
+	const n = unsafe.Sizeof(slot.Inline) / unsafe.Sizeof(uintptr(0))
+	local.Type = (*abi.Type)(LoadPointer((*unsafe.Pointer)(unsafe.Pointer(&slot.Type))))
+	local.Data = LoadPointer(&slot.Data)
+	in, out := (*[n]uintptr)(unsafe.Pointer(&slot.Inline)), (*[n]uintptr)(unsafe.Pointer(&local.Inline))
+	for i := range in {
+		out[i] = LoadUintptr(&in[i])
+	}
+	return local
+}
+
 // writeSlot returns a pointer to the slot the writer should fill, given
 // the pre-bump seq value. The writer fills this slot before bumping seq.
 // (The post-publish seq is curSeq+2, whose slot bit selects this one.)
@@ -90,7 +107,7 @@ func (v *Value) Load() (val any) {
 			continue
 		}
 		slot := v.readSlot(s1)
-		local := *slot // 32-byte copy; may tear if a writer wins the race
+		local := copySlot(slot) // 32-byte copy; may tear if a writer wins the race
 		s2 := LoadUint64(&v.seq)
 		if s1 == s2 {
 			*(*abi.EmptyInterface)(unsafe.Pointer(&val)) = local
@@ -161,7 +178,7 @@ func (v *Value) Store(val any) {
 	// contention claim() serialises all writers, but a no-op store
 	// can be observed lock-free via the same protocol Load uses.
 	if s1 := LoadUint64(&v.seq); s1 != 0 && s1&1 == 0 {
-		local := *v.readSlot(s1)
+		local := copySlot(v.readSlot(s1))
 		if LoadUint64(&v.seq) == s1 && ifaceEq(local, np) {
 			return
 		}
