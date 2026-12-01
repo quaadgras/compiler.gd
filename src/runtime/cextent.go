@@ -5,7 +5,9 @@
 package runtime
 
 import (
+	"internal/abi"
 	"internal/goarch"
+	"internal/stringslite"
 	"unsafe"
 )
 
@@ -26,7 +28,9 @@ import (
 //     for: not the byte after it;
 //   - an object of Go's of the heap, its slot, if it holds no string,
 //     slice or interface: those are not bytes to C, and what the
-//     library keeps for itself (internal/c23's Handle) is made of them;
+//     library keeps for itself (internal/c23's Handle) is made of them.
+//     One of a struct of C++'s, whose std::string is one of Go's, as far
+//     as the nearest of them;
 //   - a variable of a frame of the goroutine's stack, or of the
 //     program's data, or the bytes of a string of the program's
 //     (stackvar.go).
@@ -88,10 +92,11 @@ func c23Extent1(p unsafe.Pointer) (before, after uintptr, ok bool) {
 			}
 			return a - base, size - (a - base), true
 		}
-		if cGoObjectWhole(s, base) {
+		lo, hi := cGoBytes(s, base, a)
+		if a < lo || a >= hi {
 			return 0, 0, false
 		}
-		return a - base, s.elemsize - (a - base), true
+		return a - lo, hi - a, true
 	}
 	// A variable of the program's data, or the bytes of a string.
 	if base, size, kind := cObjectOf(a); kind == cObjData && size != 0 {
@@ -165,6 +170,95 @@ func cGoObjectWhole(s *mspan, base uintptr) bool {
 			}
 			o, n = o+k, n-k
 		}
+	}
+	return false
+}
+
+// cGoBytes returns what is bytes to C around a in the object at base of
+// s, a span of Go's objects: all of its slot, or what has no string,
+// slice or interface in it, if the object is of a struct that cmd/cc
+// translated; nothing of any other that holds one.
+func cGoBytes(s *mspan, base, a uintptr) (lo, hi uintptr) {
+	if !cGoObjectWhole(s, base) {
+		return base, base + s.elemsize
+	}
+	typ, tbase := checkptrObjectType(s, base)
+	if typ == nil || a < tbase || typ.Size_ == 0 {
+		return 0, 0
+	}
+	// The object may be an array of values of its type.
+	t := typ
+	for t.Kind() == abi.Array {
+		t = (*arraytype)(unsafe.Pointer(t)).Elem
+	}
+	if t.Kind() != abi.Struct || !cHasStructName(toRType(t).string()) {
+		return 0, 0
+	}
+	e := tbase + (a-tbase)/typ.Size_*typ.Size_
+	if e+typ.Size_ > base+s.elemsize {
+		return 0, 0
+	}
+	lo, hi = e, e+typ.Size_
+	if !cBytesAround(typ, e, a, &lo, &hi) {
+		return 0, 0
+	}
+	return lo, hi
+}
+
+// cHasStructName reports whether s is the string of a type that is one
+// of cmd/cc's for a struct: a package's name, and the type's.
+func cHasStructName(s string) bool {
+	for i := len(s) - 1; i >= 0; i-- {
+		if s[i] == '.' {
+			return stringslite.HasPrefix(s[i+1:], "struct_")
+		}
+	}
+	return false
+}
+
+// cBytesAround narrows *lo and *hi to what is around a and has no string,
+// slice or interface of the value of type t at p. It reports false if a
+// is in one.
+func cBytesAround(t *_type, p, a uintptr, lo, hi *uintptr) bool {
+	if !t.HoldsWhole() || p >= *hi || p+t.Size_ <= *lo {
+		return true
+	}
+	switch t.Kind() {
+	case abi.Array:
+		at := (*arraytype)(unsafe.Pointer(t))
+		// Each of the elements holds one: those that are the nearest
+		// to a are in the one that a is in, or next to it.
+		n := at.Elem.Size_
+		var i uintptr
+		if a > p {
+			i = min((a-p)/n, at.Len-1)
+		}
+		if i > 0 {
+			i--
+		}
+		for k := i; k < at.Len && k < i+3; k++ {
+			if !cBytesAround(at.Elem, p+k*n, a, lo, hi) {
+				return false
+			}
+		}
+		return true
+	case abi.Struct:
+		st := (*structtype)(unsafe.Pointer(t))
+		for i := range st.Fields {
+			f := &st.Fields[i]
+			if !cBytesAround(f.Typ, p+f.Offset, a, lo, hi) {
+				return false
+			}
+		}
+		return true
+	}
+	if a < p {
+		*hi = min(*hi, p)
+		return true
+	}
+	if a >= p+t.Size_ {
+		*lo = max(*lo, p+t.Size_)
+		return true
 	}
 	return false
 }

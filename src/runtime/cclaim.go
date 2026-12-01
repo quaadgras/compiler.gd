@@ -1451,16 +1451,20 @@ func cMoveBounds(p unsafe.Pointer, n uintptr) *mspan {
 	}
 	if s := spanOfHeap(a); s != nil && !s.isUserArenaChunk {
 		i := s.objIndex(a)
-		size := s.elemsize
+		base := s.base() + i*s.elemsize
+		end := base + s.elemsize
 		if s.spanclass.c() {
-			size = s.cSizeOf(i)
-		} else if cGoObjectWhole(s, s.base()+i*s.elemsize) {
+			end = base + s.cSizeOf(i)
+		} else {
 			// What holds a string, a slice or an interface of
 			// Go's is not bytes to C: what the library keeps
 			// for itself is made of them (c23Extent).
-			throw("checkptr: memory copied or set in an object of Go's that is not bytes")
+			var lo uintptr
+			if lo, end = cGoBytes(s, base, a); a < lo || a >= end {
+				throw("checkptr: memory copied or set in an object of Go's that is not bytes")
+			}
 		}
-		if n > size-(a-s.base()-i*s.elemsize) {
+		if n > end-a {
 			throw("checkptr: memory copied or set past the end of its object")
 		}
 		return s
