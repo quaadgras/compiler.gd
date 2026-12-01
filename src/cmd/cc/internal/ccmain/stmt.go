@@ -426,7 +426,15 @@ func (p *parser) statement() stmt {
 			if p.cxx && p.is("{") {
 				x = p.braceList()
 			} else {
+				paren := p.is("(")
+				if paren {
+					start := p.pos
+					p.skipParens()
+					paren = p.is(";")
+					p.pos = start
+				}
 				x = p.expr()
+				p.declParen = paren
 			}
 			if rt.isAuto && rt.declAuto {
 				rt = p.autoType(rt, x, at)
@@ -444,6 +452,7 @@ func (p *parser) statement() stmt {
 				rt = p.autoType(rt, x, at)
 				p.fn.sym.t.fn.ret = rt
 			}
+			p.declParen = false
 			p.expect(";")
 			if rt.kind == kVoid {
 				x = p.fullExpr(mark, p.rvalueVoid(x))

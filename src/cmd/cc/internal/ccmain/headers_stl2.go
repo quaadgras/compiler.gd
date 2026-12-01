@@ -25,6 +25,45 @@ struct char_traits {
 			n++;
 		return n;
 	}
+	// The order of char is memcmp's, that of unsigned char.
+	static constexpr bool eq(const C &a, const C &b) { return a == b; }
+	static constexpr bool lt(const C &a, const C &b) {
+		if constexpr (sizeof(C) == 1)
+			return (unsigned char)a < (unsigned char)b;
+		else
+			return a < b;
+	}
+	static int compare(const C *a, const C *b, size_t n) {
+		if constexpr (sizeof(C) == 1) {
+			return n == 0 ? 0 : ::memcmp((const void *)a, (const void *)b, n);
+		} else {
+			for (size_t i = 0; i < n; i++) {
+				if (a[i] < b[i])
+					return -1;
+				if (b[i] < a[i])
+					return 1;
+			}
+			return 0;
+		}
+	}
+	static const C *find(const C *s, size_t n, const C &c) {
+		for (size_t i = 0; i < n; i++)
+			if (s[i] == c)
+				return s + i;
+		return nullptr;
+	}
+	static C *copy(C *d, const C *s, size_t n) {
+		if (n != 0)
+			::memmove((void *)d, (const void *)s, n * sizeof(C));
+		return d;
+	}
+	static C *move(C *d, const C *s, size_t n) { return copy(d, s, n); }
+	static C *assign(C *d, size_t n, C c) {
+		for (size_t i = 0; i < n; i++)
+			d[i] = c;
+		return d;
+	}
+	static void assign(C &d, const C &c) { d = c; }
 };
 // The characters are in a slice of Go's, with a zero after the last:
 // the array has one more element than its capacity says, and what a
@@ -43,16 +82,14 @@ class basic_string : protected __seq<C> {
 		if (len + n > capacity()) {
 			// (p may be of this string.)
 			basic_string t;
-			t.__room(len + n);
+			t.__room(len + n < 2 * capacity() ? 2 * capacity() : len + n);
 			t.__add(data(), len);
 			t.__add(p, n);
 			__go_SliceSwap(&__s, &t.__s);
 			return;
 		}
 		__go_SliceSetLen(&__s, len + n);
-		C *d = __go_SliceData(&__s) + len;
-		for (size_t i = 0; i < n; i++)
-			d[i] = p[i];
+		::memmove((void *)(__go_SliceData(&__s) + len), (const void *)p, n * sizeof(C));
 	}
 
 public:
@@ -279,21 +316,17 @@ public:
 			pos = len;
 		if (n > len - pos)
 			n = len - pos;
-		const C *d = data();
-		for (size_t i = 0; i < n; i++)
-			dst[i] = d[pos + i];
+		if (n != 0)
+			::memmove((void *)dst, (const void *)(data() + pos), n * sizeof(C));
 		return n;
 	}
 
 	int compare(const C *s, size_t n) const {
 		const C *d = data();
 		size_t len = size(), m = len < n ? len : n;
-		for (size_t i = 0; i < m; i++) {
-			if (d[i] < s[i])
-				return -1;
-			if (s[i] < d[i])
-				return 1;
-		}
+		int r = Tr::compare(d, s, m);
+		if (r != 0)
+			return r;
 		return len < n ? -1 : len > n ? 1 : 0;
 	}
 	int compare(const basic_string &o) const { return compare(o.data(), o.size()); }

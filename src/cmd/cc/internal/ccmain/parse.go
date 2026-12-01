@@ -98,6 +98,7 @@ type parser struct {
 	condDepth int           // in an operand that is not always evaluated
 	convType  *ctype        // the type of the conversion function whose name was last parsed
 	exprType  int           // parsing a type specifier in an expression: T(x)
+	declParen bool          // what decltype(auto) is of is in parentheses
 	xvalues   map[expr]bool // lvalues of the tree that are rvalues to C++: temporaries, what T && casts and calls give
 }
 
@@ -755,6 +756,11 @@ func (p *parser) declSpecs() specs {
 				var dt *ctype
 				if !p.try(func() {
 					p.expect("(")
+					if isDecltype {
+						_, dt = p.declOperand()
+						p.expect(")")
+						return
+					}
 					e := p.expr()
 					p.expect(")")
 					if pr, ok := e.(*classPR); ok {
@@ -767,6 +773,10 @@ func (p *parser) declSpecs() specs {
 					p.skipParens()
 					dt = &ctype{kind: kDependent, dep: &depType{}}
 				}
+				for isDecltype && p.is("::") && p.peekAt(1).kind == tkIdent {
+					p.pos += 2
+					dt = &ctype{kind: kDependent, dep: &depType{}}
+				}
 				s.t = dt
 				seen = true
 				continue
@@ -777,9 +787,14 @@ func (p *parser) declSpecs() specs {
 				ty = p.typeName()
 			} else {
 				p.unevaluated++
-				e := p.expr()
+				var e expr
+				if isDecltype {
+					e, ty = p.declOperand()
+				} else {
+					e = p.expr()
+					ty = e.ty()
+				}
 				p.unevaluated--
-				ty = e.ty()
 				if ty.isVM() && p.fn != nil || p.paramVLA != nil {
 					// A variably modified operand is evaluated
 					// (C23 6.7.3.6), where the declaration is.
@@ -787,6 +802,9 @@ func (p *parser) declSpecs() specs {
 				}
 			}
 			p.expect(")")
+			if isDecltype && p.is("::") {
+				ty = p.declMember(ty)
+			}
 			if w == "typeof_unqual" || w == "__typeof_unqual__" {
 				ty = unqualDeep(ty)
 			}

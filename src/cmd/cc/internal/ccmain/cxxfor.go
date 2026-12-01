@@ -119,8 +119,10 @@ func (p *parser) rangeFor(at pos) stmt {
 	var begin, end expr
 	switch {
 	case ot.kind == kArray:
-		begin = p.rvalue(obj)
-		end = &binary{node{begin.ty(), at}, "+", begin, p.intc(ot.n, tLong, at)}
+		// The elements are counted: the pointer to the array's end, that
+		// of a member, would say what the member after it is.
+		begin = p.intc(0, tLong, at)
+		end = p.intc(ot.n, tLong, at)
 	case ot.kind == kStruct && classOf(ot) != nil && classOf(ot).scope.find("begin") != nil:
 		begin = p.memberCall(obj, "begin", nil, at)
 		end = p.memberCall(obj, "end", nil, at)
@@ -135,12 +137,17 @@ func (p *parser) rangeFor(at pos) stmt {
 		begin, end = free("begin"), free("end")
 	}
 	beginSym := p.localOf("__begin", begin, at)
-	endSym := p.localOf("__end", end, at)
 	bv := expr(&varRef{node{beginSym.t, at}, beginSym})
-	ev := expr(&varRef{node{endSym.t, at}, endSym})
+	bounds := []*symbol{beginSym}
+	op, ev := "<", end
+	if ot.kind != kArray {
+		endSym := p.localOf("__end", end, at)
+		bounds = append(bounds, endSym)
+		op, ev = "!=", &varRef{node{endSym.t, at}, endSym}
+	}
 
 	mark := len(p.temps)
-	c := p.rvalue(p.cxxBinary(at, "!=", bv, ev))
+	c := p.rvalue(p.cxxBinary(at, op, bv, ev))
 	c = p.fullExpr(mark, p.scalarCond(c, at))
 	mark = len(p.temps)
 	var post expr
@@ -157,7 +164,10 @@ func (p *parser) rangeFor(at pos) stmt {
 	// The declared variable: *__begin, each time.
 	mark = len(p.temps)
 	var elem expr
-	if overloadable(bv.ty()) {
+	if ot.kind == kArray {
+		first := p.rvalue(obj)
+		elem = p.derefOf(&binary{node{first.ty(), at}, "+", first, p.rvalue(bv)}, at)
+	} else if overloadable(bv.ty()) {
 		elem = p.overloaded("*", []expr{bv}, at)
 		if elem == nil {
 			p.errorAt(at, "no match for operator* (operand type is %s)", bv.ty())
@@ -185,7 +195,7 @@ func (p *parser) rangeFor(at pos) stmt {
 	loop := &forStmt{c: c, post: post, body: inner}
 	return &block{list: []stmt{
 		&declStmt{syms: []*symbol{rangeSym}},
-		&declStmt{syms: []*symbol{beginSym, endSym}},
+		&declStmt{syms: bounds},
 		loop,
 	}}
 }

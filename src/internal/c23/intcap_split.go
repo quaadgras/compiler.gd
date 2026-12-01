@@ -139,3 +139,9 @@ func CapUnary(op byte, x *Void) *Void {
 // uintptr_t.
 func IntToCap(v int64) *Void   { return FromInt(uintptr(v)) }
 func UintToCap(v uint64) *Void { return FromInt(uintptr(v)) }
+
+// No pointer has the bits that intcap.go's pointers may have.
+const (
+	endTag    = uintptr(0)
+	poisonTag = uintptr(0)
+)

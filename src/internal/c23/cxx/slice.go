@@ -66,6 +66,20 @@ func SliceRealloc[T any](s *[]T, c c23.ULong) *T {
 	return old
 }
 
+// SliceMove copies the n elements at from to to, in the array that *s
+// has: what C++ does not need to be asked how to move.
+func SliceMove[T any](s *[]T, to, from, n c23.ULong) {
+	copy((*s)[to:to+n], (*s)[from:from+n])
+}
+
+// SliceCopy copies the n elements at p to the beginning of *s, which has
+// room for them.
+func SliceCopy[T any](s *[]T, p *T, n c23.ULong) {
+	if n != 0 {
+		copy((*s)[:n:cap(*s)], unsafe.Slice(p, n))
+	}
+}
+
 // SliceSetLen makes the length n, which the array has room for. The
 // elements that it drops are zeroed (the caller destroyed them): the
 // collector does not see what they pointed to; those that it adds are

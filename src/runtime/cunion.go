@@ -164,6 +164,7 @@ func c23UnionBox(slot *unsafe.Pointer, typ *_type) unsafe.Pointer {
 			if old.typ == cUnionBytesType() && typ.Pointers() {
 				cUnionNativePtrs(uintptr(v), uintptr(od), min(on, typ.Size_))
 			}
+			cUnionClones(v, typ)
 		case cIsPointer(old.typ) && cIsPointer(typ):
 			if p := *(*unsafe.Pointer)(ov); p != nil {
 				if typ.Kind() == abi.Pointer {
@@ -188,6 +189,35 @@ func c23UnionBox(slot *unsafe.Pointer, typ *_type) unsafe.Pointer {
 	}
 	*slot = x
 	return v
+}
+
+// cUnionClones gives the unions inside of the value of type t at v, which
+// was copied, values of their own: what is written in one of the copy's
+// is not in the original's.
+func cUnionClones(v unsafe.Pointer, t *_type) {
+	if cUnionRefType == nil || !t.Pointers() {
+		return
+	}
+	switch t.Kind() {
+	case abi.Array:
+		a := (*arraytype)(unsafe.Pointer(t))
+		if k := a.Elem.Kind(); k != abi.Array && k != abi.Struct {
+			return
+		}
+		for i := uintptr(0); i < a.Len; i++ {
+			cUnionClones(add(v, i*a.Elem.Size_), a.Elem)
+		}
+	case abi.Struct:
+		st := (*structtype)(unsafe.Pointer(t))
+		for i := range st.Fields {
+			f := &st.Fields[i]
+			if f.Typ == cUnionRefType {
+				c23UnionClone((*unsafe.Pointer)(add(v, f.Offset)))
+			} else {
+				cUnionClones(add(v, f.Offset), f.Typ)
+			}
+		}
+	}
 }
 
 // cUnionNativePtrs is for the n bytes at d, the value of a member that

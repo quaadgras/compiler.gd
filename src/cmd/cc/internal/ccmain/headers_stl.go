@@ -38,6 +38,8 @@ template <class T> T *__go_SliceEnd(const __go_slice<T> *s);
 template <class T> T *__go_SliceAt(const __go_slice<T> *s, size_t i);
 template <class T> void __go_SliceReset(__go_slice<T> *s);
 template <class T> T *__go_SliceRealloc(__go_slice<T> *s, size_t n);
+template <class T> void __go_SliceMove(__go_slice<T> *s, size_t to, size_t from, size_t n);
+template <class T> void __go_SliceCopy(__go_slice<T> *s, T *p, size_t n);
 template <class T> void __go_SliceSetLen(__go_slice<T> *s, size_t n);
 template <class T> void __go_SliceSwap(__go_slice<T> *a, __go_slice<T> *b);
 template <class T> void __go_SliceTake(__go_slice<T> *a, __go_slice<T> *b);
@@ -63,10 +65,14 @@ protected:
 			n = 4;
 		size_t len = __go_SliceLen(&__s);
 		T *old = __go_SliceRealloc(&__s, n);
-		T *d = __go_SliceData(&__s);
-		for (size_t i = 0; i < len; i++) {
-			new ((void *)(d + i)) T(static_cast<T &&>(old[i]));
-			old[i].~T();
+		if constexpr (__is_trivially_copyable(T)) {
+			__go_SliceCopy(&__s, old, len);
+		} else {
+			T *d = __go_SliceData(&__s);
+			for (size_t i = 0; i < len; i++) {
+				new ((void *)(d + i)) T(static_cast<T &&>(old[i]));
+				old[i].~T();
+			}
 		}
 	}
 	// n elements, of a vector that has none: nothing is moved, which not
@@ -88,9 +94,11 @@ protected:
 	// The elements from n on are destroyed.
 	void __cut(size_t n) {
 		size_t len = __go_SliceLen(&__s);
-		T *d = __go_SliceData(&__s);
-		for (size_t i = n; i < len; i++)
-			d[i].~T();
+		if constexpr (!__is_trivially_destructible(T)) {
+			T *d = __go_SliceData(&__s);
+			for (size_t i = n; i < len; i++)
+				d[i].~T();
+		}
 		if (n < len)
 			__go_SliceSetLen(&__s, n);
 	}
@@ -101,6 +109,10 @@ protected:
 		__room(len + k);
 		__go_SliceSetLen(&__s, len + k);
 		T *d = __go_SliceData(&__s);
+		if constexpr (__is_trivially_copyable(T)) {
+			__go_SliceMove(&__s, i + k, i, len - i);
+			return d + i;
+		}
 		for (size_t j = len; j > i; j--) {
 			new ((void *)(d + j - 1 + k)) T(static_cast<T &&>(d[j - 1]));
 			d[j - 1].~T();
@@ -111,12 +123,16 @@ protected:
 	// moved down.
 	void __close(size_t i, size_t k) {
 		size_t len = __go_SliceLen(&__s);
-		T *d = __go_SliceData(&__s);
-		for (size_t j = i; j < i + k; j++)
-			d[j].~T();
-		for (size_t j = i + k; j < len; j++) {
-			new ((void *)(d + j - k)) T(static_cast<T &&>(d[j]));
-			d[j].~T();
+		if constexpr (__is_trivially_copyable(T)) {
+			__go_SliceMove(&__s, i, i + k, len - i - k);
+		} else {
+			T *d = __go_SliceData(&__s);
+			for (size_t j = i; j < i + k; j++)
+				d[j].~T();
+			for (size_t j = i + k; j < len; j++) {
+				new ((void *)(d + j - k)) T(static_cast<T &&>(d[j]));
+				d[j].~T();
+			}
 		}
 		__go_SliceSetLen(&__s, len - k);
 	}
@@ -138,6 +154,18 @@ namespace std {
 template <class T, class A = allocator<T>>
 class vector : protected __seq<T> {
 	using __seq<T>::__s;
+	// The elements of o, which is another: this has none.
+	void __add_all(const vector &o) {
+		size_t n = o.size();
+		this->__room(n);
+		if constexpr (__is_trivially_copyable(T)) {
+			__go_SliceSetLen(&__s, n);
+			__go_SliceCopy(&__s, const_cast<T *>(o.data()), n);
+		} else {
+			for (const T *p = o.begin(), *e = o.end(); p != e; ++p)
+				new ((void *)this->__more()) T(*p);
+		}
+	}
 
 public:
 	typedef T value_type;
@@ -161,11 +189,7 @@ public:
 			new ((void *)(d + i)) T();
 	}
 	vector(size_t n, const T &v) { assign(n, v); }
-	vector(const vector &o) {
-		this->__room(o.size());
-		for (const T *p = o.begin(), *e = o.end(); p != e; ++p)
-			new ((void *)this->__more()) T(*p);
-	}
+	vector(const vector &o) { __add_all(o); }
 	vector(vector &&o) noexcept { __go_SliceTake(&__s, &o.__s); }
 	vector(initializer_list<T> l) {
 		this->__room(l.size());
@@ -181,9 +205,7 @@ public:
 	vector &operator=(const vector &o) {
 		if (this != &o) {
 			clear();
-			this->__room(o.size());
-			for (const T *p = o.begin(), *e = o.end(); p != e; ++p)
-				new ((void *)this->__more()) T(*p);
+			__add_all(o);
 		}
 		return *this;
 	}
@@ -278,9 +300,13 @@ public:
 		__go_SliceSetLen(&__s, len + 1);
 		T *d = __go_SliceData(&__s);
 		T *r = new ((void *)(d + len)) T(static_cast<Args &&>(args)...);
-		for (size_t i = 0; i < len; i++) {
-			new ((void *)(d + i)) T(static_cast<T &&>(old[i]));
-			old[i].~T();
+		if constexpr (__is_trivially_copyable(T)) {
+			__go_SliceCopy(&__s, old, len);
+		} else {
+			for (size_t i = 0; i < len; i++) {
+				new ((void *)(d + i)) T(static_cast<T &&>(old[i]));
+				old[i].~T();
+			}
 		}
 		return r;
 	}

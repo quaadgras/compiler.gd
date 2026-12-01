@@ -942,27 +942,109 @@ func hasAuto(t *ctype) bool {
 	return false
 }
 
+// declType is decltype(e): the type that a variable or a member was
+// declared with, if e is the name of one and not in parentheses, and
+// otherwise e's type, or a reference to it if e is an lvalue or what an
+// rvalue reference refers to.
+func (p *parser) declType(e expr, paren bool) *ctype {
+	if pr, ok := e.(*classPR); ok {
+		return pr.t
+	}
+	named := func(e expr) *ctype {
+		switch e := e.(type) {
+		case *varRef:
+			return e.sym.t
+		case *member:
+			return e.f.t
+		}
+		return nil
+	}
+	// What a reference refers to is *(T *)ref.
+	inner := e
+	for {
+		m, ok := inner.(*member)
+		if !ok {
+			break
+		}
+		inner = m.x
+	}
+	if d, ok := inner.(*deref); ok {
+		if c, ok := d.x.(*cast); ok && c.x.ty().isRef() {
+			if t := named(c.x); t != nil && t.isRef() && !paren && inner == e {
+				return t
+			}
+		}
+	}
+	if !paren {
+		_, isMember := e.(*member)
+		if t := named(e); t != nil && t.kind != kFunc && !hasAuto(t) && (isMember || !p.isXvalue(e)) {
+			return t
+		}
+	}
+	if _, ok := e.(*compoundLit); ok {
+		return e.ty()
+	}
+	if p.isXvalue(e) {
+		if _, ok := inner.(*deref); ok || inner != e {
+			return refTo(e.ty(), 2)
+		}
+		return e.ty() // a temporary
+	}
+	if e.ty().kind != kFunc && p.isLvalueCxx(e) || e.ty().kind == kFunc && paren {
+		return refTo(e.ty(), 1)
+	}
+	return e.ty()
+}
+
+// declOperand is decltype's operand and its type, after the "(".
+func (p *parser) declOperand() (expr, *ctype) {
+	paren := p.is("(")
+	if paren {
+		start := p.pos
+		p.skipParens()
+		paren = p.is(")")
+		p.pos = start
+	} else if p.next(); p.is(")") {
+		// The name of a variable, if it is one: a lambda's copy of it is
+		// declared as it is.
+		p.pos--
+		if t := p.peekAt(0); t.kind == tkIdent {
+			if sym := p.lookup(t.text); sym != nil && sym.kind == symVar && sym.t != nil && !hasAuto(sym.t) && !sym.t.isRef() {
+				return p.expr(), sym.t
+			}
+		}
+	} else {
+		p.pos--
+	}
+	e := p.expr()
+	return e, p.declType(e, paren)
+}
+
+// declMember is the type that the names after decltype(...), each after
+// a "::", name in its type t.
+func (p *parser) declMember(t *ctype) *ctype {
+	for p.is("::") && p.peekAt(1).kind == tkIdent {
+		p.complete(t)
+		name := p.peekAt(1).text
+		var sym *symbol
+		if c := classOf(t); c != nil {
+			sym = c.scope.find(name)
+		}
+		if sym == nil || sym.kind != symTypedef {
+			p.errorf("no type named %q in %s", name, t)
+		}
+		p.pos += 2
+		t = sym.t
+	}
+	return t
+}
+
 // autoType is the type a declaration with the placeholder type t (auto,
 // auto &, const auto *, ...) has, initialized with e.
 func (p *parser) autoType(t *ctype, e expr, at pos) *ctype {
 	var d *ctype
 	if t.declAuto {
-		// decltype(auto): an lvalue is a reference to it, but for the
-		// name of a variable or of a member, which has its own type.
-		// (A reference's name is one to what it refers to.)
-		switch x := e.(type) {
-		case *varRef:
-			return x.t.unqual()
-		case *member:
-			return x.t.unqual()
-		}
-		if p.isLvalueCxx(e) {
-			return refTo(e.ty(), 1)
-		}
-		if pr, ok := e.(*classPR); ok {
-			return pr.t.unqual()
-		}
-		return valueType(e)
+		return p.declType(e, p.declParen)
 	}
 	if t.isRef() {
 		d = e.ty()

@@ -30,6 +30,20 @@ type unionHeader struct {
 	back unsafe.Pointer // the UnionRef of the union that this is the value of
 }
 
+// unionValue returns what the UnionRef at slot points to: a union's
+// value, or anything else, or nil if it is a pointer that nothing is
+// loaded through. What a union is copied from may not have been a union
+// (bison's parsers copy a value of the stack whatever member it last
+// was): the runtime looks what it is before it is used as one.
+//
+//go:nocheckptr
+func unionValue(slot *UnionRef) *unionHeader {
+	if uintptr(*slot)&(endTag|poisonTag) != 0 {
+		return nil
+	}
+	return (*unionHeader)(*slot)
+}
+
 // UnionBox returns the value of type M of the union whose UnionRef is
 // at slot: what it points to, if that is the union's own value of an M,
 // and otherwise a new one that the union gets (runtime.c23UnionBox: a
@@ -40,7 +54,7 @@ type unionHeader struct {
 //go:nocheckptr
 func UnionBox[M any](slot *UnionRef) *M {
 	t := abi.TypeFor[M]()
-	if h := (*unionHeader)(*slot); h != nil && h.typ == t && h.back == unsafe.Pointer(slot) {
+	if h := unionValue(slot); h != nil && h.typ == t && h.back == unsafe.Pointer(slot) {
 		return (*M)(unsafe.Add(unsafe.Pointer(h), unsafe.Sizeof(unionHeader{})))
 	}
 	return (*M)(unionBox(slot, t))
@@ -67,7 +81,7 @@ func unionBox(slot *UnionRef, t *abi.Type) unsafe.Pointer
 //
 //go:nocheckptr
 func UnionClone(slot *UnionRef) {
-	if h := (*unionHeader)(*slot); h != nil && h.back != unsafe.Pointer(slot) {
+	if h := unionValue(slot); h != nil && h.back != unsafe.Pointer(slot) {
 		unionClone(slot)
 	}
 }

@@ -280,8 +280,12 @@ func cUnionValue(p unsafe.Pointer) *cUnionHdr {
 	return (*cUnionHdr)(p)
 }
 
+// cUnionRefType is internal/c23's UnionRef, the type of the pointer of
+// a union to its value.
+var cUnionRefType *_type
+
 //go:linkname c23SetUnionRef
-func c23SetUnionRef(t *_type) {}
+func c23SetUnionRef(t *_type) { cUnionRefType = t }
 
 //go:linkname c23HasUnions
 func c23HasUnions() bool { return true }
@@ -316,12 +320,42 @@ func c23UnionBox(slot *unsafe.Pointer, typ *_type) unsafe.Pointer {
 		switch {
 		case old.typ == typ:
 			splitmove(v, ov, typ.Size_)
+			cUnionClones(v, typ)
 		case cIsPointer(old.typ) && cIsPointer(typ):
 			*(*unsafe.Pointer)(v) = *(*unsafe.Pointer)(ov)
 		}
 	}
 	*slot = x
 	return v
+}
+
+// cUnionClones gives the unions inside of the value of type t at v, which
+// was copied, values of their own: what is written in one of the copy's
+// is not in the original's.
+func cUnionClones(v unsafe.Pointer, t *_type) {
+	if cUnionRefType == nil || !t.Pointers() {
+		return
+	}
+	switch t.Kind() {
+	case abi.Array:
+		a := (*abi.ArrayType)(unsafe.Pointer(t))
+		if k := a.Elem.Kind(); k != abi.Array && k != abi.Struct {
+			return
+		}
+		for i := uintptr(0); i < a.Len; i++ {
+			cUnionClones(add(v, i*a.Elem.Size_), a.Elem)
+		}
+	case abi.Struct:
+		st := (*abi.StructType)(unsafe.Pointer(t))
+		for i := range st.Fields {
+			f := &st.Fields[i]
+			if f.Typ == cUnionRefType {
+				c23UnionClone((*unsafe.Pointer)(add(v, f.Offset)))
+			} else {
+				cUnionClones(add(v, f.Offset), f.Typ)
+			}
+		}
+	}
 }
 
 func cIsPointer(t *_type) bool {

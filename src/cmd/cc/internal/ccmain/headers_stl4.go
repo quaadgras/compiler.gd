@@ -1094,10 +1094,12 @@ public:
 	int compare(basic_string_view o) const {
 		size_t m = __n < o.__n ? __n : o.__n;
 		for (size_t i = 0; i < m; i++) {
-			if (__p[i] < o.__p[i])
-				return -1;
-			if (o.__p[i] < __p[i])
-				return 1;
+			if (__p[i] == o.__p[i])
+				continue;
+			if constexpr (sizeof(C) == 1)
+				return (unsigned char)__p[i] < (unsigned char)o.__p[i] ? -1 : 1;
+			else
+				return __p[i] < o.__p[i] ? -1 : 1;
 		}
 		return __n < o.__n ? -1 : __n > o.__n ? 1 : 0;
 	}
