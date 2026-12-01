@@ -188,6 +188,9 @@ func Socket(family, typ, proto int32) int32 {
 	default:
 		return errno(c23.ESOCKTNOSUPPORT)
 	}
+	if nativeUnix && family == AF_UNIX && typ == SOCK_STREAM {
+		return nativeSocket(typ, flags, proto)
+	}
 	return install(newSocket(family, typ, proto), flags)
 }
 
@@ -263,6 +266,9 @@ func (s *socket) network() string {
 // and getsockname knows it), but accept takes connections only after
 // listen.
 func Bind(fd int32, addr *c23.Void, n uint32) int32 {
+	if native(fd) {
+		return nativeBind(fd, addr, n)
+	}
 	s, _ := sockOf(fd)
 	if s == nil {
 		return -1
@@ -346,6 +352,9 @@ func sameAddr(a, b net.Addr) bool {
 
 // Listen is listen.
 func Listen(fd int32, backlog int32) int32 {
+	if native(fd) {
+		return nativeListen(fd, backlog)
+	}
 	s, _ := sockOf(fd)
 	if s == nil {
 		return -1
@@ -399,6 +408,9 @@ func Accept(fd int32, addr, n *c23.Void) int32 { return Accept4(fd, addr, n, 0) 
 
 // Accept4 is accept4: flags are SOCK_NONBLOCK and SOCK_CLOEXEC.
 func Accept4(fd int32, addr, n *c23.Void, flags int32) int32 {
+	if native(fd) {
+		return nativeAccept(fd, addr, n, flags)
+	}
 	s, nonblock := sockOf(fd)
 	if s == nil {
 		return -1
@@ -440,6 +452,9 @@ func Addr(p *c23.Void) uintptr { return c23.Addr(p) }
 // Connect is connect. In non-blocking mode a stream socket connects in
 // the background: EINPROGRESS, then poll's POLLOUT and SO_ERROR.
 func Connect(fd int32, addr *c23.Void, n uint32) int32 {
+	if native(fd) {
+		return nativeConnect(fd, addr, n)
+	}
 	s, nonblock := sockOf(fd)
 	if s == nil {
 		return -1
@@ -537,6 +552,9 @@ func wildcard(family int32) string {
 
 // Shutdown is shutdown.
 func Shutdown(fd, how int32) int32 {
+	if native(fd) {
+		return nativeShutdown(fd, how)
+	}
 	s, _ := sockOf(fd)
 	if s == nil {
 		return -1
@@ -892,6 +910,9 @@ func Send(fd int32, buf *c23.Void, n uint64, flags int32) int64 {
 
 // Sendto is sendto: a stream socket ignores the address.
 func Sendto(fd int32, buf *c23.Void, n uint64, flags int32, addr *c23.Void, alen uint32) int64 {
+	if native(fd) {
+		return nativeSendto(fd, buf, n, flags, addr, alen)
+	}
 	s, _ := sockOf(fd)
 	if s == nil {
 		return -1
@@ -918,6 +939,9 @@ func Recv(fd int32, buf *c23.Void, n uint64, flags int32) int64 {
 
 // Recvfrom is recvfrom.
 func Recvfrom(fd int32, buf *c23.Void, n uint64, flags int32, addr, alen *c23.Void) int64 {
+	if native(fd) {
+		return nativeRecvfrom(fd, buf, n, flags, addr, alen)
+	}
 	s, nonblock := sockOf(fd)
 	if s == nil {
 		return -1
@@ -969,6 +993,9 @@ func iovecs(msg *c23.Void, write bool) [][]byte {
 
 // Sendmsg is sendmsg.
 func Sendmsg(fd int32, msg *c23.Void, flags int32) int64 {
+	if native(fd) {
+		return nativeSendmsg(fd, msg, flags)
+	}
 	s, _ := sockOf(fd)
 	if s == nil {
 		return -1
@@ -1042,6 +1069,9 @@ func controlRights(msg *c23.Void) ([]*c23.Ofile, int32) {
 
 // Recvmsg is recvmsg.
 func Recvmsg(fd int32, msg *c23.Void, flags int32) int64 {
+	if native(fd) {
+		return nativeRecvmsg(fd, msg, flags)
+	}
 	s, nonblock := sockOf(fd)
 	if s == nil {
 		return -1
@@ -1104,6 +1134,9 @@ func Recvmsg(fd int32, msg *c23.Void, flags int32) int64 {
 
 // Getsockname is getsockname.
 func Getsockname(fd int32, addr, alen *c23.Void) int32 {
+	if native(fd) {
+		return nativeSockname(fd, addr, alen)
+	}
 	s, _ := sockOf(fd)
 	if s == nil {
 		return -1
@@ -1138,6 +1171,9 @@ func unbound(family int32) net.Addr {
 
 // Getpeername is getpeername.
 func Getpeername(fd int32, addr, alen *c23.Void) int32 {
+	if native(fd) {
+		return nativePeername(fd, addr, alen)
+	}
 	s, _ := sockOf(fd)
 	if s == nil {
 		return -1
@@ -1160,6 +1196,9 @@ func Getpeername(fd int32, addr, alen *c23.Void) int32 {
 // Getsockopt is getsockopt, of the options setsockopt knows, SO_TYPE,
 // SO_ERROR (which it clears), SO_ACCEPTCONN, SO_DOMAIN and SO_PROTOCOL.
 func Getsockopt(fd, level, name int32, val, vlen *c23.Void) int32 {
+	if native(fd) {
+		return nativeGetsockopt(fd, level, name, val, vlen)
+	}
 	s, _ := sockOf(fd)
 	if s == nil {
 		return -1
@@ -1256,6 +1295,9 @@ func (s *socket) opt(level, name int32) *int32 {
 // Setsockopt is setsockopt. Options Go can apply to its connections it
 // applies; others are kept for getsockopt; unknown ones are ignored.
 func Setsockopt(fd, level, name int32, val *c23.Void, vlen uint32) int32 {
+	if native(fd) {
+		return nativeSetsockopt(fd, level, name, val, vlen)
+	}
 	s, _ := sockOf(fd)
 	if s == nil {
 		return -1

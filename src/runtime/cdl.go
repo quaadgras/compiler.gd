@@ -49,7 +49,8 @@ var cdl struct {
 	tcbCreate                       uintptr // makes another, in the libc's context
 	mainTLS                         uintptr // the thread pointer the helper's main had
 	next                            atomic.Int32
-	tcbSema                         uint32 // 1 while no new one is being made
+	tidOff                          uintptr // where a thread's id is from its thread pointer, if it is to be set
+	tcbSema                         uint32  // 1 while no new one is being made
 	spareLock                       mutex
 	spare                           []uintptr
 }
@@ -238,6 +239,9 @@ func cdlRun() bool {
 	cdl.dlopen, cdl.dlsym, cdl.dlclose, cdl.dlerror = cdlCtx.ptrs[0], cdlCtx.ptrs[1], cdlCtx.ptrs[2], cdlCtx.ptrs[3]
 	cdl.pool, cdl.tcbCreate = cdlCtx.ptrs[4], cdlCtx.ptrs[5]
 	cdl.mainTLS = cdlCtx.ftls
+	if mp := getg().m; helper == cdlHelperMusl && *(*uint32)(unsafe.Pointer(cdlCtx.ftls + cdlMuslTID)) == uint32(mp.procid) {
+		cdl.tidOff = cdlMuslTID // (as the helper's main thread says)
+	}
 	cdl.next.Store(1) // slot 0 is the helper's main thread's
 	cdl.tcbSema = 1
 	return true
@@ -421,6 +425,19 @@ func cdlNewTLS() uintptr {
 		throw("dlopen: no thread pointer for a library's libc")
 	}
 	return f.r0
+}
+
+// cdlMuslTID is where musl keeps a thread's id from its thread pointer
+// (struct pthread, on amd64): what its gettid and its mutexes say of a
+// thread, which is the parked thread's that the thread pointer is of.
+const cdlMuslTID = 6 * 8
+
+// cdlOwnTLS makes tls the thread pointer of mp, by its thread's id.
+func cdlOwnTLS(mp *m, tls uintptr) {
+	if cdl.tidOff != 0 {
+		*(*uint32)(unsafe.Pointer(tls + cdl.tidOff)) = uint32(mp.procid)
+	}
+	mp.cForeignTLS = tls
 }
 
 // cdlPutTLS keeps tls, which an M was given and did not take, for the

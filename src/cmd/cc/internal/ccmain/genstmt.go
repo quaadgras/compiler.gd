@@ -602,6 +602,12 @@ func (g *gen) stmt(s stmt) {
 				g.out.WriteString(pre)
 				g.p("if !(%s) { break }", c)
 			}
+		case post == "":
+			g.p("for {")
+			if c != "" {
+				g.out.WriteString(pre)
+				g.p("if !(%s) { break }", c)
+			}
 		default:
 			g.tmpN++
 			f := fmt.Sprintf("__f%d", g.tmpN)

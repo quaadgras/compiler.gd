@@ -172,6 +172,13 @@ func Fstat(fd int32, buf *c23.Void) int32 {
 		c23.StoreLong(c23.Add(buf, 56), 4096)
 		return 0
 	}
+	if c23.NativeFd(fd) {
+		if f := c23.NativeFile(fd); f != nil {
+			defer f.Close()
+			fi, err := f.Stat()
+			return statRet(buf, fi, err)
+		}
+	}
 	f := c23.FdOS(fd)
 	if f == nil {
 		return -1

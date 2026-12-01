@@ -44,6 +44,20 @@ workaround is in ~/git/godot under `#ifdef __GD_CC__`, with its commit.
   placeholder in PluginConfigDialog).
 - Local: a199c47cfb.
 
+### Godot: a lambda connected to a signal of Input crashes at exit
+
+- Where: `modules/gdscript/gdscript.cpp`, `GDScript::cancel_pending_functions`,
+  which locks `GDScriptLanguage::get_singleton()->mutex`.
+- What: `Input.joy_connection_changed.connect(func(d, c): ...)` keeps the
+  lambda's script alive in `Input`, which is deleted after the GDScript
+  language: the script's destructor reads the mutex through a null singleton.
+- How to see it: a script with that one line in `_init` and `quit()`, run with
+  `godot --headless -s`. Godot 4.7.2 exits with a segmentation fault, after
+  everything else worked.
+- Fix: return early in `cancel_pending_functions` if there is no singleton, or
+  disconnect what scripts connected before the languages finish.
+- Found: testing gamepads, 2026-12-01. Nothing is worked around.
+
 ## Not bugs upstream (cc's restrictions only)
 
 - GDScript VM (`modules/gdscript/gdscript_vm.cpp`) stores a function

@@ -11,6 +11,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -28,6 +30,9 @@ func TestPrograms(t *testing.T) {
 		t.Fatal("no tests")
 	}
 	for _, f := range files {
+		if strings.HasPrefix(filepath.Base(f), "linux_") && runtime.GOOS != "linux" {
+			continue
+		}
 		t.Run(filepath.Base(f), func(t *testing.T) {
 			t.Parallel()
 			dir := t.TempDir()

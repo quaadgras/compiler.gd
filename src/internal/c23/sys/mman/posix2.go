@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 )
 
@@ -49,6 +50,9 @@ func Mmap(addr *c23.Void, length uint64, prot, flags, fd int32, off int64) *c23.
 	if f == nil {
 		return mapFailed
 	}
+	if share == MAP_SHARED && c23.CanMapFile && mapsTruly(f, fd) {
+		return mapFile(f, length, off, prot)
+	}
 	if share == MAP_SHARED {
 		return mapShared(f, length, off, page)
 	}
@@ -81,6 +85,7 @@ type mapping struct {
 	p      *c23.Void
 	length uint64
 	shared bool // a shared mapping of a file (mapShared), which stays
+	file   bool // the system's mapping (mapFile)
 }
 
 // newMapping allocates a mapping of length bytes: at a multiple of the
@@ -100,7 +105,7 @@ func newMapping(length uint64, page int64) *c23.Void {
 		return mapFailed
 	}
 	mapsMu.Lock()
-	maps[c23.Addr(p)] = mapping{p, length, false}
+	maps[c23.Addr(p)] = mapping{p: p, length: length}
 	mapsMu.Unlock()
 	return p
 }
@@ -148,6 +153,9 @@ func Munmap(addr *c23.Void, length uint64) int32 {
 		return -1
 	}
 	if m := maps[start]; c23.Addr(addr) == start && length >= m.length {
+		if m.file {
+			c23.UnmapFile(m.p, m.length)
+		}
 		if !m.shared {
 			delete(maps, start)
 		}
@@ -196,6 +204,38 @@ func Madvise(addr *c23.Void, length uint64, advice int32) int32 {
 	return 0
 }
 
+// mapsTruly reports whether a shared mapping of f is the system's own,
+// shared with whoever else maps the file: of a device, of shared memory
+// (shm_open, memfd_create), and of what native code gave C, which are
+// mapped for what another process or native code does with them.
+func mapsTruly(f *os.File, fd int32) bool {
+	if c23.NativeFd(fd) {
+		return true
+	}
+	name := f.Name()
+	return strings.HasPrefix(name, "/dev/shm/") || strings.HasPrefix(name, "/dev/native/") || strings.HasPrefix(name, "/memfd:") || strings.HasPrefix(name, "memfd:")
+}
+
+// mapFile is a shared mapping that is the system's. It is of whole pages;
+// what is past the end of the file faults when it is used, as C has it.
+func mapFile(f *os.File, length uint64, off int64, prot int32) *c23.Void {
+	var p *c23.Void
+	var err error
+	if rc, e := f.SyscallConn(); e != nil {
+		err = e
+	} else if e := rc.Control(func(u uintptr) { p, err = c23.MapFile(int(u), length, off, prot&2 != 0) }); e != nil {
+		err = e
+	}
+	if err != nil {
+		c23.SetErrnoOf(err)
+		return mapFailed
+	}
+	mapsMu.Lock()
+	maps[c23.Addr(p)] = mapping{p: p, length: length, file: true}
+	mapsMu.Unlock()
+	return p
+}
+
 var sharedMu sync.Mutex
 
 var sharedMaps = map[sharedKey]*c23.Void{}
@@ -228,7 +268,7 @@ func mapShared(f *os.File, length uint64, off, page int64) *c23.Void {
 	// The mapping is every mmap's of the same part of the file: it
 	// stays when one of them is unmapped.
 	mapsMu.Lock()
-	maps[c23.Addr(p)] = mapping{p, length, true}
+	maps[c23.Addr(p)] = mapping{p: p, length: length, shared: true}
 	mapsMu.Unlock()
 	sharedMaps[k] = p
 	return p

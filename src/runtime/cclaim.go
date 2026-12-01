@@ -594,6 +594,11 @@ func cClaimWord(s *mspan, b *cBits, w, a uintptr, have, want, id uint32) {
 				atomic.Casuintptr((*uintptr)(unsafe.Pointer(a)), v, v&^cIntTag)
 			}
 			v = 0
+		} else if have == cUnclaimed && v >= minLegalPointer && v&(cPoison|cPtrBits) == 0 && cNativeOwned(v) {
+			// The address of something of native code's, in memory that
+			// no program's type was stored in: what native code that was
+			// given the memory wrote there (an array of handles that a
+			// library fills in). Nothing of Go's is at it.
 		} else if have < cUntyped && v != 0 && v&cPoison == 0 {
 			// What was written there as bytes, or as an integer,
 			// is not a pointer that the program was given, and

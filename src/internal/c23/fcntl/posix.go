@@ -45,6 +45,12 @@ func Fcntl(fd, cmd int32, va ...any) int32 {
 		arg = int32(c23.ToInt64(va[0]))
 	}
 	switch cmd {
+	case F_DUPFD, F_DUPFD_CLOEXEC, F_GETFD, F_SETFD, F_GETFL, F_SETFL:
+		if c23.NativeFd(fd) {
+			return c23.NativeFcntl(fd, cmd, arg)
+		}
+	}
+	switch cmd {
 	case F_DUPFD, F_DUPFD_CLOEXEC:
 		return c23.DupFrom(fd, arg, cmd == F_DUPFD_CLOEXEC)
 	case F_GETLK, F_SETLK, F_SETLKW:

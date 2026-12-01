@@ -17,11 +17,17 @@ import (
 func Read(fd int32, buf *c23.Void, n uint64) int64 {
 	c23.TestCancel()
 	f := c23.FdFile(fd)
-	if f == nil {
+	if f == nil && !c23.NativeFd(fd) {
 		c23.SetErrno(c23.EBADF)
 		return -1
 	}
-	k, err := f.Read(c23.Writable(buf, uintptr(n)))
+	var k int
+	var err error
+	if f != nil {
+		k, err = f.Read(c23.Writable(buf, uintptr(n)))
+	} else {
+		k, err = c23.NativeRead(fd, c23.Writable(buf, uintptr(n)))
+	}
 	if err != nil && err != io.EOF {
 		c23.SetErrnoOf(err)
 		return -1
@@ -34,11 +40,17 @@ func Read(fd int32, buf *c23.Void, n uint64) int64 {
 func Write(fd int32, buf *c23.Void, n uint64) int64 {
 	c23.TestCancel()
 	f := c23.FdFile(fd)
-	if f == nil {
+	if f == nil && !c23.NativeFd(fd) {
 		c23.SetErrno(c23.EBADF)
 		return -1
 	}
-	k, err := f.Write(c23.BytesAt(buf, uintptr(n)))
+	var k int
+	var err error
+	if f != nil {
+		k, err = f.Write(c23.BytesAt(buf, uintptr(n)))
+	} else {
+		k, err = c23.NativeWrite(fd, c23.BytesAt(buf, uintptr(n)))
+	}
 	if err != nil && k == 0 {
 		c23.SetErrnoOf(err)
 		return -1
@@ -188,7 +200,12 @@ func Usleep(us uint32) int32 {
 // streams.
 func ExitRaw(status int32) { os.Exit(int(status)) }
 
-func Dup(fd int32) int32 { return c23.DupFrom(fd, 0, false) }
+func Dup(fd int32) int32 {
+	if c23.NativeFd(fd) {
+		return c23.NativeFcntl(fd, 0, 0) // F_DUPFD
+	}
+	return c23.DupFrom(fd, 0, false)
+}
 
 func Dup2(fd, fd2 int32) int32 {
 	c23.FdMu.Lock()
@@ -262,4 +279,17 @@ func Gethostname(name *c23.Void, n uint64) int32 {
 	}
 	copy(c23.Writable(name, uintptr(len(b))), b)
 	return 0
+}
+
+// Syscall is syscall, for SYS_getpid and SYS_gettid: other calls fail with
+// ENOSYS, since nothing would check what the system is given.
+func Syscall(number int64, va ...any) int64 {
+	switch number {
+	case 39:
+		return int64(os.Getpid())
+	case 186:
+		return int64(gettid())
+	}
+	c23.SetErrno(c23.ENOSYS)
+	return -1
 }

@@ -201,7 +201,7 @@ func c23NativeCall(f *cNativeFrame) {
 			tls := cdlNewTLS()
 			mp = acquirem()
 			if mp.cForeignTLS == 0 {
-				mp.cForeignTLS = tls
+				cdlOwnTLS(mp, tls)
 			} else {
 				cdlPutTLS(tls)
 			}

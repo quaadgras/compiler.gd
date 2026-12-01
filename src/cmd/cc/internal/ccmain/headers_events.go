@@ -83,13 +83,81 @@ var eventLibc = map[string]string{
 	"timerfd_create": "sys/timerfd.TimerfdCreate", "timerfd_settime": "sys/timerfd.TimerfdSettime",
 	"timerfd_gettime": "sys/timerfd.TimerfdGettime",
 	"signalfd":        "sys/signalfd.Signalfd",
-	"waitid":          "sys/wait.Waitid", "wait3": "sys/wait.Wait3", "wait4": "sys/wait.Wait4",
+	"inotify_init":    "sys/inotify.InotifyInit", "inotify_init1": "sys/inotify.InotifyInit1",
+	"inotify_add_watch": "sys/inotify.InotifyAddWatch", "inotify_rm_watch": "sys/inotify.InotifyRmWatch",
+	"syscall": "unistd.Syscall",
+	"waitid":  "sys/wait.Waitid", "wait3": "sys/wait.Wait3", "wait4": "sys/wait.Wait4",
 	"sigtimedwait": "signal.Sigtimedwait", "sigwaitinfo": "signal.Sigwaitinfo", "__cc_sigqueue": "signal.Sigqueue",
 	"pthread_kill": "signal.PthreadKill", "sigaltstack": "signal.Sigaltstack", "siginterrupt": "signal.Siginterrupt",
 	"getitimer": "sys/time.Getitimer", "setitimer": "sys/time.Setitimer",
 }
 
 var eventHeaders = map[string]string{
+	"sys/inotify.h": `#ifndef __CC_SYS_INOTIFY_H
+#define __CC_SYS_INOTIFY_H
+#include <stdint.h>
+struct inotify_event {
+	int wd;
+	uint32_t mask;
+	uint32_t cookie;
+	uint32_t len;
+	char name[];
+};
+#define IN_CLOEXEC 02000000
+#define IN_NONBLOCK 04000
+#define IN_ACCESS 0x1
+#define IN_MODIFY 0x2
+#define IN_ATTRIB 0x4
+#define IN_CLOSE_WRITE 0x8
+#define IN_CLOSE_NOWRITE 0x10
+#define IN_CLOSE (IN_CLOSE_WRITE | IN_CLOSE_NOWRITE)
+#define IN_OPEN 0x20
+#define IN_MOVED_FROM 0x40
+#define IN_MOVED_TO 0x80
+#define IN_MOVE (IN_MOVED_FROM | IN_MOVED_TO)
+#define IN_CREATE 0x100
+#define IN_DELETE 0x200
+#define IN_DELETE_SELF 0x400
+#define IN_MOVE_SELF 0x800
+#define IN_ALL_EVENTS 0xfff
+#define IN_UNMOUNT 0x2000
+#define IN_Q_OVERFLOW 0x4000
+#define IN_IGNORED 0x8000
+#define IN_ONLYDIR 0x1000000
+#define IN_DONT_FOLLOW 0x2000000
+#define IN_EXCL_UNLINK 0x4000000
+#define IN_MASK_CREATE 0x10000000
+#define IN_MASK_ADD 0x20000000
+#define IN_ISDIR 0x40000000
+#define IN_ONESHOT 0x80000000
+#ifdef __cplusplus
+extern "C" {
+#endif
+int inotify_init(void);
+int inotify_init1(int flags);
+int inotify_add_watch(int fd, const char *path, uint32_t mask);
+int inotify_rm_watch(int fd, int wd);
+#ifdef __cplusplus
+}
+#endif
+#endif
+`,
+	"sys/syscall.h": `#ifndef __CC_SYS_SYSCALL_H
+#define __CC_SYS_SYSCALL_H
+/* The calls that syscall makes: the others fail with ENOSYS. */
+#define SYS_getpid 39
+#define SYS_gettid 186
+#define __NR_getpid SYS_getpid
+#define __NR_gettid SYS_gettid
+#ifdef __cplusplus
+extern "C" {
+#endif
+long syscall(long number, ...);
+#ifdef __cplusplus
+}
+#endif
+#endif
+`,
 	// struct epoll_event is 16 bytes everywhere: not packed on x86-64 as
 	// Linux's (12 bytes), where its pointer would be unaligned, and an
 	// unaligned pointer has no capability.

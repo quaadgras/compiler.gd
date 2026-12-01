@@ -1584,8 +1584,12 @@ is readable when that has data or an end; a listener accepts into a
 queue, a datagram socket receives into one. Non-blocking `connect` dials
 in the background (`EINPROGRESS`, then `POLLOUT` and `SO_ERROR`). Writes
 block until Go has written. Names resolve with Go's resolver;
-`getnameinfo` gives a port's number, not its name. Not there: ancillary
-data (`SCM_RIGHTS`), raw sockets, `AF_UNIX` datagrams, and options Go
+`getnameinfo` gives a port's number, not its name. On Linux an `AF_UNIX` stream
+socket, a device (`/dev/input`, `/dev/hidraw`, `/dev/video`) and an
+inotify instance are the system's own descriptors, read, written and
+polled with its calls; descriptors are passed over such a socket with
+`SCM_RIGHTS`, and a shared mapping of shared memory, of a device or of a
+descriptor that came so is the system's mapping. Not there: raw sockets, `AF_UNIX` datagrams, and options Go
 cannot set (kept for `getsockopt`, otherwise ignored).
 
 `ndbm.h`'s databases are file.pag, a log of stores and deletes that

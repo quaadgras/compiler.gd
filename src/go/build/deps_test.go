@@ -283,7 +283,7 @@ var depsRules = `
 	  internal/c23/string,
 	  internal/c23/strings,
 	  internal/c23/sys/epoll,
-	  internal/c23/sys/eventfd,
+	  internal/c23/sys/eventfd, internal/c23/sys/inotify,
 	  internal/c23/sys/file,
 	  internal/c23/sys/ioctl,
 	  internal/c23/sys/ipc,

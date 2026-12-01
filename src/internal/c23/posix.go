@@ -277,6 +277,9 @@ func Open(name string, flags int32, mode uint32) int32 {
 			return -1
 		}
 	}
+	if fd, ok := openDevice(name, flags); ok {
+		return fd
+	}
 	f, err := os.OpenFile(name, flag, GoMode(mode))
 	if err != nil {
 		SetErrnoOf(err)

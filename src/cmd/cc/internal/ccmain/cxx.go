@@ -2094,6 +2094,12 @@ func (p *parser) classOperand(x, y expr, at pos) expr {
 func (p *parser) boolResult(e expr) expr {
 	switch x := e.(type) {
 	case *binary:
+		if x.op == "," {
+			// A value that is known but for effects.
+			x.y = p.boolResult(x.y)
+			x.t = tBool
+			return x
+		}
 		if x.t.kind == kInt {
 			x.t = tBool
 			return x

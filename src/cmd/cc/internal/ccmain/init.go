@@ -270,7 +270,7 @@ func (ip *initParser) list(t *ctype, off int64, braced, desig bool) {
 			if !braced && (p.is("}") || p.peek().kind == tkEOF) {
 				return
 			}
-			isDes = p.is("[") || p.is(".")
+			isDes = p.is("[") && !p.lambdaHere() || p.is(".")
 			if isDes && !braced && !(first && desig) {
 				return // the enclosing brace level's
 			}
@@ -301,7 +301,7 @@ func (ip *initParser) list(t *ctype, off int64, braced, desig bool) {
 				ip.unionMember(off, t, ef)
 			}
 			start := len(ip.items)
-			if p.is("[") || p.is(".") {
+			if p.is("[") && !p.lambdaHere() || p.is(".") {
 				if !et.isAggregate() {
 					p.errorf("designator for a member of a non-aggregate")
 				}
@@ -391,6 +391,27 @@ func (ip *initParser) unionMember(off int64, t *ctype, f *field) {
 	}
 	ip.unions[off] = f
 	ip.add(initItem{off: off, t: t, zero: true})
+}
+
+// lambdaHere reports whether the [ that the parser is at begins a lambda
+// and not a designator, which is followed by what it designates is given.
+func (p *parser) lambdaHere() bool {
+	if !p.cxx {
+		return false
+	}
+	depth := 0
+	for k := 0; ; k++ {
+		switch {
+		case p.peekAt(k).kind == tkEOF:
+			return false
+		case p.isAt(k, "["):
+			depth++
+		case p.isAt(k, "]"):
+			if depth--; depth == 0 {
+				return p.isAt(k+1, "(") || p.isAt(k+1, "{") || p.isAt(k+1, "->") || p.isAt(k+1, "mutable")
+			}
+		}
+	}
 }
 
 // designator parses one designator of t, [i], [lo ... hi] or .f: the
