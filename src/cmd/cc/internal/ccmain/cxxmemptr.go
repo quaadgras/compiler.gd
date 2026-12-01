@@ -171,7 +171,7 @@ func (p *parser) pmfConst(sym *symbol, at pos) expr {
 		return &varRef{node{t, at}, &symbol{name: "pmf", kind: symVar, t: t}} // its type is all that is asked
 	}
 	if c := p.pmfConsts[sym]; c != nil {
-		return &varRef{node{t, at}, c}
+		return p.xvalue(&varRef{node{t, at}, c})
 	}
 	target := sym
 	if sym.virtual {
@@ -201,7 +201,7 @@ func (p *parser) pmfConst(sym *symbol, at pos) expr {
 		p.pmfConsts = map[*symbol]*symbol{}
 	}
 	p.pmfConsts[sym] = c
-	return &varRef{node{t, at}, c}
+	return p.xvalue(&varRef{node{t, at}, c})
 }
 
 // pmfNull is the null pointer to member function of type t.
