@@ -2407,6 +2407,9 @@ func (p *parser) instance(tm *template, args []targ) *tinst {
 		in.sym = sc.vars[tm.name]
 		if in.sym != nil && in.sym.kind == symVar {
 			in.sym.name = mangleVar(tm.sc, tm.name+"I"+key+"E")
+			if unitMangled(in.sym.name) {
+				in.sym.linkage = 'i'
+			}
 			if len(scopeNames(tm.sc)) == 0 {
 				in.sym.name = "_Z" + sourceName(tm.name) + "I" + key + "E"
 			}

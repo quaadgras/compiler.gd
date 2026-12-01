@@ -1447,6 +1447,10 @@ func (p *parser) cxxInit(sym *symbol, s specs, at pos) bool {
 		if t.kind == kStruct {
 			return p.classInit(sym, s, at)
 		}
+		if s.storage != sExtern && s.storage != sTypedef && !p.is("=") && p.arrayInit(sym, at) {
+			sym.defined = true
+			return true
+		}
 		return false
 	}
 	if sym.global {
@@ -1518,6 +1522,22 @@ func (p *parser) cxxInit(sym *symbol, s specs, at pos) bool {
 	if sym.storage == sExtern {
 		sym.storage = sAuto
 	}
+	return true
+}
+
+// arrayInit initializes sym, with no initializer, if it is an array of a
+// class that has a constructor: each element is made by it.
+func (p *parser) arrayInit(sym *symbol, at pos) bool {
+	t := sym.t
+	if t.kind != kArray || t.n <= 0 || t.isVLA() {
+		return false
+	}
+	p.complete(baseElem(t))
+	if !needsCtor(t) {
+		return false
+	}
+	init := p.eachElem(&varRef{node{t, at}, sym}, nil, at, func(d, _ expr) expr { return p.constructAt(d, d.ty(), nil, at, 0) })
+	sym.ctor = &stmtExpr{node{tVoid, at}, &block{list: []stmt{init}}, nil}
 	return true
 }
 

@@ -585,6 +585,9 @@ func (p *parser) staticMember(name string, t *ctype, s specs, at pos) {
 		t = constexprType(t)
 	}
 	sym := &symbol{name: mangleVar(p.sc, name), src: name, kind: symVar, t: t, storage: sExtern, global: true, linkage: 'e', sc: p.sc, p: at, constx: s.constx, tls: s.tls}
+	if unitMangled(sym.name) {
+		sym.linkage = 'i'
+	}
 	if inBlock(p.sc) {
 		sym.linkage = 0
 	}
@@ -598,6 +601,10 @@ func (p *parser) staticMember(name string, t *ctype, s specs, at pos) {
 				p.complete(t)
 				p.staticInit++
 				p.classInit(sym, s, at)
+				p.staticInit--
+			} else {
+				p.staticInit++
+				p.arrayInit(sym, at)
 				p.staticInit--
 			}
 			sym.defined, sym.storage, sym.comdat = true, sAuto, true

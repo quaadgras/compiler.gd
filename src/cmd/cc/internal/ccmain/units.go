@@ -149,7 +149,7 @@ func staticName(s *symbol) string {
 
 // sharedVar reports whether several units may define the object s.
 func sharedVar(s *symbol) bool {
-	return s.kind == symVar && (s.comdat && s.linkage == 'e' || sharedStatic(s))
+	return s.kind == symVar && (s.comdat && s.linkage == 'e' && !unitMangled(s.name) || sharedStatic(s))
 }
 
 // unitOwn reports whether a C++ class named by key (completeKey) is the

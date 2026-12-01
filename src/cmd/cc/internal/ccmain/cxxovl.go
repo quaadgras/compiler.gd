@@ -87,7 +87,7 @@ func (p *parser) cxxDeclareFunc(name string, t *ctype, s specs, at pos) *symbol 
 	if !clink {
 		sym.name = mangleFunc(sc, name, t.fn, p.tmplSuffix)
 	}
-	if s.storage == sStatic && sc.kind == skNamespace || inAnon(sc) {
+	if s.storage == sStatic && sc.kind == skNamespace || inAnon(sc) || unitMangled(sym.name) {
 		sym.linkage = 'i'
 	}
 	if inInstance(sc) {
@@ -136,6 +136,22 @@ func (p *parser) refQOK(ft *funcType, obj expr) bool {
 
 func constThis(ft *funcType) bool {
 	return ft.recv != nil && ft.recv.elem.q&qConst != 0
+}
+
+// unitMangled reports whether a mangled name has in it a class that has
+// no name, or is local: the number that it is called by is the unit's
+// own, and what another unit calls the same is something else.
+func unitMangled(name string) bool {
+	for {
+		i := strings.Index(name, "._")
+		if i < 0 || i+2 >= len(name) {
+			return false
+		}
+		if c := name[i+2]; '0' <= c && c <= '9' {
+			return true
+		}
+		name = name[i+2:] // (an unnamed enumeration's, named by its first constant)
+	}
 }
 
 // inAnon reports whether sc is within an unnamed namespace.
