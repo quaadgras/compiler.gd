@@ -64,6 +64,194 @@ type flatState struct {
 	cases     map[*caseStmt]string
 	named     map[string][2]string // a labeled loop's or switch's break and continue
 	pending   []string             // the labels of the statement next
+
+	// A statement that no jump enters is generated as any other
+	// function's (island): the number of the one that is, the frames
+	// around it, and the locals that C declares in each.
+	in       int
+	islands  int
+	frames   int
+	declared map[string]int
+}
+
+// enteredOnlyAtTop reports whether nothing jumps into the statement s: it
+// has no label, and its cases are those of its own switches, where Go
+// has them.
+func enteredOnlyAtTop(s stmt) bool {
+	ok := true
+	var walk func(s stmt, sw *switchStmt, top bool)
+	walk = func(s stmt, sw *switchStmt, top bool) {
+		if !ok {
+			return
+		}
+		switch s := s.(type) {
+		case *labelStmt:
+			ok = false
+		case *caseStmt:
+			if s.sw != sw || !top {
+				ok = false
+				return
+			}
+			walk(s.body, sw, top)
+		case *block:
+			for _, x := range s.list {
+				walk(x, sw, false)
+			}
+		case *ifStmt:
+			walk(s.then, sw, false)
+			walk(s.els, sw, false)
+		case *whileStmt:
+			walk(s.body, sw, false)
+		case *doStmt:
+			walk(s.body, sw, false)
+		case *forStmt:
+			walk(s.init, sw, false)
+			walk(s.body, sw, false)
+		case *deferStmt:
+			ok = false
+		case *nestedFuncStmt:
+			ok = false
+		case *switchStmt:
+			if b, isBlock := s.body.(*block); isBlock {
+				for _, x := range b.list {
+					walk(x, s, true)
+				}
+			} else {
+				walk(s.body, s, true)
+			}
+		}
+	}
+	walk(s, nil, false)
+	return ok
+}
+
+// island generates s, which nothing jumps into, as a Go block, with the
+// marks by which islandLocals finds it, if it is of a kind that is worth
+// one.
+func (g *gen) island(s stmt) bool {
+	fs := g.flatSt
+	if fs.in != 0 || g.jmp {
+		return false
+	}
+	switch s := s.(type) {
+	case *block:
+		if len(s.list) == 0 || !s.scope {
+			return false // (a declaration with what it needs first, say, whose names are of the block around it)
+		}
+	case *ifStmt, *whileStmt, *doStmt, *forStmt, *switchStmt:
+	default:
+		return false
+	}
+	if !enteredOnlyAtTop(s) {
+		return false
+	}
+	fs.islands++
+	fs.in, fs.frames = fs.islands, len(g.frames)
+	save := g.inPlace
+	g.inPlace = true
+	g.p("{ // island %d", fs.in)
+	g.stmt(s)
+	g.p("} // island end")
+	g.inPlace = save
+	fs.in = 0
+	return true
+}
+
+// leaves returns the label that a break, or a continue, of an island goes
+// to: "" if it is of a loop or a switch in the island, which is Go's.
+func (g *gen) leaves(label string, cont bool) string {
+	fs := g.flatSt
+	if fs == nil || fs.in == 0 {
+		return ""
+	}
+	if label != "" {
+		if cont {
+			return fs.named[label][1]
+		}
+		return fs.named[label][0]
+	}
+	for _, f := range g.frames[fs.frames:] {
+		if f.kind == frLoop || f.kind == frSwitch && !cont {
+			return ""
+		}
+	}
+	if cont {
+		return fs.cont[len(fs.cont)-1]
+	}
+	return fs.brk[len(fs.brk)-1]
+}
+
+// ownTemp matches the variables that the translation makes for one
+// expression: their values are not kept from one pass of a statement to
+// the next.
+var ownTemp = regexp.MustCompile(`^__(tmp|complit|new|ptr)?[0-9]+$`)
+
+var anyIdent = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
+
+// islandLocals moves the declarations of a flat function's locals, each
+// "var x T" and perhaps "_ = x", to the island that has all that names
+// the variable, if C declares it there, or it is a temporary. A variable
+// that Go moves to the heap is then allocated only where it is used.
+func (fs *flatState) islandLocals(locals, cells, text string) (string, string) {
+	if fs.islands == 0 {
+		return locals, text
+	}
+	type seg struct {
+		island bool
+		text   strings.Builder
+		decls  strings.Builder
+	}
+	segs := []*seg{{}}
+	where := map[string]int{} // a name's segment; -1 if it is in more than one
+	for _, l := range strings.SplitAfter(text, "\n") {
+		t := strings.TrimSpace(l)
+		if strings.HasPrefix(t, "{ // island ") {
+			segs = append(segs, &seg{island: true})
+			continue
+		}
+		if t == "} // island end" {
+			segs = append(segs, &seg{})
+			continue
+		}
+		k := len(segs) - 1
+		segs[k].text.WriteString(l)
+		for _, n := range anyIdent.FindAllString(l, -1) {
+			if w, ok := where[n]; !ok {
+				where[n] = k
+			} else if w != k {
+				where[n] = -1
+			}
+		}
+	}
+	for _, n := range anyIdent.FindAllString(cells, -1) {
+		where[n] = -1
+	}
+	var rest strings.Builder
+	lines := strings.SplitAfter(locals, "\n")
+	for i := 0; i < len(lines); i++ {
+		l := lines[i]
+		if f := strings.Fields(l); len(f) >= 3 && f[0] == "var" && (ownTemp.MatchString(f[1]) || fs.declared[f[1]] != 0) {
+			if i+1 < len(lines) && strings.TrimSpace(lines[i+1]) == "_ = "+f[1] {
+				i++
+				l += lines[i]
+			}
+			if k, ok := where[f[1]]; ok && k > 0 && segs[k].island {
+				segs[k].decls.WriteString(l)
+				continue
+			}
+		}
+		rest.WriteString(l)
+	}
+	var b strings.Builder
+	for _, s := range segs {
+		if !s.island {
+			b.WriteString(s.text.String())
+			continue
+		}
+		decls, body := sinkLocals(s.decls.String(), s.text.String(), false)
+		b.WriteString("{\n" + decls + body + "}\n")
+	}
+	return rest.String(), b.String()
 }
 
 func (g *gen) label() string {
@@ -83,6 +271,17 @@ func (g *gen) flatStmt(s stmt) {
 	case *labelStmt, *caseStmt:
 	default:
 		defer func() { fs.pending = nil }()
+	}
+	switch s.(type) {
+	case *block, *ifStmt:
+		if g.island(s) {
+			return
+		}
+	default:
+		// (A labeled loop's label may be a break's.)
+		if len(fs.pending) == 0 && g.island(s) {
+			return
+		}
 	}
 	switch s := s.(type) {
 	case nil, *emptyStmt:
@@ -365,4 +564,85 @@ func constCond(e expr) (expr, bool, bool) {
 		}
 	}
 	return nil, false, false
+}
+
+// refer counts a reference to s, an object, that code may be generated of.
+func (p *parser) refer(s *symbol) {
+	if s.kind == symVar && p.unevaluated == 0 && p.translationTime == 0 {
+		s.refs++
+	}
+}
+
+// labelTable returns the static array t of x, t[i], the operand of a goto
+// to a label's address, and i, if t is one of labels' addresses and
+// nothing else.
+func labelTable(x expr) (*symbol, expr) {
+	for {
+		c, ok := x.(*cast)
+		if !ok || !c.x.ty().isPtr() {
+			break
+		}
+		x = c.x
+	}
+	d, ok := x.(*deref)
+	if !ok {
+		return nil, nil
+	}
+	b, ok := d.x.(*binary)
+	if !ok || b.op != "+" || !b.y.ty().isInteger() {
+		return nil, nil
+	}
+	a, ok := b.x.(*decay)
+	if !ok {
+		return nil, nil
+	}
+	v, ok := a.x.(*varRef)
+	if !ok || v.sym.kind != symVar || !v.sym.global || v.sym.linkage == 'e' || v.sym.tls || v.sym.t.kind != kArray || !v.sym.t.elem.isPtr() || v.sym.t.elem.q&qVolatile != 0 {
+		return nil, nil
+	}
+	return v.sym, b.y
+}
+
+// gotoTable generates goto *t[i] as a switch on i, if t is a table of
+// labels' addresses that is only gone through (labelTable): nothing
+// changes it, and an address need not be made of i and a label of that.
+func (g *gen) gotoTable(x expr) bool {
+	t, i := labelTable(x)
+	if t == nil || t.init == nil || t.refs != t.tableRefs || len(t.init.items) == 0 {
+		return false
+	}
+	labels := make([]*label, t.t.n)
+	for _, it := range t.init.items {
+		e := it.x
+		for {
+			c, ok := e.(*cast)
+			if !ok {
+				break
+			}
+			e = c.x
+		}
+		l, ok := e.(*labelAddr)
+		if !ok || it.f != nil || it.off%target.ptrSize != 0 || it.off/target.ptrSize >= t.t.n {
+			return false
+		}
+		labels[it.off/target.ptrSize] = l.l
+	}
+	mine := map[*label]bool{}
+	for _, l := range g.fn.addrLabels {
+		mine[l] = true
+	}
+	for _, l := range labels {
+		if l == nil || !mine[l] {
+			return false
+		}
+	}
+	g.p("switch %s {", g.rv(i))
+	for k, l := range labels {
+		g.p("case %d:", k)
+		g.p("goto L_%s", l.goName())
+	}
+	g.p("default:")
+	g.p("c23.Trap()")
+	g.p("}")
+	return true
 }

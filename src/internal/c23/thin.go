@@ -232,7 +232,7 @@ func LabelAddr(id int) *Void { return (*Void)(unsafe.Pointer(&labels[id])) }
 // LabelOf is the number of the label whose address is p: -1 if p is not
 // one's.
 func LabelOf(p *Void) int {
-	d := Addr(p) - uintptr(unsafe.Pointer(&labels[0]))
+	d := Addr(p) - Addr((*Void)(unsafe.Pointer(&labels[0])))
 	if d >= uintptr(len(labels)) {
 		return -1
 	}
@@ -279,4 +279,31 @@ func At[T any](a []T, i int) *T {
 func atOut[T any](a []T, i int) *T {
 	// (It claims nothing: what follows the array is something else.)
 	return ConvSoft[T](unsafe.Add(unsafe.Pointer(unsafe.SliceData(a)), i*int(unsafe.Sizeof(*new(T)))))
+}
+
+// Adjust is the address of the base class that a member function is of,
+// n bytes after p: nearly always p itself.
+func Adjust[T any](p *T, n int) *T {
+	if n == 0 {
+		return p
+	}
+	return adjustBy(p, n)
+}
+
+//go:noinline
+func adjustBy[T any](p *T, n int) *T {
+	return (*T)(unsafe.Add(ByteView(unsafe.Pointer(p)), n))
+}
+
+// AdjustVoid is Adjust for a class that is not known.
+func AdjustVoid(p *Void, n int) *Void {
+	if n == 0 {
+		return p
+	}
+	return adjustVoid(p, n)
+}
+
+//go:noinline
+func adjustVoid(p *Void, n int) *Void {
+	return (*Void)(unsafe.Add(ByteView(unsafe.Pointer(p)), n))
 }

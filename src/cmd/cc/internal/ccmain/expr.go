@@ -1599,6 +1599,7 @@ func (p *parser) primary() expr {
 			return &varRef{node{s.t, at}, s}
 		}
 		p.useFunc(s)
+		p.refer(s)
 		return &varRef{node{s.t, at}, s}
 	}
 	p.pos--

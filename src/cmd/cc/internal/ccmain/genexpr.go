@@ -1116,7 +1116,7 @@ func isConvLit(s string) bool {
 func (g *gen) stmtExprCode(e *stmtExpr, value bool) string {
 	body := func() {
 		for _, s := range e.body.list {
-			if g.flatSt != nil {
+			if g.flatSt != nil && g.flatSt.in == 0 {
 				g.flatStmt(s)
 			} else {
 				g.stmt(s)

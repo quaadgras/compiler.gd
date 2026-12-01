@@ -474,8 +474,8 @@ func (p *parser) callPMF(c *pmfCall, args []expr, at pos) expr {
 	f0, f1 := pt.rec.fields[0], pt.rec.fields[1]
 	recv := ptrTo(mp.cls.qualified(mft.thisQ))
 	full := withRecv(mft, mp.cls)
-	this := &cast{node{recv, at}, &binary{node{ptrTo(tChar), at}, "+",
-		&cast{node{ptrTo(tChar), at}, p.baseAddr(p.addressOf(c.obj, at), mp.cls, at)}, &member{node{tLong, at}, pm, f1}}}
+	this := &cast{node{recv, at}, &builtinCall{node{recv, at}, "cxx_adjust",
+		[]expr{&cast{node{recv, at}, p.baseAddr(p.addressOf(c.obj, at), mp.cls, at)}, &member{node{tLong, at}, pm, f1}}}}
 	out := []expr{this}
 	for i, a := range args {
 		if i < len(mft.params) {

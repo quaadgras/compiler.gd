@@ -24,7 +24,7 @@ func (p *parser) blockBody() *block {
 // scope: a function's body is in its parameters' (C23 6.2.1).
 func (p *parser) funcBody() *block {
 	p.expect("{")
-	b := &block{}
+	b := &block{scope: true}
 	saved := p.fe
 	for !p.accept("}") {
 		if p.peek().kind == tkEOF {
@@ -484,6 +484,9 @@ func (p *parser) statement() stmt {
 					p.errorAt(at, "computed goto of a %s", x.ty())
 				}
 				p.fn.hasGoto = true
+				if t, _ := labelTable(x); t != nil {
+					t.tableRefs++
+				}
 				return &gotoStmt{x: x}
 			}
 			name := p.ident()

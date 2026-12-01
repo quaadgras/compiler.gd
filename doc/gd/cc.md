@@ -1242,6 +1242,21 @@ Other changes that came with this are of all C's:
 - a call through a constant pointer to a function is a call of the
   function (`constFunc`).
 
+- a statement of a function with gotos that no jump enters is generated
+  as in any other function, with its locals declared in it
+  (`flatState.island`): the function's other locals are declared at its
+  top, where Go allocates those that it moves to the heap, and
+  `GDScriptFunction::call` allocated 107 in each call;
+- `goto *table[i]` of a static table of labels that is only gone through
+  is a switch on i (`gotoTable`);
+- an array member's default value that is constant is stored in place;
+- a pointer to a base class is the address of the member that it is
+  (`basePath`), and `this` for a pointer to a member function is moved
+  only if it has an offset (`c23.Adjust`);
+- a small struct without pointers that a function called through a
+  pointer returns is its words, in registers (`retWords`, `c23.R2`): the
+  variable for it was moved to the heap.
+
 libwebp, encoding a picture of 1024 by 768 lossily, takes 0.4 s, where it
 took 14 s, and 1.0 s without SIMD (native: 0.04 s, and 0.10 s without).
 astcenc, 256 by 256 at its medium setting, takes 1.4 s, where it took 25 s,

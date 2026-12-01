@@ -2104,7 +2104,9 @@ func (p *parser) staticAssert() {
 	at := p.here()
 	p.next()
 	p.expect("(")
+	p.translationTime++
 	e := p.conditional()
+	p.translationTime--
 	if p.cxx && e.ty().kind == kStruct {
 		e = p.boolOf(e, at)
 	}

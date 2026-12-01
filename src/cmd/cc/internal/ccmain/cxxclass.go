@@ -4,6 +4,8 @@
 
 package ccmain
 
+import "math"
+
 import "strings"
 
 // C++ classes (doc/gd/cxx.md): a class is a record; its member
@@ -192,6 +194,27 @@ func baseOffset(base, derived *record) (off int64, ok bool) {
 	return 0, false
 }
 
+// basePath is the members that lead from an object of the class derived
+// to its base: nil if one of the bases on the way is no member (it is
+// empty).
+func basePath(base, derived *record) []*field {
+	if derived.cls == nil {
+		return nil
+	}
+	for _, b := range derived.cls.bases {
+		if b.f == nil {
+			continue
+		}
+		if b.t.rec == base {
+			return []*field{b.f}
+		}
+		if path := basePath(base, b.t.rec); path != nil {
+			return append([]*field{b.f}, path...)
+		}
+	}
+	return nil
+}
+
 // isBaseOf reports whether base is a base class of derived (not the
 // same class).
 func isBaseOf(base, derived *ctype) bool {
@@ -213,6 +236,18 @@ func (p *parser) offsetPtr(ptr expr, off int64, to *ctype, nonNull bool, at pos)
 	move := func(x expr) expr {
 		bytes := &cast{node{ptrTo(tChar), at}, x}
 		return &cast{node{pt, at}, &binary{node{ptrTo(tChar), at}, "+", bytes, p.intc(off, tLong, at)}}
+	}
+	if from := ptr.ty().elem; off > 0 && from.kind == kStruct && from.rec.complete {
+		// To a base: the member of the object that it is.
+		if path := basePath(to.rec, from.rec); path != nil {
+			move = func(x expr) expr {
+				var e expr = &deref{node{from, at}, x}
+				for _, f := range path {
+					e = &member{node{f.t.qualified(from.q), at}, e, f}
+				}
+				return &cast{node{pt, at}, &addrOf{node{ptrTo(e.ty()), at}, e}}
+			}
+		}
 	}
 	if nonNull {
 		return move(ptr)
@@ -1315,7 +1350,10 @@ func (p *parser) initMember(f *field, in memInit, at pos) stmt {
 				e = p.listInit(dst, t, p.braceList(), at)
 				break
 			}
-			e = p.copyBytes(dst, p.compoundLiteral(t.unqual(), at), at)
+			lit := p.compoundLiteral(t.unqual(), at)
+			if e = p.initConstArray(dst, lit, at); e == nil {
+				e = p.copyBytes(dst, lit, at)
+			}
 		default:
 			// (A constructor that takes a std::initializer_list is the
 			// one, if the class has it: listInit.)
@@ -1344,6 +1382,40 @@ func (p *parser) initMember(f *field, in memInit, at pos) stmt {
 		p.errorAt(at, "too many initializers for the member %q", f.name)
 	}
 	return &exprStmt{p.fullExpr(mark, e)}
+}
+
+// initConstArray initializes the array dst with the constants that lit, a
+// compound literal of its type, has: zero, and then what of it is not.
+// (The default value of most unions' arrays: real_t coord[3] = { 0 };.)
+// It returns nil if lit is something else.
+func (p *parser) initConstArray(dst, lit expr, at pos) expr {
+	c, ok := lit.(*compoundLit)
+	t := dst.ty()
+	if !ok || t.kind != kArray || t.n <= 0 || c.sym.init == nil || c.sym.init.scalar != nil {
+		return nil
+	}
+	et := t.elem
+	if !et.isArith() || et.isCap() || et.kind == kComplex || et.q&(qAtomic|qVolatile) != 0 {
+		return nil
+	}
+	e := p.zeroObject(dst, at)
+	for _, it := range c.sym.init.items {
+		if it.zero {
+			return nil
+		}
+		if !isConstExpr(it.x) || it.f != nil || it.off%et.sizeof() != 0 || it.t.sizeof() != et.sizeof() {
+			return nil
+		}
+		if k, ok := it.x.(*intConst); ok && k.v == 0 {
+			continue
+		}
+		if k, ok := it.x.(*floatConst); ok && k.v == 0 && !math.Signbit(k.v) {
+			continue
+		}
+		el := &deref{node{et, at}, &binary{node{ptrTo(et), at}, "+", p.rvalue(dst), p.intc(it.off/et.sizeof(), tLong, at)}}
+		e = &binary{node{tVoid, at}, ",", e, &assign{node{et.unqual(), at}, "=", el, it.x, et}}
+	}
+	return e
 }
 
 // destroyMembers are the statements that destroy the members of *this,

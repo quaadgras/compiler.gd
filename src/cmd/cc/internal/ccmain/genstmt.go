@@ -205,6 +205,9 @@ func (g *gen) funcLit(f *funcDecl) string {
 	if !needsFlat(f) && !g.jmp && g.cells.Len() == 0 {
 		locals, text = sinkLocals(locals, text, len(f.labels) != 0 || len(f.addrLabels) != 0 || strings.Contains(text, "goto "))
 	}
+	if g.flatSt != nil && !g.jmp {
+		locals, text = g.flatSt.islandLocals(locals, g.cells.String(), text)
+	}
 	fb.WriteString(locals)
 	fb.WriteString(g.cells.String())
 	if g.flatSt != nil {
@@ -630,9 +633,17 @@ func (g *gen) stmt(s stmt) {
 		g.errorf(pos{g.u.file, 0}, "case label in a statement nested in its switch is not supported")
 	case *breakStmt:
 		g.exitsForBreak(false)
+		if l := g.leaves(s.label, false); l != "" {
+			g.p("goto %s", l)
+			return
+		}
 		g.p("break")
 	case *continueStmt:
 		g.exitsForBreak(true)
+		if l := g.leaves(s.label, true); l != "" {
+			g.p("goto %s", l)
+			return
+		}
 		g.p("continue")
 	case *returnStmt:
 		if g.inExpr > 0 {
@@ -659,6 +670,9 @@ func (g *gen) stmt(s stmt) {
 	case *gotoStmt:
 		if s.x != nil {
 			// goto *x: to the label whose address x is.
+			if g.gotoTable(s.x) {
+				return
+			}
 
 			g.p("switch c23.LabelOf(%s) {", g.vptr(g.rv(s.x), s.x.ty()))
 

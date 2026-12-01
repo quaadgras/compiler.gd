@@ -185,6 +185,23 @@ func funcAs(fn *Func, p *Void, like any) any {
 		return l.f
 	}
 	ft := reflect.TypeOf(like).Elem()
+	if resultWords(ft) != 0 {
+		// A struct's words are the result: from a function that
+		// stores the struct through an address, native code's, or
+		// one that was declared to return what was not known yet.
+		st := throughAddress(ft)
+		var g any
+		if nf, ok := fn.f.(nativeFunc); ok {
+			g = nativeAs(nf, st)
+		} else if reflect.TypeOf(fn.f) == st {
+			g = fn.f
+		}
+		if g != nil {
+			f := resultAs(reflect.ValueOf(g), ft)
+			fn.as.Store(&funcAsLast{lt, f})
+			return f
+		}
+	}
 	if nf, ok := fn.f.(nativeFunc); ok {
 		f := nativeAs(nf, ft)
 		fn.as.Store(&funcAsLast{lt, f})

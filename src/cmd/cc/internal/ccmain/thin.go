@@ -1038,6 +1038,12 @@ func identByte(c byte) bool {
 
 func (g *gen) tlocalInit(s *symbol) {
 	n := g.localName(s)
+	if fs := g.flatSt; fs != nil && fs.in != 0 && !s.global {
+		if fs.declared == nil {
+			fs.declared = map[string]int{}
+		}
+		fs.declared[n] = fs.in
+	}
 	here := !s.global && !s.nrvo && g.declareHere(s)
 	if s.t.isVLA() {
 		alloc := fmt.Sprintf("c23.NewArrayT(%s, uintptr(%s))", g.typeDesc(g.mirror(baseElem(s.t))), g.vlaSize(s.t))
@@ -1962,6 +1968,16 @@ func (g *gen) tbuiltin(e *builtinCall) (string, bool) {
 		return g.mirror(t.elem), true
 	}
 	switch e.name {
+	case "cxx_adjust":
+		// this for a call through a pointer to a member function.
+		t := e.args[0].ty()
+		p, n := g.rv(e.args[0]), g.rv(e.args[1])
+		if t.elem.kind == kStruct && t.elem.rec.complete && !isGoType(t.elem) {
+			return fmt.Sprintf("c23.Adjust(%s, int(%s))", p, n), true
+		}
+		// (A class that is declared only is no type for a generic
+		// function: each unit's is its own.)
+		return g.retype(fmt.Sprintf("c23.AdjustVoid(%s, int(%s))", g.vptr(p, t), n), voidPtr, g.gt(t)), true
 	case "cxx_zero":
 		n := e.args[1].(*intConst).v
 		p := g.rv(e.args[0])
@@ -1973,6 +1989,23 @@ func (g *gen) tbuiltin(e *builtinCall) (string, bool) {
 		return "", true
 	case "cxx_copy":
 		n := e.args[2].(*intConst).v
+		// Arrays, whole: by Go's assignment.
+		array := func(x expr) (expr, string) {
+			if d, ok := x.(*decay); ok && d.x.ty().kind == kArray && d.x.ty().store == nil && !d.x.ty().isVLA() && d.x.ty().sizeof() == n && isLvalue(d.x) {
+				if m, ok := d.x.(*member); ok && shortStruct(m.x.ty()) {
+					return nil, ""
+				}
+				return d.x, g.mirror(d.x.ty())
+			}
+			return nil, ""
+		}
+		if a, m := array(e.args[0]); a != nil {
+			if b, m2 := array(e.args[1]); b != nil && m == m2 && !hasUnionPtr(a.ty()) {
+				src := g.tlv(b, false).x
+				g.p("%s = %s", g.tlv(a, false).x, src)
+				return "", true
+			}
+		}
 		dst, src := g.rv(e.args[0]), g.rv(e.args[1])
 		m, ok := whole(e.args[0], n)
 		if m2, ok2 := whole(e.args[1], n); ok && ok2 && m == m2 {
@@ -2030,10 +2063,54 @@ func (g *gen) et(t *ctype) string {
 	return goType(t)
 }
 
+// retWords is the Go type of the result of a call through a pointer to a
+// function that returns t, if t is a small struct without pointers and
+// not one of C++'s that is made where it is returned to: its words. The
+// result is then no variable that the function called has the address
+// of, and so is not moved to the heap, as one of a call that Go does not
+// know the function of is. It is "" if t is returned through its address,
+// or is no struct.
+func retWords(t *ctype) string {
+	const most = 8 // what Go returns in registers
+	if t.kind != kStruct || !t.rec.complete || target.ptrSize != 8 || t.q&(qAtomic|qVolatile) != 0 {
+		return ""
+	}
+	n := (t.sizeof() + 7) / 8
+	if n == 0 || n > most || t.rec.align > 16 || hasPointers(t) || hasGoType(t) || nontrivialABI(t) {
+		return ""
+	}
+	return fmt.Sprintf("c23.R%d", n)
+}
+
+// hasGoType reports whether t is, or has in it, a class that is one of
+// Go's types (goTypes).
+func hasGoType(t *ctype) bool {
+	switch t.kind {
+	case kArray:
+		return hasGoType(t.elem)
+	case kStruct:
+		if isGoType(t) {
+			return true
+		}
+		for _, f := range t.rec.fields {
+			if hasGoType(f.t) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // erasedSig is the Go type of a function of type ft as a pointer to a
 // function calls it.
 func (g *gen) erasedSig(ft *funcType) string {
 	var ps []string
+	if r := retWords(ft.ret); r != "" && !ft.variadic && (ft.proto || len(ft.params) > 0) {
+		for _, pt := range ft.params {
+			ps = append(ps, g.et(pt))
+		}
+		return fmt.Sprintf("func(%s) %s", strings.Join(ps, ", "), r)
+	}
 	if ft.ret.kind == kStruct {
 		ps = append(ps, voidPtr)
 	}
@@ -2056,7 +2133,7 @@ func (g *gen) erasedSig(ft *funcType) string {
 // struct, which a call through a pointer passes the address of, or has
 // no prototype.
 func sameCall(ft *funcType) bool {
-	if !ft.proto && len(ft.params) == 0 {
+	if !ft.proto && len(ft.params) == 0 || retWords(ft.ret) != "" {
 		return false
 	}
 	for _, pt := range ft.params {
@@ -2071,7 +2148,13 @@ func sameCall(ft *funcType) bool {
 // type ft, with erasedSig's type.
 func (g *gen) erased(name string, ft *funcType) string {
 	var ps, args []string
-	if ft.ret.kind == kStruct {
+	words := retWords(ft.ret)
+	if ft.variadic || !ft.proto && len(ft.params) == 0 {
+		words = ""
+	}
+	if words != "" {
+		args = append(args, fmt.Sprintf("c23.RPtr[%s](&r)", g.mirror(ft.ret)))
+	} else if ft.ret.kind == kStruct {
 		ps = append(ps, "sret "+voidPtr)
 		args = append(args, g.retype("sret", voidPtr, g.gt(ft.ret)))
 	}
@@ -2089,6 +2172,8 @@ func (g *gen) erased(name string, ft *funcType) string {
 	}
 	call := fmt.Sprintf("%s(%s)", name, strings.Join(args, ", "))
 	switch {
+	case words != "":
+		return fmt.Sprintf("func(%s) (r %s) { %s; return }", strings.Join(ps, ", "), words, call)
 	case ft.ret.kind == kVoid || ft.ret.kind == kStruct:
 		return fmt.Sprintf("func(%s) { %s }", strings.Join(ps, ", "), call)
 	case g.et(ft.ret) == voidPtr:
@@ -2329,8 +2414,22 @@ func (g *gen) tcallPtr(c *call) string {
 	}
 	fp := g.vptr(g.rv(c.fn), c.fn.ty())
 	var args []string
-	var sret string
-	if into := g.u.callInto[c]; into != nil {
+	var sret, result string
+	words := retWords(c.ft.ret)
+	if c.ft.variadic || !c.ft.proto && len(c.ft.params) == 0 {
+		words = ""
+	}
+	if words != "" {
+		if into := g.u.callInto[c]; into != nil {
+			sret = taddr(g.tlv(into, true).x)
+			if !isSimple(sret) {
+				t := g.tmp(g.gt(c.ft.ret))
+				g.p("%s = %s", t, sret)
+				sret = t
+			}
+		}
+		result = g.tmp(words)
+	} else if into := g.u.callInto[c]; into != nil {
 		sret = taddr(g.tlv(into, true).x)
 		if !isSimple(sret) {
 			t := g.tmp(g.gt(c.ft.ret))
@@ -2340,7 +2439,7 @@ func (g *gen) tcallPtr(c *call) string {
 	} else if c.ft.ret.kind == kStruct {
 		sret = "&" + g.tmp(g.mirror(c.ft.ret))
 	}
-	if sret != "" {
+	if sret != "" && words == "" {
 		args = append(args, "(*c23.Void)(unsafe.Pointer("+sret+"))")
 	}
 	for _, a := range c.args {
@@ -2359,6 +2458,14 @@ func (g *gen) tcallPtr(c *call) string {
 	}
 	code := fmt.Sprintf("c23.FuncOf[%s](%s)(%s)", g.erasedSig(c.ft), fp, strings.Join(args, ", "))
 	switch rt := c.ft.ret; {
+	case words != "":
+		g.p("%s = %s", result, code)
+		ptr := fmt.Sprintf("c23.RPtr[%s](&%s)", g.mirror(rt), result)
+		if sret == "" {
+			return ptr
+		}
+		g.p("*%s = *%s", sret, ptr)
+		return sret
 	case sret != "":
 		g.p("%s", code)
 		return sret

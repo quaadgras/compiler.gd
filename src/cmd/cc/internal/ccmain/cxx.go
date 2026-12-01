@@ -1742,6 +1742,7 @@ func (p *parser) cxxName(at pos) expr {
 	if p.lambda != nil && sym.kind == symVar && !sym.global && sym.owner != p.fn && (sym.owner != nil || sym.capInit != nil) {
 		return p.captured(sym, at) // an enclosing function's local
 	}
+	p.refer(sym)
 	v := &varRef{node{sym.t, at}, sym}
 	if in != nil && sym.kind == symFunc {
 		if p.qualified == nil {

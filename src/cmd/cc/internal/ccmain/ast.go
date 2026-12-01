@@ -225,6 +225,8 @@ type symbol struct {
 	goName    string
 	p         pos
 	used      bool
+	refs      int       // how often its value is named, but in what is constant
+	tableRefs int       // and in goto *t[i]
 	uses      []*symbol // what a function of a header of intrinsics uses (useFunc)
 	isParam   bool
 	weak      bool    // __attribute__((weak)): null if not defined
@@ -321,7 +323,8 @@ type stmt interface{}
 
 type (
 	block struct {
-		list []stmt
+		list  []stmt
+		scope bool // a compound statement of the source: what it declares is its own
 	}
 	exprStmt struct {
 		x expr
