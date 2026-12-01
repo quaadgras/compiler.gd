@@ -869,7 +869,7 @@ func (g *gen) switchStmt(s *switchStmt) {
 			} else {
 				g.p("case %s:", strings.Join(gr.vals, ", "))
 			}
-			for _, st := range gr.body {
+			for _, st := range live(gr.body) {
 				g.stmt(st)
 			}
 			if i < len(groups)-1 && !endsJump(gr.body) {
@@ -894,7 +894,7 @@ func (g *gen) switchStmt(s *switchStmt) {
 		default:
 			g.p("case %s >= %s && %s <= %s:", t, constLit(s.x.ty(), cl.c.lo), t, constLit(s.x.ty(), cl.c.hi))
 		}
-		for _, st := range cl.body {
+		for _, st := range live(cl.body) {
 			g.stmt(st)
 		}
 		if i < len(clauses)-1 && !endsJump(cl.body) {

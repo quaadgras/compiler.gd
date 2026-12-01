@@ -165,12 +165,15 @@ func (g *gen) blockStmts(b *block, gen func(stmt)) {
 // closure generates what f generates in a Go closure, called.
 func (g *gen) closure(f func()) {
 	g.p("func() {")
-	saveFlat := g.flatSt
+	saveFlat, saveInPlace := g.flatSt, g.inPlace
 	if saveFlat != nil {
-		g.flatSt = &flatState{cases: saveFlat.cases}
+		// (It is generated at each place that the block is left, and
+		// what it declares is declared once.)
+		g.inPlace = false
+		g.flatSt = &flatState{cases: saveFlat.cases, none: true}
 	}
 	f()
-	g.flatSt = saveFlat
+	g.flatSt, g.inPlace = saveFlat, saveInPlace
 	g.p("}()")
 }
 

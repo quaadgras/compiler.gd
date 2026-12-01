@@ -68,6 +68,7 @@ type flatState struct {
 	// A statement that no jump enters is generated as any other
 	// function's (island): the number of the one that is, the frames
 	// around it, and the locals that C declares in each.
+	none     bool // there are none: in a closure
 	in       int
 	islands  int
 	frames   int
@@ -130,7 +131,7 @@ func enteredOnlyAtTop(s stmt) bool {
 // one.
 func (g *gen) island(s stmt) bool {
 	fs := g.flatSt
-	if fs.in != 0 || g.jmp {
+	if fs.in != 0 || g.jmp || fs.none || g.fn.exprLabels {
 		return false
 	}
 	switch s := s.(type) {

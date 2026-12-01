@@ -286,6 +286,8 @@ type symbol struct {
 }
 
 type funcDecl struct {
+	exprLabels bool // a label is in a statement expression
+
 	// freeTemps are a function's temporaries of classes that a full
 	// expression destroyed: the next temporary of the same class is one
 	// of them (materializePR), so the frame has one variable for the

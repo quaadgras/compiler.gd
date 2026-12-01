@@ -506,6 +506,9 @@ func (p *parser) statement() stmt {
 				p.errorAt(at, "duplicate label %q", name)
 			}
 			l.p = at
+			if p.stmtExprs > 0 && p.fn != nil {
+				p.fn.exprLabels = true
+			}
 			return &labelStmt{l, p.labeledBody()}
 		}
 	}
