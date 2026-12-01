@@ -996,13 +996,14 @@ func (p *parser) alignType() *ctype {
 
 // storeOf is t, the type of a member that is declared alignas(T), with the
 // T that is kept in it: an array of bytes as large as some of them, which
-// have pointers. To Go it is an array of them, so the collector sees what
-// is kept there.
+// are of a class or a pointer. To Go it is an array of them, so the
+// collector sees what is kept there, and the class that has it is laid
+// out as its members are.
 func storeOf(t, of *ctype) *ctype {
 	if of == nil || t.kind != kArray || t.n <= 0 || t.elem.kind == kArray || !t.elem.isInteger() || t.elem.sizeof() != 1 {
 		return t
 	}
-	if of.kind != kPtr && (of.kind != kStruct || !of.rec.complete || of.rec.union) || !hasPointers(of) || of.sizeof() == 0 || t.n%of.sizeof() != 0 {
+	if of.kind != kPtr && (of.kind != kStruct || !of.rec.complete || of.rec.union) || of.sizeof() == 0 || t.n%of.sizeof() != 0 {
 		return t
 	}
 	c := *t
