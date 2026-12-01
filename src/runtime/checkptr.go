@@ -1389,6 +1389,28 @@ func cShortOK(elem *_type, room uintptr) bool {
 	return f.Typ.Kind() == abi.Array && f.Typ.Size_ >= cShortMin && f.Offset <= room
 }
 
+// cShortHead is the size of what is before the array that cShortOK says
+// elem may be without, or of all of elem if that is not what it ends with.
+// Only that is claimed by a conversion to a pointer to elem where not all
+// of elem fits: a program may have several such values one after the other
+// in the object (PCRE2's frames), each as long as it needs the array to be.
+// The array's words are claimed where a pointer to them is made (cmd/cc's
+// shortConv, and the arithmetic's conversions).
+func cShortHead(elem *_type) uintptr {
+	if elem.Kind() != abi.Struct {
+		return elem.Size_
+	}
+	st := (*structtype)(unsafe.Pointer(elem))
+	if len(st.Fields) == 0 {
+		return elem.Size_
+	}
+	f := &st.Fields[len(st.Fields)-1]
+	if f.Typ.Kind() != abi.Array || f.Typ.Size_ < cShortMin {
+		return elem.Size_
+	}
+	return f.Offset
+}
+
 // c23Whole is called before a value of n bytes is loaded or stored
 // whole through p, a pointer to a struct that may be allocated short
 // (cShortOK): all of it is to be in the object.

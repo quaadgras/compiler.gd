@@ -81,3 +81,31 @@ struct Tagged {
 	static thread_local Data data;
 	int get() const { return ++data.v; }
 };
+
+// Comb's members are defined in b.cc, which instantiates it and fill
+// explicitly: template class C<T>; template void f(...).
+template <class T>
+class Comb {
+	T s[2];
+	int n;
+
+public:
+	explicit Comb(int n);
+	~Comb();
+	void reset(int k);
+	T &sel(int i);
+	int dist() const;
+	static int live();
+};
+template <class T>
+struct Find {
+	Comb<T> c;
+	Find(int n) : c(n) {}
+	int one(int k) {
+		c.reset(k);
+		c.sel(1) += 4;
+		return c.dist() + Comb<T>::live();
+	}
+};
+template <int N>
+void fill(int (&a)[N], const int *from);

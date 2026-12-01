@@ -864,10 +864,22 @@ func (p *parser) classTo(e expr, ok func(*ctype) bool, at pos) expr {
 		if ci == nil || depth > 8 {
 			return nil
 		}
+		// (Of two, the one that is as const as the object is: operator T *()
+		// before operator const T *() const.)
+		var conv *ctype
 		for _, m := range ci.methods {
 			if m.tmpl == nil && m.t.fn.conv != nil && !m.explicit && ok(m.t.fn.conv) {
-				return m.t.fn.conv
+				rq := m.t.fn.recv.elem.q
+				if rq == e.ty().q {
+					return m.t.fn.conv
+				}
+				if conv == nil && rq&e.ty().q == e.ty().q {
+					conv = m.t.fn.conv
+				}
 			}
+		}
+		if conv != nil {
+			return conv
 		}
 		for _, b := range ci.bases {
 			if t := find(b.t, depth+1); t != nil {
@@ -982,6 +994,24 @@ func overloadable(t *ctype) bool {
 	return t.kind == kStruct || t.enum != nil
 }
 
+// takesEnumOf reports whether one of xs is of an enumeration that s takes
+// (or a reference to it) as that argument.
+func takesEnumOf(s *symbol, xs []expr) bool {
+	for i, x := range xs {
+		if i >= len(s.t.fn.params) {
+			break
+		}
+		pt := s.t.fn.params[i]
+		if pt.ref != 0 {
+			pt = pt.elem
+		}
+		if e := x.ty().enum; e != nil && pt.enum == e {
+			return true
+		}
+	}
+	return false
+}
+
 // operatorSets are the functions named name that an operator
 // expression with the operands xs may call: its first operand's
 // members, and the functions found by ordinary lookup and in the
@@ -1081,6 +1111,13 @@ func (p *parser) overloaded(op string, xs []expr, at pos) expr {
 	}
 	name := "operator" + op
 	members, others := p.operatorSets(name, xs)
+	// Of operands that are no classes' objects, only a function that takes
+	// one's own enumeration is a candidate: not one that takes a class that
+	// an enumeration converts to.
+	classOp := false
+	for _, x := range xs {
+		classOp = classOp || x.ty().kind == kStruct
+	}
 	var cands []candidate
 	for _, s := range members {
 		if s.tmpl == nil && s.t.fn.recv == nil {
@@ -1109,6 +1146,9 @@ func (p *parser) overloaded(op string, xs []expr, at pos) expr {
 			continue
 		}
 		if c, ok := p.viable(s, nil, xs); ok {
+			if !classOp && !takesEnumOf(c.sym, xs) {
+				continue
+			}
 			c.ranks = append(c.ranks[1:], rkExact)
 			cands = append(cands, c)
 		}

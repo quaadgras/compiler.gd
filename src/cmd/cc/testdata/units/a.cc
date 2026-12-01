@@ -35,4 +35,9 @@ int main() {
 	tls_count++;
 	int t1 = t.get(), t2 = t.get();
 	printf("%d %d %d\n", tls_count, t1, t2);
+	Find<int> f(10);
+	int fi[3];
+	int from[3] = {7, 8, 9};
+	fill(fi, from);
+	printf("%d %d\n", f.one(5), fi[2]);
 }

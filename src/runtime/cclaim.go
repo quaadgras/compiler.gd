@@ -236,6 +236,12 @@ func cClaim(s *mspan, i, p uintptr, elem *_type, n uintptr, load, c bool) {
 		return
 	}
 	lo, hi := alignDown(p, word), min(alignUp(p+size, word), alignUp(end, word))
+	if p+size > end && n == 1 {
+		// A struct that is there without all of the array that it ends
+		// with: the array's words are claimed where they are used
+		// (cShortOK).
+		hi = min(hi, alignUp(p+cShortHead(elem), word))
+	}
 	if !elem.Pointers() {
 		// The usual case: integers, in words that are claimed for
 		// them or that nothing claimed.
@@ -1293,7 +1299,8 @@ func c23Malloc(size uintptr, typ *_type, scalar bool) unsafe.Pointer {
 
 // cClaimValues claims the words from the w'th of s, in an object that
 // is not reached yet by anything that looks at claims, for the whole
-// values of typ that fit in size bytes: what typ has there.
+// values of typ that fit in size bytes: what typ has there. (For what is
+// before the array of one that may be short: cShortOK.)
 func cClaimValues(s *mspan, b *cBits, w uintptr, typ *_type, size uintptr) {
 	const word = goarch.PtrSize
 	if typ.Size_ == 0 || typ.Size_%word != 0 {
@@ -1308,6 +1315,10 @@ func cClaimValues(s *mspan, b *cBits, w uintptr, typ *_type, size uintptr) {
 	mask := getGCMask(typ)
 	each := typ.Size_ / word
 	total := size / typ.Size_ * each
+	if total == 0 && cShortOK(typ, size) {
+		// A value that is allocated short: what is before its array.
+		total = cShortHead(typ) / word
+	}
 	var ids *cBits
 	// What a value's words are claimed for, once: they repeat.
 	var first [16]struct{ class, id uint32 }

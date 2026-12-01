@@ -1246,21 +1246,9 @@ func (p *parser) postfix(x expr) expr {
 			if e == nil {
 				// A class that converts to a pointer: the pointer's
 				// element.
-				var to *ctype
-				for _, f := range p.convFuncs(x.ty(), nil) {
-					rt := f.t.fn.ret
-					if rt.isRef() {
-						rt = rt.elem
-					}
-					if !f.explicit && !f.deleted && rt.isPtr() && to == nil {
-						to = rt.unqual()
-					}
-				}
-				if to != nil {
-					if c := p.convertClass(x, to, at); c != nil {
-						x = p.derefOf(p.binop(at, "+", p.rvalue(c), p.rvalue(i)), at)
-						continue
-					}
+				if c := p.classTo(x, func(t *ctype) bool { return t.isPtr() && !t.isRef() || t.isRef() && t.elem.isPtr() }, at); c != nil {
+					x = p.derefOf(p.binop(at, "+", p.rvalue(c), p.rvalue(i)), at)
+					continue
 				}
 			}
 			if e == nil {

@@ -234,7 +234,10 @@ Where C and Go's rules for pointers disagree:
   (`runtime.cShortOK`). What makes that safe is in cmd/cc
   (`shortStruct`): an element of such an array is not indexed as Go
   indexes, with the length the type says, but with the arithmetic that
-  is checked against the object; and a value of the struct that is
+  is checked against the object; the first one, and the array's address,
+  are converted with a check (`shortConv`). A pointer to such a struct
+  claims only what is before the array (`runtime.cShortHead`), since the
+  next struct may follow at once (PCRE2's frames); and a value of the struct that is
   loaded or stored whole through a pointer is checked to be all there
   first (`c23.Whole`: `checkptr: a value is copied that its object does
   not have all of`).

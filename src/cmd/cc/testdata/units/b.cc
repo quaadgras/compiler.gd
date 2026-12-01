@@ -40,3 +40,25 @@ int use_holder(Holder &h) {
 thread_local int tls_count = 7;
 template <>
 thread_local Tagged<2>::Data Tagged<2>::data(hidden_value(make_hidden(20)));
+
+static int live_combs;
+template <class T>
+Comb<T>::Comb(int n) : s(), n(n) { live_combs++; }
+template <class T>
+Comb<T>::~Comb() { live_combs--; }
+template <class T>
+void Comb<T>::reset(int k) { n += k; }
+template <class T>
+T &Comb<T>::sel(int i) { return s[i]; }
+template <class T>
+int Comb<T>::dist() const { return n + s[0] + s[1]; }
+template <class T>
+int Comb<T>::live() { return live_combs * 100; }
+template class Comb<int>;
+
+template <int N>
+void fill(int (&a)[N], const int *from) {
+	for (int i = 0; i < N; i++)
+		a[i] = from[i];
+}
+template void fill(int (&a)[3], const int *from);

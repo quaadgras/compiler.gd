@@ -240,6 +240,26 @@ const (
 	rkNone     = -1
 )
 
+// qualConv reports whether a pointer to what is a pointer, ve, converts to
+// one to pe by more qualifiers further in: int *const * to const int *const *,
+// each pointer between being const.
+func qualConv(pe, ve *ctype) bool {
+	if pe.q&ve.q != ve.q {
+		return false
+	}
+	for pe.isPtr() && ve.isPtr() && !pe.isRef() && !ve.isRef() {
+		cst := pe.q&qConst != 0
+		pe, ve = pe.elem, ve.elem
+		if pe.q&ve.q != ve.q || pe.q != ve.q && !cst {
+			return false
+		}
+		if sameType(pe.unqual(), ve.unqual()) {
+			return true
+		}
+	}
+	return false
+}
+
 // refConv is the conversion function of the class of a that gives a
 // reference that one of type pt binds to: nil if there is none, or if a is
 // no class's object.
@@ -393,6 +413,9 @@ func (p *parser) convRank(a expr, pt *ctype) int {
 			}
 			return rkConv
 		}
+		if qualConv(pt.elem, vt.elem) {
+			return rkQual
+		}
 		if pt.elem.chr == vt.elem.chr && compatible(pt.elem.unqual(), vt.elem.unqual()) {
 			return rkQual // C's compatible types (an array of unknown length)
 		}
@@ -458,7 +481,7 @@ type adlRef struct {
 // argument's conversion (the object's first).
 type candidate struct {
 	sym   *symbol
-	ranks []int // of the conversions: rk..., and above it baseDistance
+	ranks []int     // of the conversions: rk..., and above it baseDistance
 	tmpl  bool      // a function template's instance
 	from  *template // tmpl: the template
 }

@@ -141,6 +141,9 @@ func allExplicit(t *ctype, explicit []bool) bool {
 			return false
 		}
 		for _, a := range t.dep.args {
+			if a.dep && a.isVal && !a.packV && a.param >= 0 && a.param < len(explicit) && explicit[a.param] {
+				continue
+			}
 			if a.dep || a.isPack || a.t == nil && !a.isVal || a.t != nil && !allExplicit(a.t, explicit) {
 				return false
 			}
@@ -149,7 +152,10 @@ func allExplicit(t *ctype, explicit []bool) bool {
 	case kMemPtr:
 		return false
 	case kArray:
-		return t.depN == 0 && allExplicit(t.elem, explicit)
+		if k := t.depN - 1; k >= 0 && (k >= len(explicit) || !explicit[k]) {
+			return false
+		}
+		return allExplicit(t.elem, explicit)
 	case kPtr, kComplex:
 		return allExplicit(t.elem, explicit)
 	case kFunc:
@@ -550,11 +556,14 @@ func (p *parser) templateDecl() {
 	at := p.here()
 	p.next()
 	if !p.is("<") {
-		// An explicit instantiation. A class's members are made where
-		// they are used, as any instance's; a function is made here.
+		// An explicit instantiation: a class's members, or a function,
+		// are made here, for other units that only declare them.
 		class := p.is("class") || p.is("struct") || p.is("union")
 		if !class {
 			p.explicitInst(at)
+		} else if p.pos < 2 || p.toks[p.pos-2].text != "extern" {
+			// (extern template class C<T>; says that another unit does.)
+			p.explicitClass(at)
 		}
 		p.skipDecl(class)
 		return
@@ -1764,6 +1773,12 @@ func (p *parser) unify(pt, at *ctype, bound []targ, set []bool) bool {
 			// const C<T> * is deduced from a C<int> *.
 			ae = withQual(ae, ae.q|pt.elem.q)
 		}
+		if pt.ref == 0 && pt.elem.kind == kArray && ae.kind == kArray && pt.elem.elem.q&^ae.elem.q != 0 {
+			// const T (*)[N] is deduced from an int (*)[3].
+			u := *ae
+			u.elem = withQual(ae.elem, ae.elem.q|pt.elem.elem.q)
+			ae = &u
+		}
 		return p.unify(pt.elem, ae, bound, set)
 	case kArray:
 		if at.kind != kArray {
@@ -2405,6 +2420,31 @@ func (p *parser) keepDefaults(tm *template) {
 	}
 }
 
+// explicitClass makes the members of the class template's instance that an
+// explicit instantiation names, at its specifiers: template class C<int>.
+// The parser's position is left where it was.
+func (p *parser) explicitClass(at pos) {
+	save, saveSc := p.pos, p.sc
+	p.try(func() {
+		p.next() // what it is: the name says
+		t := p.declSpecs().t
+		if t == nil || t.kind != kStruct || t.rec.inst == nil {
+			return
+		}
+		p.complete(t)
+		if t.rec.cls == nil {
+			return
+		}
+		for _, m := range t.rec.cls.methods {
+			if m.tmpl == nil && !m.deleted && !m.implicit {
+				m.used = true
+				p.use(m)
+			}
+		}
+	})
+	p.pos, p.sc = save, saveSc
+}
+
 // explicitInst makes the instances of the function templates that an
 // explicit instantiation names with their arguments, at its
 // specifiers: template void *alloc<true>(size_t). The parser's
@@ -2417,11 +2457,53 @@ func (p *parser) explicitInst(at pos) {
 			p.next()
 		}
 		sym, _, n := p.qualName(0)
-		if sym == nil || sym.kind != symFunc || !p.isAt(n, "<") {
+		if sym == nil || sym.kind != symFunc || !p.isAt(n, "<") && !p.isAt(n, "(") {
 			return
 		}
+		nameAt := p.pos + n - 1
 		p.pos += n
-		given := p.templateArgs()
+		var given []targ
+		if p.is("<") {
+			given = p.templateArgs()
+		}
+		// The function's type says which template it is of, and the
+		// arguments that are not written.
+		var ft *funcType
+		p.try(func() {
+			p.pos, p.sc = save, saveSc
+			saveAt := p.specAt
+			p.specAt = nameAt
+			defer func() { p.specAt = saveAt }()
+			s := p.declSpecs()
+			base := tVoid
+			if !s.noType {
+				base = p.baseOr(s)
+			}
+			if _, t, _ := p.declarator(base); t.kind == kFunc {
+				ft = t.fn
+			}
+		})
+		if ft != nil {
+			for _, s := range funcSet(sym) {
+				if s.tmpl == nil || s.tmpl.kind != 'f' || len(given) > len(s.tmpl.params) && !s.tmpl.params[len(s.tmpl.params)-1].pack {
+					continue
+				}
+				pat := p.funcPattern(s.tmpl)
+				if pat == nil {
+					continue
+				}
+				if args := p.specArgs(s.tmpl, pat, ft, given); args != nil {
+					if inst := p.instFunc(s.tmpl, args, at); inst != nil {
+						inst.used = true
+						p.use(inst)
+						return
+					}
+				}
+			}
+		}
+		if given == nil {
+			return
+		}
 		for _, s := range funcSet(sym) {
 			if s.tmpl == nil {
 				continue

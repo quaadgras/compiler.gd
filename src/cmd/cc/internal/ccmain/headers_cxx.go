@@ -950,6 +950,7 @@ void call_once(once_flag &flag, F &&f, A &&...a) {
 `
 	sysHeaders["condition_variable"] = `#ifndef __CC_CONDITION_VARIABLE
 #define __CC_CONDITION_VARIABLE
+#include <stdlib.h>
 #include <mutex>
 #include <chrono>
 namespace std {

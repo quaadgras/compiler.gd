@@ -443,6 +443,30 @@ func shortStruct(t *ctype) bool {
 	return f.t.kind == kArray && f.bits < 0 && f.t.n > 0 && f.t.sizeof() >= shortMin
 }
 
+// shortConv is addr, a pointer of Go type to, to what the lvalue l of the
+// expression e is: if that is the array that a struct may be allocated
+// without all of, and not a variable's, converted with the check of a
+// conversion, since the pointer to the struct says nothing of the array's
+// words, and the struct's object need not have the first of them.
+func (g *gen) shortConv(e expr, l lval, addr, to string) string {
+	m, ok := e.(*member)
+	if !ok || l.t.kind != kArray || !shortStruct(m.x.ty()) || l.t.sizeof() < shortMin || !strings.HasPrefix(to, "*") {
+		return addr
+	}
+	x := m.x
+	for {
+		in, ok := x.(*member)
+		if !ok {
+			break
+		}
+		x = in.x
+	}
+	if v, ok := x.(*varRef); ok && !v.sym.t.isRef() {
+		return addr
+	}
+	return fmt.Sprintf("c23.ConvHard[%s](unsafe.Pointer(%s))", to[1:], addr)
+}
+
 // wholeValue is the check before the value of the lvalue l is copied:
 // if it is a struct that may be allocated short, and no variable, all of
 // it is in its object.
@@ -569,14 +593,15 @@ func (g *gen) trv(e expr) (string, bool) {
 				return g.retype("c23.String("+q+")", "*c23.Char", g.gt(e.t)), true
 			}
 		}
-		return g.tdecay(g.tlv(e.x, true), e.t), true
+		l := g.tlv(e.x, true)
+		return g.shortConv(e.x, l, g.tdecay(l, e.t), g.gt(e.t)), true
 	case *addrOf:
 		if v, ok := e.x.(*varRef); ok && v.sym.kind == symFunc {
 			return g.tfuncPtr(v.sym), true
 		}
 		if isLvalue(e.x) {
 			l := g.tlv(e.x, true)
-			return g.retype(taddr(l.x), "*"+g.mirror(l.t), g.gt(e.t)), true
+			return g.shortConv(e.x, l, g.retype(taddr(l.x), "*"+g.mirror(l.t), g.gt(e.t)), g.gt(e.t)), true
 		}
 		return g.rv(e.x), true // a struct value's memory
 	case *call:
