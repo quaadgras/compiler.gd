@@ -1031,6 +1031,18 @@ func (p *parser) unaryExpr() expr {
 		p.exprType++
 		s := p.declSpecs()
 		p.exprType--
+		if s.t != nil && p.is("::") {
+			p.complete(s.t)
+			if c := classOf(s.t); c != nil {
+				// decltype(x)::value.
+				p.next()
+				save := p.sc
+				p.sc = c.scope
+				e := p.primary()
+				p.sc = save
+				return p.postfix(e)
+			}
+		}
 		if s.t == nil || !p.is("(") && !p.is("{") {
 			p.errorAt(at, "expected an expression")
 		}
@@ -1318,10 +1330,14 @@ func (p *parser) memberOf(x expr, name string, at pos) expr {
 	if t.kind != kStruct {
 		p.errorAt(at, "request for member %q in something not a structure or union", name)
 	}
-	if !t.rec.complete {
-		p.errorAt(at, "invalid use of incomplete type %s", t)
-	}
 	path := t.rec.lookupField(name)
+	if !t.rec.complete {
+		f := t.rec.openField(name)
+		if p.unevaluated == 0 || f == nil {
+			p.errorAt(at, "invalid use of incomplete type %s", t)
+		}
+		path = []*field{f} // in the class's definition: its type is asked for
+	}
 	if path == nil {
 		p.errorAt(at, "%s has no member named %q", t, name)
 	}

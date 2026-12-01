@@ -52,7 +52,7 @@ func (p *parser) cxxDeclareFunc(name string, t *ctype, s specs, at pos) *symbol 
 		if o.tmpl != nil {
 			continue
 		}
-		if o.cLink && clink || sameParams(o.t.fn, t.fn) && constThis(o.t.fn) == constThis(t.fn) {
+		if o.cLink && clink || sameParams(o.t.fn, t.fn) && constThis(o.t.fn) == constThis(t.fn) && o.t.fn.refQ == t.fn.refQ {
 			if !sameType(o.t.fn.ret, t.fn.ret) && !(o.cLink && compatible(o.t, t)) {
 				p.errorAt(at, "conflicting return types for %q", name)
 			}
@@ -122,6 +122,18 @@ func (s *scope) addFunc(key string, head, last, sym *symbol) {
 	}
 }
 
+// refQOK reports whether a member function of the type ft, which may be
+// for lvalues or for rvalues only, may be called for obj.
+func (p *parser) refQOK(ft *funcType, obj expr) bool {
+	switch ft.refQ {
+	case 1:
+		return ft.recv.elem.q&(qConst|qVolatile) == qConst || p.isLvalueCxx(obj)
+	case 2:
+		return !p.isLvalueCxx(obj)
+	}
+	return true
+}
+
 func constThis(ft *funcType) bool {
 	return ft.recv != nil && ft.recv.elem.q&qConst != 0
 }
@@ -187,7 +199,7 @@ func hidden(o *symbol, own []*symbol) bool {
 		return false
 	}
 	for _, d := range own {
-		if d.tmpl != nil || d.t.fn.recv == nil || len(d.t.fn.params) != len(o.t.fn.params) || constThis(d.t.fn) != constThis(o.t.fn) || d.t.fn.variadic != o.t.fn.variadic {
+		if d.tmpl != nil || d.t.fn.recv == nil || len(d.t.fn.params) != len(o.t.fn.params) || constThis(d.t.fn) != constThis(o.t.fn) || d.t.fn.refQ != o.t.fn.refQ || d.t.fn.variadic != o.t.fn.variadic {
 			continue
 		}
 		same := true
@@ -281,6 +293,12 @@ func (p *parser) convRank(a expr, pt *ctype) int {
 			if at.kind == kFunc && sameType(at, to) {
 				return rkExact
 			}
+			if at.isRef() && sameType(at.elem, to) {
+				return rkExact // the name of a reference to a function
+			}
+			if at.isPtr() && sameType(at.elem, to) {
+				return rkConv // *f, which is f in the tree
+			}
 			return rkNone
 		}
 		lv := p.isLvalueCxx(a) && at.kind != kFunc
@@ -348,6 +366,9 @@ func (p *parser) convRank(a expr, pt *ctype) int {
 			return rkQual
 		}
 		if pt.elem.kind == kVoid && vt.elem.kind != kFunc && pt.elem.q&vt.elem.q == vt.elem.q {
+			if pt.elem.q != vt.elem.q {
+				return rkConv + 3
+			}
 			return rkConv + 2 // after a conversion to a base
 		}
 		if isBaseOf(pt.elem, vt.elem) && pt.elem.q&vt.elem.q == vt.elem.q {
@@ -421,7 +442,7 @@ type adlRef struct {
 // argument's conversion (the object's first).
 type candidate struct {
 	sym   *symbol
-	ranks []int
+	ranks []int // of the conversions: rk..., and above it baseDistance
 	tmpl  bool      // a function template's instance
 	from  *template // tmpl: the template
 }
@@ -453,6 +474,9 @@ func (p *parser) viable(sym *symbol, obj expr, args []expr) (candidate, bool) {
 			if rq != oq {
 				objRank = rkQual
 			}
+			if !p.refQOK(ft, obj) {
+				return c, false
+			}
 		}
 	}
 	c.ranks = append(c.ranks, objRank)
@@ -474,6 +498,9 @@ func (p *parser) viable(sym *symbol, obj expr, args []expr) (candidate, bool) {
 		if r == rkNone {
 			return c, false
 		}
+		if r == rkConv || r == rkConv+1 {
+			r |= min(baseDistance(a.ty(), params[i]), 255) << 8
+		}
 		c.ranks = append(c.ranks, r)
 	}
 	return c, true
@@ -483,14 +510,56 @@ func (p *parser) viable(sym *symbol, obj expr, args []expr) (candidate, bool) {
 func better(a, b candidate) bool {
 	strictly := false
 	for i := range a.ranks {
-		if a.ranks[i] > b.ranks[i] {
-			return false
+		x, y := a.ranks[i], b.ranks[i]
+		if x, y := x&0xFF, y&0xFF; x != y {
+			if x > y {
+				return false
+			}
+			strictly = true
+			continue
 		}
-		if a.ranks[i] < b.ranks[i] {
+		if x > y {
+			return false // to a base that is further away
+		}
+		if x < y {
 			strictly = true
 		}
 	}
 	return strictly
+}
+
+// baseDistance is how many classes a conversion of from, or of what it
+// points to, to the base to, or to a pointer or reference to it, goes
+// through: 0 if it is no such conversion.
+func baseDistance(from, to *ctype) int {
+	if to.isRef() {
+		to = to.elem
+	}
+	if to.kind == kPtr {
+		to = to.elem
+		if from.kind == kPtr {
+			from = from.elem
+		}
+	}
+	if from.kind != kStruct || to.kind != kStruct {
+		return 0
+	}
+	var up func(t *ctype) int
+	up = func(t *ctype) int {
+		if t.rec == to.rec {
+			return 1
+		}
+		n := 0
+		if c := classOf(t); c != nil {
+			for _, b := range c.bases {
+				if d := up(b.t); d != 0 && (n == 0 || d < n-1) {
+					n = d + 1
+				}
+			}
+		}
+		return n
+	}
+	return max(up(from)-1, 0)
 }
 
 // resolve chooses the function of set that a call with args (on obj, for
@@ -519,6 +588,11 @@ func (p *parser) resolve(set []*symbol, obj expr, args []expr, at pos, name stri
 			decls = append(decls, fmt.Sprintf("\n\t%s:%d: %s", s.p.file, s.p.line, s.t))
 		}
 		p.errorAt(at, "no matching function for call to %s(%s)%s", name, strings.Join(ts, ", "), strings.Join(decls, ""))
+	}
+	if debugSFINAE && len(cands) > 1 {
+		for _, c := range cands {
+			println("candidate", c.sym.name, fmt.Sprint(c.ranks))
+		}
 	}
 	best := cands[0]
 	for _, c := range cands[1:] {
@@ -640,7 +714,7 @@ func (p *parser) callFunc(sym *symbol, obj expr, args []expr, at pos) expr {
 		v := p.rvalue(a)
 		out = append(out, p.convert(v, promoteArg(v.ty())))
 	}
-	sym.used = true
+	sym.used = sym.used || p.unevaluated == 0
 	p.use(sym)
 	direct := p.direct
 	p.direct = false

@@ -141,7 +141,7 @@ func (p *parser) memberAddress(at pos) (expr, bool) {
 				}
 				if full, ok := p.deduce(s.tmpl, targs, nil, at); ok {
 					if inst := p.instFunc(s.tmpl, full, at); inst != nil && inst.t.fn.recv != nil {
-						inst.used = true
+						inst.used = inst.used || p.unevaluated == 0
 						p.use(inst)
 						return p.pmfConst(inst, at), true
 					}
@@ -167,6 +167,9 @@ func (p *parser) memberAddress(at pos) (expr, bool) {
 func (p *parser) pmfConst(sym *symbol, at pos) expr {
 	cls := sym.t.fn.recv.elem.unqual()
 	t := p.memPtrTo(cls, methodType(sym))
+	if p.unevaluated > 0 {
+		return &varRef{node{t, at}, &symbol{name: "pmf", kind: symVar, t: t}} // its type is all that is asked
+	}
 	if c := p.pmfConsts[sym]; c != nil {
 		return &varRef{node{t, at}, c}
 	}
@@ -187,7 +190,7 @@ func (p *parser) pmfConst(sym *symbol, at pos) expr {
 			return []stmt{p.returnValue(call, sym.t.fn.ret, at, len(p.temps))}
 		})
 	}
-	target.used = true
+	target.used = target.used || p.unevaluated == 0
 	p.use(target)
 	p.symN++
 	c := &symbol{name: "pmf." + itoa(int64(p.symN)), kind: symVar, t: t, global: true, storage: sStatic, p: at, defined: true, addr: true}
@@ -225,7 +228,7 @@ func (m *memFnRef) pick(t *ctype) *symbol {
 		return nil
 	}
 	for _, s := range m.set {
-		if st := methodType(s); sameType(st.fn.ret, mp.t.fn.ret) && sameParams(st.fn, mp.t.fn) && st.fn.thisQ == mp.t.fn.thisQ {
+		if st := methodType(s); sameType(st.fn.ret, mp.t.fn.ret) && sameParams(st.fn, mp.t.fn) && st.fn.thisQ == mp.t.fn.thisQ && st.fn.refQ == mp.t.fn.refQ {
 			return s
 		}
 	}

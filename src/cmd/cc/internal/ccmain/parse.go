@@ -28,6 +28,7 @@ type scope struct {
 	using     []*scope  // using directives, and inline and unnamed namespaces in it
 	usedFuncs []*symbol // functions that using declarations add to sets declared here
 	rec       *record   // skClass
+	proto     bool      // a function's parameters'
 }
 
 type parser struct {
@@ -1098,7 +1099,7 @@ func (p *parser) recordSpec(union bool, kw token) *ctype {
 		// A new incomplete type: in C++ one that a member's
 		// declaration names (struct T *p;) is the namespace's.
 		sc := p.sc
-		for p.cxx && !p.is(";") && (sc.kind == skClass || sc.kind == skTemplate) && sc.parent != nil {
+		for p.cxx && !p.is(";") && (sc.kind == skClass || sc.kind == skTemplate || sc.proto) && sc.parent != nil {
 			sc = sc.parent
 		}
 		t := &ctype{kind: kStruct, rec: &record{tag: tag, union: union, id: p.nextRecord(), sc: sc, cdecl: !p.cxx || p.externC > 0}}
@@ -1811,6 +1812,10 @@ func (p *parser) suffixes(t *ctype, a *attrs) *ctype {
 			ret = &ctype{kind: kDependent, dep: &depType{}}
 		} else if p.cxx && ret.isAuto && p.accept("->") {
 			// A trailing return type: the parameters are in scope.
+			in := p.sc
+			if p.declIn != nil {
+				in = p.declIn
+			}
 			p.push()
 			for i, name := range ft.names {
 				if name == "" || i >= len(ft.params) {
@@ -1826,10 +1831,25 @@ func (p *parser) suffixes(t *ctype, a *attrs) *ctype {
 			}
 			for _, pk := range ft.packs {
 				if pk.name != "" {
+					for len(ft.psyms) < pk.start+pk.n {
+						ft.psyms = append(ft.psyms, nil)
+					}
+					for i := pk.start; i < pk.start+pk.n; i++ {
+						if ft.psyms[i] == nil {
+							ft.psyms[i] = &symbol{name: pk.name, kind: symVar, t: ft.params[i]}
+						}
+					}
 					p.sc.vars[pk.name] = &symbol{name: pk.name, src: pk.name, kind: symPack, isParamPack: true, packSyms: ft.psyms[pk.start : pk.start+pk.n], sc: p.sc}
 				}
 			}
+			saveThis := p.this
+			if ct := p.enclosingClass(in); ct != nil {
+				// A member function's: this is in scope too.
+				tt := ptrTo(ct.unqual().qualified(ft.thisQ))
+				p.this = &symbol{name: "this", kind: symVar, t: tt}
+			}
 			ret = p.typeName()
+			p.this = saveThis
 			p.pop()
 		}
 		if ret.kind == kFunc || ret.kind == kArray {
@@ -1918,6 +1938,7 @@ func (p *parser) params() *funcType {
 		return ft
 	}
 	p.push()
+	p.sc.proto = true
 	saveVLA := p.paramVLA
 	var vlas []*symbol
 	p.paramVLA = &vlas

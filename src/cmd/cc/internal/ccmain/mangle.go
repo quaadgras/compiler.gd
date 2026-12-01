@@ -359,6 +359,9 @@ func mangleFunc(sc *scope, name string, ft *funcType, targs string) string {
 	if ft.recv != nil && ft.recv.elem.q&qConst != 0 {
 		cv = "K"
 	}
+	if ft.recv != nil && ft.refQ != 0 {
+		cv += "RO"[ft.refQ-1 : ft.refQ]
+	}
 	var unq string
 	switch {
 	case ft.ctor:

@@ -705,7 +705,7 @@ func sameType(a, b *ctype) bool {
 	case kStruct:
 		return a.rec == b.rec
 	case kFunc:
-		return a.fn.thisQ == b.fn.thisQ && sameType(a.fn.ret, b.fn.ret) && sameParams(a.fn, b.fn)
+		return a.fn.thisQ == b.fn.thisQ && a.fn.refQ == b.fn.refQ && sameType(a.fn.ret, b.fn.ret) && sameParams(a.fn, b.fn)
 	}
 	return true
 }
@@ -1021,7 +1021,7 @@ func (p *parser) declOperand() (expr, *ctype) {
 }
 
 // declMember is the type that the names after decltype(...), each after
-// a "::", name in its type t.
+// a "::", name in its type t: up to the first that names no type.
 func (p *parser) declMember(t *ctype) *ctype {
 	for p.is("::") && p.peekAt(1).kind == tkIdent {
 		p.complete(t)
@@ -1031,7 +1031,7 @@ func (p *parser) declMember(t *ctype) *ctype {
 			sym = c.scope.find(name)
 		}
 		if sym == nil || sym.kind != symTypedef {
-			p.errorf("no type named %q in %s", name, t)
+			break // its value: decltype(x)::value
 		}
 		p.pos += 2
 		t = sym.t
@@ -1306,8 +1306,8 @@ func (p *parser) paramAhead(i int) bool {
 			if p.isTypeStart(m) {
 				return p.paramsAhead(k) // T(U): a function type
 			}
-			if t := p.peekAt(m); t.kind == tkIdent && p.isAt(m+1, ")") && p.lookup(t.text) == nil {
-				return true
+			if t := p.peekAt(m); t.kind == tkIdent && p.isAt(m+1, ")") && (p.lookup(t.text) == nil || m > k+1 && (p.isAt(m+2, "(") || p.isAt(m+2, "["))) {
+				return true // (T (*name)(U) declares name whatever it was)
 			}
 			return false
 		}
@@ -1327,8 +1327,10 @@ func (p *parser) funcQuals(ft *funcType) {
 	for {
 		switch {
 		case p.is("&"), p.is("&&"):
-			// (A member for lvalues, or for rvalues, is taken for both.)
-			p.next()
+			ft.refQ = 1
+			if p.next().text == "&&" {
+				ft.refQ = 2
+			}
 			continue
 		case p.is("const"):
 			ft.thisQ |= qConst
@@ -1624,7 +1626,7 @@ func (p *parser) cxxName(at pos) expr {
 		if sym == nil || sym.kind != symFunc {
 			p.errorAt(at, "%q is not a member of %s", name, in.name)
 		}
-		sym.used = true
+		sym.used = sym.used || p.unevaluated == 0
 		p.use(sym)
 		v := &varRef{node{sym.t, at}, sym}
 		if p.qualified == nil {
@@ -1689,7 +1691,7 @@ func (p *parser) cxxName(at pos) expr {
 	case symField:
 		return p.fieldRef(sym, in, at)
 	}
-	sym.used = true
+	sym.used = sym.used || p.unevaluated == 0
 	if sym.bind != nil {
 		return sym.bind(at)
 	}
@@ -1942,6 +1944,12 @@ func (p *parser) cxxUnary(t token, at pos) (expr, bool) {
 					}
 					return p.fold(&unary{node{rt, at}, t.text, v}), true
 				}
+			}
+		}
+		if t.text == "+" {
+			// +[] { ... }: the pointer that it converts to.
+			if c := p.classTo(x, func(t *ctype) bool { return t.isPtr() && !t.isRef() }, at); c != nil {
+				return p.rvalue(c), true
 			}
 		}
 		if t.text == "*" {

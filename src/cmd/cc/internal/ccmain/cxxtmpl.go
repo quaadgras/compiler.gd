@@ -303,7 +303,7 @@ func (p *parser) templateParams() []tparam {
 	for !p.is(">") {
 		var tp tparam
 		switch {
-		case (p.is("class") || p.is("typename")) && !(p.peekAt(1).kind == tkIdent && p.isAt(2, "::")):
+		case (p.is("class") || p.is("typename")) && !(p.peekAt(1).kind == tkIdent && (p.isAt(2, "::") || p.isAt(2, "<"))):
 			p.next()
 			tp.kind = 't'
 			tp.pack = p.accept("...")
@@ -934,8 +934,9 @@ type replayState struct {
 // replay parses from the token start in the scope sc, outside any
 // function, with f; then the parser is where it was.
 func (p *parser) replay(start int, sc *scope, f func()) {
-	saveGT := p.gtHalf
-	defer func() { p.gtHalf = saveGT }()
+	saveGT, saveUn := p.gtHalf, p.unevaluated
+	defer func() { p.gtHalf, p.unevaluated = saveGT, saveUn }()
+	p.unevaluated = 0
 	st := replayState{p.pos, p.saveFunc(), p.cls, p.declIn, p.declTo, p.noGT, p.exprType, p.externC, p.pattern, p.explicitT, p.tmplSuffix, p.instTag, p.packOn, p.packI}
 	defer func() {
 		p.pos = st.pos
@@ -1242,6 +1243,8 @@ func (p *parser) fullArgs(tm *template, given []targ, at pos) []targ {
 				if vt := p.valueParamType(tm, i, args); vt != nil {
 					a.vt = vt
 					a.v = wrap(vt, a.v)
+				} else if p.toks[tp.vtype].text == "typename" && p.pattern == 0 && !depArgs(args) {
+					p.errorAt(at, "the type of the parameter %d of the template %s does not exist", i+1, tm.name)
 				}
 			}
 			args = append(args, a)
@@ -1356,6 +1359,14 @@ func (p *parser) complete(t *ctype) {
 	p.instDepth++
 	defer func() { p.instDepth-- }()
 	in.busy = true
+	ok := false
+	defer func() {
+		// (An error in a substitution that is tried: said again when
+		// the class is next needed.)
+		if !ok {
+			in.busy = false
+		}
+	}()
 	tm, args := p.selectSpec(in.tmpl, in.args)
 	if tm.hasBody {
 		sc := p.bindParams(tm, args)
@@ -1373,6 +1384,7 @@ func (p *parser) complete(t *ctype) {
 	// (A template that is only declared so far may be defined later:
 	// its instance is completed then.)
 	in.busy, in.done = false, tm.hasBody
+	ok = true
 }
 
 // selectSpec chooses the specialization of the class template tm that
@@ -1812,9 +1824,11 @@ func (p *parser) deduceRest(tm *template, bound []targ, set []bool, at pos) ([]t
 		sc := p.bindParams(tm, bound[:i])
 		if !p.try(func() {
 			p.replay(tp.vtype, sc, func() {
-				if s := p.declSpecs(); s.t != nil {
-					p.declarator(s.t)
+				s := p.declSpecs()
+				if s.t == nil {
+					p.errorf("no such type")
 				}
+				p.declarator(s.t)
 			})
 		}) {
 			return nil, false
@@ -1849,6 +1863,9 @@ func (p *parser) deduceArg(pt *ctype, a expr, bound []targ, set []bool) bool {
 		return true
 	}
 	at := a.ty()
+	if at.isRef() && at.elem.kind == kFunc {
+		at = at.elem // the name of a reference to a function
+	}
 	if pt.isRef() {
 		inner := pt.elem
 		if pt.ref == 2 && inner.kind == kTParam && inner.q == 0 && p.isLvalueCxx(a) && at.kind != kFunc {
@@ -2047,7 +2064,7 @@ func (p *parser) instantiateFor(sym *symbol, args []expr, at pos) *symbol {
 // use notes that the function or variable sym is used: if it is a
 // template's or a class template's member, it is defined, later.
 func (p *parser) use(sym *symbol) {
-	if sym == nil || sym.defined || sym.queued {
+	if sym == nil || sym.defined || sym.queued || p.unevaluated > 0 {
 		return
 	}
 	if sym.late == nil && sym.synth == nil && !p.instMember(sym) && !(sym.kind == symFunc && sym.inst != nil) {
@@ -2059,6 +2076,7 @@ func (p *parser) use(sym *symbol) {
 			by = p.fn.sym.name
 		}
 		println("use:", sym.name, "by", by)
+		if os.Getenv("CCUSE") != "" && strings.Contains(sym.name, os.Getenv("CCUSE")) { panic("use") }
 	}
 	sym.queued = true
 	p.pending = append(p.pending, sym)
@@ -2306,6 +2324,16 @@ func (p *parser) completeFor(t *ctype) {
 // typeArgAhead reports whether a type, not an expression, is next: where
 // either may be (a template argument). T(x) and T{x} are expressions.
 func (p *parser) typeArgAhead() bool {
+	if p.is("decltype") && p.isAt(p.typeSpecEnd(0), "::") {
+		// decltype(x)::type, or decltype(x)::value.
+		start, isType := p.pos, false
+		p.try(func() {
+			p.declSpecs()
+			isType = !p.is("::")
+		})
+		p.pos = start
+		return isType
+	}
 	if !p.isTypeStart(0) {
 		return false
 	}

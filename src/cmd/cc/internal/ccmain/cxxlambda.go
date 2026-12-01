@@ -6,6 +6,7 @@ package ccmain
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -330,6 +331,9 @@ func (p *parser) lambdaToPointer(lam *lambdaInfo, op *symbol, at pos) {
 	conv := p.cxxDeclareFunc("operator "+rawType(pt), &ctype{kind: kFunc, fn: withRecv(cft, t)}, specs{inline: true}, at)
 	p.sc = save
 	conv.linkage, conv.comdat = 0, true
+	if ci := classOf(t); !slices.Contains(ci.methods, conv) {
+		ci.methods = append(ci.methods, conv)
+	}
 	p.synth(conv, func(ps []*symbol) []stmt {
 		invoke.used = true
 		return []stmt{&returnStmt{&decay{node{pt, at}, &varRef{node{fnT, at}, invoke}}}}

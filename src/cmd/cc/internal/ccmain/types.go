@@ -152,6 +152,7 @@ type funcType struct {
 	defaults []defArg    // the parameters' default arguments, if any has one
 	packs    []paramPack // the parameter packs among the parameters
 	recv     *ctype      // a non-static member function's: the type of this, its first parameter
+	refQ     uint8       // the & (1) or && (2) after a member function's declarator: what *this is
 	thisQ    qual        // the qualifiers after a member function's declarator: of *this
 	noexcept bool
 	ctor     bool
@@ -386,8 +387,8 @@ func (t *ctype) alignof() int64 {
 }
 
 func (t *ctype) qualified(q qual) *ctype {
-	if q == 0 || t.q&q == q {
-		return t
+	if q == 0 || t.q&q == q || t.kind == kFunc {
+		return t // (a function's type has none: const T, where T is one)
 	}
 	c := *t
 	c.q |= q

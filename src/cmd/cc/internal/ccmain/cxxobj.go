@@ -820,7 +820,7 @@ func (p *parser) convertClass(e expr, t *ctype, at pos) expr {
 		target = target.elem
 	}
 	for _, s := range p.convFuncs(e.ty(), t) {
-		if rq := s.t.fn.recv.elem.q; rq&oq != oq {
+		if rq := s.t.fn.recv.elem.q; rq&oq != oq || !p.refQOK(s.t.fn, e) {
 			continue
 		}
 		ct := s.t.fn.conv
@@ -939,7 +939,7 @@ func (p *parser) classConvRank(a expr, vt, pt *ctype) int {
 		oq := a.ty().q
 		best := rkEllipsis
 		for _, s := range p.convFuncs(vt, pt) {
-			if rq := s.t.fn.recv.elem.q; rq&oq != oq {
+			if rq := s.t.fn.recv.elem.q; rq&oq != oq || !p.refQOK(s.t.fn, a) {
 				continue
 			}
 			if s.explicit {
@@ -1091,12 +1091,16 @@ func (p *parser) overloaded(op string, xs []expr, at pos) expr {
 			if s.t.fn.recv == nil {
 				continue
 			}
+			qual := rkExact
 			if ot := xs[0].ty(); ot.kind == kStruct && s.t.fn.recv.elem.kind == kStruct && ot.rec != s.t.fn.recv.elem.rec && len(c.ranks) > 0 && c.ranks[0] < rkConv {
 				// A base's operator: the object is converted to the
 				// base, as it is for a function that is no member
 				// and takes the base.
-				c.ranks[0] = rkConv
+				// (And of two of the base's, the one that does not make
+				// it const is better.)
+				c.ranks[0], qual = rkConv|baseDistance(ot, s.t.fn.recv)<<8, c.ranks[0]
 			}
+			c.ranks = append(c.ranks, qual)
 			cands = append(cands, c)
 		}
 	}
@@ -1105,7 +1109,7 @@ func (p *parser) overloaded(op string, xs []expr, at pos) expr {
 			continue
 		}
 		if c, ok := p.viable(s, nil, xs); ok {
-			c.ranks = c.ranks[1:]
+			c.ranks = append(c.ranks[1:], rkExact)
 			cands = append(cands, c)
 		}
 	}

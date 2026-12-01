@@ -1522,7 +1522,8 @@ func (p *parser) fieldRef(sym *symbol, in *scope, at pos) expr {
 	if p.unevaluated > 0 && (p.lambda == nil && p.this == nil || p.this != nil && p.this.t.elem.rec != sym.sc.rec && !isBaseOf(sym.sc.rec.cls.t, p.this.t.elem)) {
 		// sizeof C::member: its type alone.
 		if f := sym.sc.rec.openField(sym.src); f != nil {
-			return &goVal{node{f.t, at}, ""}
+			ct := sym.sc.rec.cls.t
+			return p.unref(&member{node{f.t, at}, &deref{node{ct, at}, &cast{node{ptrTo(ct), at}, p.intc(0, tLong, at)}}, f})
 		}
 	}
 	obj := p.thisObject(at)
@@ -1625,7 +1626,11 @@ func (p *parser) cxxMember(x expr, arrow bool, at pos) expr {
 	if t.kind != kStruct {
 		p.errorAt(at, "request for a member in something not a class (%s)", t)
 	}
-	p.requireComplete(t, at)
+	if p.unevaluated == 0 || t.rec.cls == nil || t.rec.open == nil {
+		// (In the class's own definition, what an expression has for a
+		// type is asked of the members so far.)
+		p.requireComplete(t, at)
+	}
 	var in *scope
 	if p.peek().kind == tkIdent && p.isAt(1, "::") {
 		var j int
@@ -1666,6 +1671,12 @@ func (p *parser) cxxMember(x expr, arrow bool, at pos) expr {
 		m := &methodRef{node{sym.t, at}, x, funcSet(sym), in != nil, nil}
 		if p.is("<") && hasTemplate(m.set) {
 			m.targs = p.templateArgs()
+		}
+		if fs := m.set; !p.is("(") && len(fs) == 1 && fs[0].tmpl == nil && fs[0].t.fn.recv == nil {
+			// x.f, not called, of a static member function.
+			p.use(fs[0])
+			fs[0].used = fs[0].used || p.unevaluated == 0
+			return &varRef{node{fs[0].t, at}, fs[0]}
 		}
 		return m
 	case symEnumConst:
