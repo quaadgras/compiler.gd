@@ -641,12 +641,8 @@ func (g *gen) record(t *ctype) string {
 	bytes := r.union || r.packed > 0 || t.rec.align > 8 && !(t.rec.align == 16 && goAlign16(t)) || !naturalLayout(r)
 	defer func() { r.bytes = bytes }()
 	var fields []string
-	for i, f := range r.fields {
+	for _, f := range r.fields {
 		if f.packed || f.bits < 0 && f.t.align > f.t.unqual().alignofNatural() && (f.t.store == nil || f.t.align > max(f.t.store.alignof(), 8)) {
-			bytes = true
-		}
-		if i == len(r.fields)-1 && f.t.sizeof() == 0 {
-			// Go pads a struct that ends in a zero-size field.
 			bytes = true
 		}
 	}
@@ -716,7 +712,7 @@ func (g *gen) record(t *ctype) string {
 			fields = append(fields, "_ [0]uint64")
 		}
 		for i, f := range r.fields {
-			if f.bits >= 0 {
+			if f.bits >= 0 || zeroTail(r, i) {
 				continue
 			}
 			if bits && pos < f.off {
@@ -772,7 +768,7 @@ func (g *gen) record(t *ctype) string {
 		b.WriteString("}\n\n")
 		if g.o.debug {
 			for i, f := range r.fields {
-				if f.bits >= 0 {
+				if f.bits >= 0 || zeroTail(r, i) {
 					continue
 				}
 				fn := g.fieldName(f, i)
@@ -1014,8 +1010,8 @@ func sorted[V any](m map[string]V) []string {
 func naturalLayout(r *record) bool {
 	bits := hasBitField(r)
 	off, align := int64(0), int64(1)
-	for _, f := range r.fields {
-		if f.bits >= 0 {
+	for i, f := range r.fields {
+		if f.bits >= 0 || zeroTail(r, i) {
 			// In the bytes that the mirror has between its fields
 			// (record).
 			continue
@@ -1067,10 +1063,14 @@ func paddedLayout(t *ctype) bool {
 	over := r.align > 8
 	off := int64(0)
 	for i, f := range r.fields {
-		if f.packed || i == len(r.fields)-1 && f.t.sizeof() == 0 {
+		if f.packed {
 			return false
 		}
 		if f.bits >= 0 {
+			continue
+		}
+		if zeroTail(r, i) {
+			over = true // it may have aligned the others, whose padding is written
 			continue
 		}
 		a := min(f.t.unqual().alignofNatural(), 8)
@@ -1084,6 +1084,13 @@ func paddedLayout(t *ctype) bool {
 		off = f.off + f.t.sizeof()
 	}
 	return over && off <= r.size && r.size%8 == 0
+}
+
+// zeroTail reports whether the member i of r is its last and has no size:
+// an array of unknown length, or of none. Go's struct has no field for it
+// (it would pad one that is last): it is at its offset.
+func zeroTail(r *record, i int) bool {
+	return !r.union && i == len(r.fields)-1 && i > 0 && r.fields[i].bits < 0 && r.fields[i].t.sizeof() == 0
 }
 
 // hasBitField reports whether a member of r is a bit-field.

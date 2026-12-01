@@ -223,7 +223,7 @@ func (g *gen) tlv1(e expr, forAddr bool) lval {
 		}
 		if r := xt.rec; !r.bytes {
 			for i, f := range r.fields {
-				if f == e.f {
+				if f == e.f && !zeroTail(r, i) {
 					if strings.HasPrefix(base, "(*") && strings.HasSuffix(base, ")") && balanced(base[2:len(base)-1]) && isSimple(base[2:len(base)-1]) {
 						base = base[2 : len(base)-1] // p.f is (*p).f
 					}
@@ -1159,7 +1159,7 @@ func (g *gen) unionClones(x string, t *ctype) {
 			return
 		}
 		for i, f := range t.rec.fields {
-			if f.bits < 0 && hasUnionPtr(f.t) {
+			if f.bits < 0 && hasUnionPtr(f.t) && !zeroTail(t.rec, i) {
 				g.unionClones(x+"."+g.fieldName(f, i), f.t)
 			}
 		}
@@ -1226,7 +1226,7 @@ func (g *gen) tat(x string, t *ctype, off int64, ft *ctype) string {
 			}
 			found := false
 			for i, f := range t.rec.fields {
-				if f.bits < 0 && off >= f.off && off < f.off+max(f.t.sizeof(), 1) {
+				if f.bits < 0 && off >= f.off && off < f.off+max(f.t.sizeof(), 1) && !zeroTail(t.rec, i) {
 					x, off, t, found = x+"."+g.fieldName(f, i), off-f.off, f.t, true
 					break
 				}
@@ -1593,7 +1593,7 @@ func (g *gen) initLit(t *ctype, in *initializer) (string, bool) {
 				}
 				i = -1
 				for k, f := range n.t.rec.fields {
-					if f.bits < 0 && off >= f.off && off < f.off+max(f.t.sizeof(), 1) {
+					if f.bits < 0 && off >= f.off && off < f.off+max(f.t.sizeof(), 1) && !zeroTail(n.t.rec, k) {
 						i, kt, off = int64(k), f.t, off-f.off
 						break
 					}
