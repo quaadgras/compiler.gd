@@ -3582,13 +3582,20 @@ TEXT runtime·cchk17_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0x83, AX
 	CMPL	AX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xc383, AX
+	CMPL	AX, $0x8181
 pop:
 	POPQ	AX
 ret:
@@ -3603,13 +3610,20 @@ TEXT runtime·cchk17_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0x83, CX
 	CMPL	CX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xc383, CX
+	CMPL	CX, $0x8181
 pop:
 	POPQ	CX
 ret:
@@ -3624,13 +3638,20 @@ TEXT runtime·cchk17_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0x83, DX
 	CMPL	DX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xc383, DX
+	CMPL	DX, $0x8181
 pop:
 	POPQ	DX
 ret:
@@ -3645,13 +3666,20 @@ TEXT runtime·cchk17_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0x83, BX
 	CMPL	BX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xc383, BX
+	CMPL	BX, $0x8181
 pop:
 	POPQ	BX
 ret:
@@ -3666,13 +3694,20 @@ TEXT runtime·cchk17_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0x83, BP
 	CMPL	BP, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xc383, BP
+	CMPL	BP, $0x8181
 pop:
 	POPQ	BP
 ret:
@@ -3687,13 +3722,20 @@ TEXT runtime·cchk17_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0x83, SI
 	CMPL	SI, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xc383, SI
+	CMPL	SI, $0x8181
 pop:
 	POPQ	SI
 ret:
@@ -3708,13 +3750,20 @@ TEXT runtime·cchk17_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0x83, DI
 	CMPL	DI, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xc383, DI
+	CMPL	DI, $0x8181
 pop:
 	POPQ	DI
 ret:
@@ -3729,13 +3778,20 @@ TEXT runtime·cchk17_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0x83, R8
 	CMPL	R8, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xc383, R8
+	CMPL	R8, $0x8181
 pop:
 	POPQ	R8
 ret:
@@ -3750,13 +3806,20 @@ TEXT runtime·cchk17_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0x83, R9
 	CMPL	R9, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xc383, R9
+	CMPL	R9, $0x8181
 pop:
 	POPQ	R9
 ret:
@@ -3771,13 +3834,20 @@ TEXT runtime·cchk17_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0x83, R10
 	CMPL	R10, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xc383, R10
+	CMPL	R10, $0x8181
 pop:
 	POPQ	R10
 ret:
@@ -3792,13 +3862,20 @@ TEXT runtime·cchk17_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0x83, R11
 	CMPL	R11, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xc383, R11
+	CMPL	R11, $0x8181
 pop:
 	POPQ	R11
 ret:
@@ -3813,13 +3890,20 @@ TEXT runtime·cchk17_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0x83, R12
 	CMPL	R12, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xc383, R12
+	CMPL	R12, $0x8181
 pop:
 	POPQ	R12
 ret:
@@ -3834,13 +3918,20 @@ TEXT runtime·cchk17_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0x83, R13
 	CMPL	R13, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xc383, R13
+	CMPL	R13, $0x8181
 pop:
 	POPQ	R13
 ret:
@@ -3855,13 +3946,20 @@ TEXT runtime·cchk17_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0x83, R15
 	CMPL	R15, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xc383, R15
+	CMPL	R15, $0x8181
 pop:
 	POPQ	R15
 ret:
@@ -3876,13 +3974,20 @@ TEXT runtime·cchk18_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0x80, AX
 	CMPL	AX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xc080, AX
+	CMPL	AX, $0x8080
 pop:
 	POPQ	AX
 ret:
@@ -3897,13 +4002,20 @@ TEXT runtime·cchk18_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0x80, CX
 	CMPL	CX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xc080, CX
+	CMPL	CX, $0x8080
 pop:
 	POPQ	CX
 ret:
@@ -3918,13 +4030,20 @@ TEXT runtime·cchk18_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0x80, DX
 	CMPL	DX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xc080, DX
+	CMPL	DX, $0x8080
 pop:
 	POPQ	DX
 ret:
@@ -3939,13 +4058,20 @@ TEXT runtime·cchk18_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0x80, BX
 	CMPL	BX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xc080, BX
+	CMPL	BX, $0x8080
 pop:
 	POPQ	BX
 ret:
@@ -3960,13 +4086,20 @@ TEXT runtime·cchk18_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0x80, BP
 	CMPL	BP, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xc080, BP
+	CMPL	BP, $0x8080
 pop:
 	POPQ	BP
 ret:
@@ -3981,13 +4114,20 @@ TEXT runtime·cchk18_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0x80, SI
 	CMPL	SI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xc080, SI
+	CMPL	SI, $0x8080
 pop:
 	POPQ	SI
 ret:
@@ -4002,13 +4142,20 @@ TEXT runtime·cchk18_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0x80, DI
 	CMPL	DI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xc080, DI
+	CMPL	DI, $0x8080
 pop:
 	POPQ	DI
 ret:
@@ -4023,13 +4170,20 @@ TEXT runtime·cchk18_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0x80, R8
 	CMPL	R8, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xc080, R8
+	CMPL	R8, $0x8080
 pop:
 	POPQ	R8
 ret:
@@ -4044,13 +4198,20 @@ TEXT runtime·cchk18_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0x80, R9
 	CMPL	R9, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xc080, R9
+	CMPL	R9, $0x8080
 pop:
 	POPQ	R9
 ret:
@@ -4065,13 +4226,20 @@ TEXT runtime·cchk18_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0x80, R10
 	CMPL	R10, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xc080, R10
+	CMPL	R10, $0x8080
 pop:
 	POPQ	R10
 ret:
@@ -4086,13 +4254,20 @@ TEXT runtime·cchk18_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0x80, R11
 	CMPL	R11, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xc080, R11
+	CMPL	R11, $0x8080
 pop:
 	POPQ	R11
 ret:
@@ -4107,13 +4282,20 @@ TEXT runtime·cchk18_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0x80, R12
 	CMPL	R12, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xc080, R12
+	CMPL	R12, $0x8080
 pop:
 	POPQ	R12
 ret:
@@ -4128,13 +4310,20 @@ TEXT runtime·cchk18_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0x80, R13
 	CMPL	R13, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xc080, R13
+	CMPL	R13, $0x8080
 pop:
 	POPQ	R13
 ret:
@@ -4149,13 +4338,20 @@ TEXT runtime·cchk18_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0x80, R15
 	CMPL	R15, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xc080, R15
+	CMPL	R15, $0x8080
 pop:
 	POPQ	R15
 ret:
@@ -4170,13 +4366,20 @@ TEXT runtime·cchk19_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0xa2, AX
 	CMPL	AX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xe2a2, AX
+	CMPL	AX, $0x8080
 pop:
 	POPQ	AX
 ret:
@@ -4191,13 +4394,20 @@ TEXT runtime·cchk19_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0xa2, CX
 	CMPL	CX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xe2a2, CX
+	CMPL	CX, $0x8080
 pop:
 	POPQ	CX
 ret:
@@ -4212,13 +4422,20 @@ TEXT runtime·cchk19_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0xa2, DX
 	CMPL	DX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xe2a2, DX
+	CMPL	DX, $0x8080
 pop:
 	POPQ	DX
 ret:
@@ -4233,13 +4450,20 @@ TEXT runtime·cchk19_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0xa2, BX
 	CMPL	BX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xe2a2, BX
+	CMPL	BX, $0x8080
 pop:
 	POPQ	BX
 ret:
@@ -4254,13 +4478,20 @@ TEXT runtime·cchk19_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0xa2, BP
 	CMPL	BP, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xe2a2, BP
+	CMPL	BP, $0x8080
 pop:
 	POPQ	BP
 ret:
@@ -4275,13 +4506,20 @@ TEXT runtime·cchk19_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0xa2, SI
 	CMPL	SI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xe2a2, SI
+	CMPL	SI, $0x8080
 pop:
 	POPQ	SI
 ret:
@@ -4296,13 +4534,20 @@ TEXT runtime·cchk19_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0xa2, DI
 	CMPL	DI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xe2a2, DI
+	CMPL	DI, $0x8080
 pop:
 	POPQ	DI
 ret:
@@ -4317,13 +4562,20 @@ TEXT runtime·cchk19_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0xa2, R8
 	CMPL	R8, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xe2a2, R8
+	CMPL	R8, $0x8080
 pop:
 	POPQ	R8
 ret:
@@ -4338,13 +4590,20 @@ TEXT runtime·cchk19_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0xa2, R9
 	CMPL	R9, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xe2a2, R9
+	CMPL	R9, $0x8080
 pop:
 	POPQ	R9
 ret:
@@ -4359,13 +4618,20 @@ TEXT runtime·cchk19_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0xa2, R10
 	CMPL	R10, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xe2a2, R10
+	CMPL	R10, $0x8080
 pop:
 	POPQ	R10
 ret:
@@ -4380,13 +4646,20 @@ TEXT runtime·cchk19_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0xa2, R11
 	CMPL	R11, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xe2a2, R11
+	CMPL	R11, $0x8080
 pop:
 	POPQ	R11
 ret:
@@ -4401,13 +4674,20 @@ TEXT runtime·cchk19_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0xa2, R12
 	CMPL	R12, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xe2a2, R12
+	CMPL	R12, $0x8080
 pop:
 	POPQ	R12
 ret:
@@ -4422,13 +4702,20 @@ TEXT runtime·cchk19_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0xa2, R13
 	CMPL	R13, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xe2a2, R13
+	CMPL	R13, $0x8080
 pop:
 	POPQ	R13
 ret:
@@ -4443,13 +4730,20 @@ TEXT runtime·cchk19_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$1, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0xa2, R15
 	CMPL	R15, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xe2a2, R15
+	CMPL	R15, $0x8080
 pop:
 	POPQ	R15
 ret:
@@ -4464,13 +4758,20 @@ TEXT runtime·cchk20_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0x83, AX
 	CMPL	AX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xc383, AX
+	CMPL	AX, $0x8181
 pop:
 	POPQ	AX
 ret:
@@ -4485,13 +4786,20 @@ TEXT runtime·cchk20_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0x83, CX
 	CMPL	CX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xc383, CX
+	CMPL	CX, $0x8181
 pop:
 	POPQ	CX
 ret:
@@ -4506,13 +4814,20 @@ TEXT runtime·cchk20_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0x83, DX
 	CMPL	DX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xc383, DX
+	CMPL	DX, $0x8181
 pop:
 	POPQ	DX
 ret:
@@ -4527,13 +4842,20 @@ TEXT runtime·cchk20_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0x83, BX
 	CMPL	BX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xc383, BX
+	CMPL	BX, $0x8181
 pop:
 	POPQ	BX
 ret:
@@ -4548,13 +4870,20 @@ TEXT runtime·cchk20_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0x83, BP
 	CMPL	BP, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xc383, BP
+	CMPL	BP, $0x8181
 pop:
 	POPQ	BP
 ret:
@@ -4569,13 +4898,20 @@ TEXT runtime·cchk20_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0x83, SI
 	CMPL	SI, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xc383, SI
+	CMPL	SI, $0x8181
 pop:
 	POPQ	SI
 ret:
@@ -4590,13 +4926,20 @@ TEXT runtime·cchk20_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0x83, DI
 	CMPL	DI, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xc383, DI
+	CMPL	DI, $0x8181
 pop:
 	POPQ	DI
 ret:
@@ -4611,13 +4954,20 @@ TEXT runtime·cchk20_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0x83, R8
 	CMPL	R8, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xc383, R8
+	CMPL	R8, $0x8181
 pop:
 	POPQ	R8
 ret:
@@ -4632,13 +4982,20 @@ TEXT runtime·cchk20_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0x83, R9
 	CMPL	R9, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xc383, R9
+	CMPL	R9, $0x8181
 pop:
 	POPQ	R9
 ret:
@@ -4653,13 +5010,20 @@ TEXT runtime·cchk20_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0x83, R10
 	CMPL	R10, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xc383, R10
+	CMPL	R10, $0x8181
 pop:
 	POPQ	R10
 ret:
@@ -4674,13 +5038,20 @@ TEXT runtime·cchk20_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0x83, R11
 	CMPL	R11, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xc383, R11
+	CMPL	R11, $0x8181
 pop:
 	POPQ	R11
 ret:
@@ -4695,13 +5066,20 @@ TEXT runtime·cchk20_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0x83, R12
 	CMPL	R12, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xc383, R12
+	CMPL	R12, $0x8181
 pop:
 	POPQ	R12
 ret:
@@ -4716,13 +5094,20 @@ TEXT runtime·cchk20_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0x83, R13
 	CMPL	R13, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xc383, R13
+	CMPL	R13, $0x8181
 pop:
 	POPQ	R13
 ret:
@@ -4737,13 +5122,20 @@ TEXT runtime·cchk20_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0x83, R15
 	CMPL	R15, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xc383, R15
+	CMPL	R15, $0x8181
 pop:
 	POPQ	R15
 ret:
@@ -4758,13 +5150,20 @@ TEXT runtime·cchk21_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0x80, AX
 	CMPL	AX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xc080, AX
+	CMPL	AX, $0x8080
 pop:
 	POPQ	AX
 ret:
@@ -4779,13 +5178,20 @@ TEXT runtime·cchk21_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0x80, CX
 	CMPL	CX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xc080, CX
+	CMPL	CX, $0x8080
 pop:
 	POPQ	CX
 ret:
@@ -4800,13 +5206,20 @@ TEXT runtime·cchk21_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0x80, DX
 	CMPL	DX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xc080, DX
+	CMPL	DX, $0x8080
 pop:
 	POPQ	DX
 ret:
@@ -4821,13 +5234,20 @@ TEXT runtime·cchk21_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0x80, BX
 	CMPL	BX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xc080, BX
+	CMPL	BX, $0x8080
 pop:
 	POPQ	BX
 ret:
@@ -4842,13 +5262,20 @@ TEXT runtime·cchk21_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0x80, BP
 	CMPL	BP, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xc080, BP
+	CMPL	BP, $0x8080
 pop:
 	POPQ	BP
 ret:
@@ -4863,13 +5290,20 @@ TEXT runtime·cchk21_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0x80, SI
 	CMPL	SI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xc080, SI
+	CMPL	SI, $0x8080
 pop:
 	POPQ	SI
 ret:
@@ -4884,13 +5318,20 @@ TEXT runtime·cchk21_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0x80, DI
 	CMPL	DI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xc080, DI
+	CMPL	DI, $0x8080
 pop:
 	POPQ	DI
 ret:
@@ -4905,13 +5346,20 @@ TEXT runtime·cchk21_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0x80, R8
 	CMPL	R8, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xc080, R8
+	CMPL	R8, $0x8080
 pop:
 	POPQ	R8
 ret:
@@ -4926,13 +5374,20 @@ TEXT runtime·cchk21_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0x80, R9
 	CMPL	R9, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xc080, R9
+	CMPL	R9, $0x8080
 pop:
 	POPQ	R9
 ret:
@@ -4947,13 +5402,20 @@ TEXT runtime·cchk21_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0x80, R10
 	CMPL	R10, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xc080, R10
+	CMPL	R10, $0x8080
 pop:
 	POPQ	R10
 ret:
@@ -4968,13 +5430,20 @@ TEXT runtime·cchk21_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0x80, R11
 	CMPL	R11, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xc080, R11
+	CMPL	R11, $0x8080
 pop:
 	POPQ	R11
 ret:
@@ -4989,13 +5458,20 @@ TEXT runtime·cchk21_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0x80, R12
 	CMPL	R12, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xc080, R12
+	CMPL	R12, $0x8080
 pop:
 	POPQ	R12
 ret:
@@ -5010,13 +5486,20 @@ TEXT runtime·cchk21_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0x80, R13
 	CMPL	R13, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xc080, R13
+	CMPL	R13, $0x8080
 pop:
 	POPQ	R13
 ret:
@@ -5031,13 +5514,20 @@ TEXT runtime·cchk21_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0x80, R15
 	CMPL	R15, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xc080, R15
+	CMPL	R15, $0x8080
 pop:
 	POPQ	R15
 ret:
@@ -5052,13 +5542,20 @@ TEXT runtime·cchk22_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0xa2, AX
 	CMPL	AX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xe2a2, AX
+	CMPL	AX, $0x8080
 pop:
 	POPQ	AX
 ret:
@@ -5073,13 +5570,20 @@ TEXT runtime·cchk22_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0xa2, CX
 	CMPL	CX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xe2a2, CX
+	CMPL	CX, $0x8080
 pop:
 	POPQ	CX
 ret:
@@ -5094,13 +5598,20 @@ TEXT runtime·cchk22_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0xa2, DX
 	CMPL	DX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xe2a2, DX
+	CMPL	DX, $0x8080
 pop:
 	POPQ	DX
 ret:
@@ -5115,13 +5626,20 @@ TEXT runtime·cchk22_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0xa2, BX
 	CMPL	BX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xe2a2, BX
+	CMPL	BX, $0x8080
 pop:
 	POPQ	BX
 ret:
@@ -5136,13 +5654,20 @@ TEXT runtime·cchk22_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0xa2, BP
 	CMPL	BP, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xe2a2, BP
+	CMPL	BP, $0x8080
 pop:
 	POPQ	BP
 ret:
@@ -5157,13 +5682,20 @@ TEXT runtime·cchk22_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0xa2, SI
 	CMPL	SI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xe2a2, SI
+	CMPL	SI, $0x8080
 pop:
 	POPQ	SI
 ret:
@@ -5178,13 +5710,20 @@ TEXT runtime·cchk22_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0xa2, DI
 	CMPL	DI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xe2a2, DI
+	CMPL	DI, $0x8080
 pop:
 	POPQ	DI
 ret:
@@ -5199,13 +5738,20 @@ TEXT runtime·cchk22_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0xa2, R8
 	CMPL	R8, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xe2a2, R8
+	CMPL	R8, $0x8080
 pop:
 	POPQ	R8
 ret:
@@ -5220,13 +5766,20 @@ TEXT runtime·cchk22_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0xa2, R9
 	CMPL	R9, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xe2a2, R9
+	CMPL	R9, $0x8080
 pop:
 	POPQ	R9
 ret:
@@ -5241,13 +5794,20 @@ TEXT runtime·cchk22_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0xa2, R10
 	CMPL	R10, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xe2a2, R10
+	CMPL	R10, $0x8080
 pop:
 	POPQ	R10
 ret:
@@ -5262,13 +5822,20 @@ TEXT runtime·cchk22_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0xa2, R11
 	CMPL	R11, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xe2a2, R11
+	CMPL	R11, $0x8080
 pop:
 	POPQ	R11
 ret:
@@ -5283,13 +5850,20 @@ TEXT runtime·cchk22_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0xa2, R12
 	CMPL	R12, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xe2a2, R12
+	CMPL	R12, $0x8080
 pop:
 	POPQ	R12
 ret:
@@ -5304,13 +5878,20 @@ TEXT runtime·cchk22_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0xa2, R13
 	CMPL	R13, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xe2a2, R13
+	CMPL	R13, $0x8080
 pop:
 	POPQ	R13
 ret:
@@ -5325,13 +5906,20 @@ TEXT runtime·cchk22_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$2, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0xa2, R15
 	CMPL	R15, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xe2a2, R15
+	CMPL	R15, $0x8080
 pop:
 	POPQ	R15
 ret:
@@ -5346,13 +5934,20 @@ TEXT runtime·cchk23_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0x83, AX
 	CMPL	AX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xc383, AX
+	CMPL	AX, $0x8181
 pop:
 	POPQ	AX
 ret:
@@ -5367,13 +5962,20 @@ TEXT runtime·cchk23_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0x83, CX
 	CMPL	CX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xc383, CX
+	CMPL	CX, $0x8181
 pop:
 	POPQ	CX
 ret:
@@ -5388,13 +5990,20 @@ TEXT runtime·cchk23_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0x83, DX
 	CMPL	DX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xc383, DX
+	CMPL	DX, $0x8181
 pop:
 	POPQ	DX
 ret:
@@ -5409,13 +6018,20 @@ TEXT runtime·cchk23_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0x83, BX
 	CMPL	BX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xc383, BX
+	CMPL	BX, $0x8181
 pop:
 	POPQ	BX
 ret:
@@ -5430,13 +6046,20 @@ TEXT runtime·cchk23_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0x83, BP
 	CMPL	BP, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xc383, BP
+	CMPL	BP, $0x8181
 pop:
 	POPQ	BP
 ret:
@@ -5451,13 +6074,20 @@ TEXT runtime·cchk23_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0x83, SI
 	CMPL	SI, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xc383, SI
+	CMPL	SI, $0x8181
 pop:
 	POPQ	SI
 ret:
@@ -5472,13 +6102,20 @@ TEXT runtime·cchk23_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0x83, DI
 	CMPL	DI, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xc383, DI
+	CMPL	DI, $0x8181
 pop:
 	POPQ	DI
 ret:
@@ -5493,13 +6130,20 @@ TEXT runtime·cchk23_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0x83, R8
 	CMPL	R8, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xc383, R8
+	CMPL	R8, $0x8181
 pop:
 	POPQ	R8
 ret:
@@ -5514,13 +6158,20 @@ TEXT runtime·cchk23_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0x83, R9
 	CMPL	R9, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xc383, R9
+	CMPL	R9, $0x8181
 pop:
 	POPQ	R9
 ret:
@@ -5535,13 +6186,20 @@ TEXT runtime·cchk23_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0x83, R10
 	CMPL	R10, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xc383, R10
+	CMPL	R10, $0x8181
 pop:
 	POPQ	R10
 ret:
@@ -5556,13 +6214,20 @@ TEXT runtime·cchk23_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0x83, R11
 	CMPL	R11, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xc383, R11
+	CMPL	R11, $0x8181
 pop:
 	POPQ	R11
 ret:
@@ -5577,13 +6242,20 @@ TEXT runtime·cchk23_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0x83, R12
 	CMPL	R12, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xc383, R12
+	CMPL	R12, $0x8181
 pop:
 	POPQ	R12
 ret:
@@ -5598,13 +6270,20 @@ TEXT runtime·cchk23_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0x83, R13
 	CMPL	R13, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xc383, R13
+	CMPL	R13, $0x8181
 pop:
 	POPQ	R13
 ret:
@@ -5619,13 +6298,20 @@ TEXT runtime·cchk23_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0x83, R15
 	CMPL	R15, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xc383, R15
+	CMPL	R15, $0x8181
 pop:
 	POPQ	R15
 ret:
@@ -5640,13 +6326,20 @@ TEXT runtime·cchk24_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0x80, AX
 	CMPL	AX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xc080, AX
+	CMPL	AX, $0x8080
 pop:
 	POPQ	AX
 ret:
@@ -5661,13 +6354,20 @@ TEXT runtime·cchk24_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0x80, CX
 	CMPL	CX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xc080, CX
+	CMPL	CX, $0x8080
 pop:
 	POPQ	CX
 ret:
@@ -5682,13 +6382,20 @@ TEXT runtime·cchk24_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0x80, DX
 	CMPL	DX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xc080, DX
+	CMPL	DX, $0x8080
 pop:
 	POPQ	DX
 ret:
@@ -5703,13 +6410,20 @@ TEXT runtime·cchk24_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0x80, BX
 	CMPL	BX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xc080, BX
+	CMPL	BX, $0x8080
 pop:
 	POPQ	BX
 ret:
@@ -5724,13 +6438,20 @@ TEXT runtime·cchk24_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0x80, BP
 	CMPL	BP, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xc080, BP
+	CMPL	BP, $0x8080
 pop:
 	POPQ	BP
 ret:
@@ -5745,13 +6466,20 @@ TEXT runtime·cchk24_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0x80, SI
 	CMPL	SI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xc080, SI
+	CMPL	SI, $0x8080
 pop:
 	POPQ	SI
 ret:
@@ -5766,13 +6494,20 @@ TEXT runtime·cchk24_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0x80, DI
 	CMPL	DI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xc080, DI
+	CMPL	DI, $0x8080
 pop:
 	POPQ	DI
 ret:
@@ -5787,13 +6522,20 @@ TEXT runtime·cchk24_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0x80, R8
 	CMPL	R8, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xc080, R8
+	CMPL	R8, $0x8080
 pop:
 	POPQ	R8
 ret:
@@ -5808,13 +6550,20 @@ TEXT runtime·cchk24_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0x80, R9
 	CMPL	R9, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xc080, R9
+	CMPL	R9, $0x8080
 pop:
 	POPQ	R9
 ret:
@@ -5829,13 +6578,20 @@ TEXT runtime·cchk24_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0x80, R10
 	CMPL	R10, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xc080, R10
+	CMPL	R10, $0x8080
 pop:
 	POPQ	R10
 ret:
@@ -5850,13 +6606,20 @@ TEXT runtime·cchk24_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0x80, R11
 	CMPL	R11, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xc080, R11
+	CMPL	R11, $0x8080
 pop:
 	POPQ	R11
 ret:
@@ -5871,13 +6634,20 @@ TEXT runtime·cchk24_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0x80, R12
 	CMPL	R12, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xc080, R12
+	CMPL	R12, $0x8080
 pop:
 	POPQ	R12
 ret:
@@ -5892,13 +6662,20 @@ TEXT runtime·cchk24_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0x80, R13
 	CMPL	R13, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xc080, R13
+	CMPL	R13, $0x8080
 pop:
 	POPQ	R13
 ret:
@@ -5913,13 +6690,20 @@ TEXT runtime·cchk24_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0x80, R15
 	CMPL	R15, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xc080, R15
+	CMPL	R15, $0x8080
 pop:
 	POPQ	R15
 ret:
@@ -5934,13 +6718,20 @@ TEXT runtime·cchk25_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0xa2, AX
 	CMPL	AX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xe2a2, AX
+	CMPL	AX, $0x8080
 pop:
 	POPQ	AX
 ret:
@@ -5955,13 +6746,20 @@ TEXT runtime·cchk25_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0xa2, CX
 	CMPL	CX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xe2a2, CX
+	CMPL	CX, $0x8080
 pop:
 	POPQ	CX
 ret:
@@ -5976,13 +6774,20 @@ TEXT runtime·cchk25_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0xa2, DX
 	CMPL	DX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xe2a2, DX
+	CMPL	DX, $0x8080
 pop:
 	POPQ	DX
 ret:
@@ -5997,13 +6802,20 @@ TEXT runtime·cchk25_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0xa2, BX
 	CMPL	BX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xe2a2, BX
+	CMPL	BX, $0x8080
 pop:
 	POPQ	BX
 ret:
@@ -6018,13 +6830,20 @@ TEXT runtime·cchk25_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0xa2, BP
 	CMPL	BP, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xe2a2, BP
+	CMPL	BP, $0x8080
 pop:
 	POPQ	BP
 ret:
@@ -6039,13 +6858,20 @@ TEXT runtime·cchk25_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0xa2, SI
 	CMPL	SI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xe2a2, SI
+	CMPL	SI, $0x8080
 pop:
 	POPQ	SI
 ret:
@@ -6060,13 +6886,20 @@ TEXT runtime·cchk25_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0xa2, DI
 	CMPL	DI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xe2a2, DI
+	CMPL	DI, $0x8080
 pop:
 	POPQ	DI
 ret:
@@ -6081,13 +6914,20 @@ TEXT runtime·cchk25_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0xa2, R8
 	CMPL	R8, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xe2a2, R8
+	CMPL	R8, $0x8080
 pop:
 	POPQ	R8
 ret:
@@ -6102,13 +6942,20 @@ TEXT runtime·cchk25_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0xa2, R9
 	CMPL	R9, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xe2a2, R9
+	CMPL	R9, $0x8080
 pop:
 	POPQ	R9
 ret:
@@ -6123,13 +6970,20 @@ TEXT runtime·cchk25_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0xa2, R10
 	CMPL	R10, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xe2a2, R10
+	CMPL	R10, $0x8080
 pop:
 	POPQ	R10
 ret:
@@ -6144,13 +6998,20 @@ TEXT runtime·cchk25_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0xa2, R11
 	CMPL	R11, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xe2a2, R11
+	CMPL	R11, $0x8080
 pop:
 	POPQ	R11
 ret:
@@ -6165,13 +7026,20 @@ TEXT runtime·cchk25_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0xa2, R12
 	CMPL	R12, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xe2a2, R12
+	CMPL	R12, $0x8080
 pop:
 	POPQ	R12
 ret:
@@ -6186,13 +7054,20 @@ TEXT runtime·cchk25_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0xa2, R13
 	CMPL	R13, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xe2a2, R13
+	CMPL	R13, $0x8080
 pop:
 	POPQ	R13
 ret:
@@ -6207,13 +7082,20 @@ TEXT runtime·cchk25_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$3, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0xa2, R15
 	CMPL	R15, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xe2a2, R15
+	CMPL	R15, $0x8080
 pop:
 	POPQ	R15
 ret:
@@ -6228,13 +7110,20 @@ TEXT runtime·cchk26_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0x83, AX
 	CMPL	AX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xc383, AX
+	CMPL	AX, $0x8181
 pop:
 	POPQ	AX
 ret:
@@ -6249,13 +7138,20 @@ TEXT runtime·cchk26_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0x83, CX
 	CMPL	CX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xc383, CX
+	CMPL	CX, $0x8181
 pop:
 	POPQ	CX
 ret:
@@ -6270,13 +7166,20 @@ TEXT runtime·cchk26_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0x83, DX
 	CMPL	DX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xc383, DX
+	CMPL	DX, $0x8181
 pop:
 	POPQ	DX
 ret:
@@ -6291,13 +7194,20 @@ TEXT runtime·cchk26_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0x83, BX
 	CMPL	BX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xc383, BX
+	CMPL	BX, $0x8181
 pop:
 	POPQ	BX
 ret:
@@ -6312,13 +7222,20 @@ TEXT runtime·cchk26_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0x83, BP
 	CMPL	BP, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xc383, BP
+	CMPL	BP, $0x8181
 pop:
 	POPQ	BP
 ret:
@@ -6333,13 +7250,20 @@ TEXT runtime·cchk26_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0x83, SI
 	CMPL	SI, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xc383, SI
+	CMPL	SI, $0x8181
 pop:
 	POPQ	SI
 ret:
@@ -6354,13 +7278,20 @@ TEXT runtime·cchk26_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0x83, DI
 	CMPL	DI, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xc383, DI
+	CMPL	DI, $0x8181
 pop:
 	POPQ	DI
 ret:
@@ -6375,13 +7306,20 @@ TEXT runtime·cchk26_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0x83, R8
 	CMPL	R8, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xc383, R8
+	CMPL	R8, $0x8181
 pop:
 	POPQ	R8
 ret:
@@ -6396,13 +7334,20 @@ TEXT runtime·cchk26_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0x83, R9
 	CMPL	R9, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xc383, R9
+	CMPL	R9, $0x8181
 pop:
 	POPQ	R9
 ret:
@@ -6417,13 +7362,20 @@ TEXT runtime·cchk26_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0x83, R10
 	CMPL	R10, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xc383, R10
+	CMPL	R10, $0x8181
 pop:
 	POPQ	R10
 ret:
@@ -6438,13 +7390,20 @@ TEXT runtime·cchk26_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0x83, R11
 	CMPL	R11, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xc383, R11
+	CMPL	R11, $0x8181
 pop:
 	POPQ	R11
 ret:
@@ -6459,13 +7418,20 @@ TEXT runtime·cchk26_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0x83, R12
 	CMPL	R12, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xc383, R12
+	CMPL	R12, $0x8181
 pop:
 	POPQ	R12
 ret:
@@ -6480,13 +7446,20 @@ TEXT runtime·cchk26_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0x83, R13
 	CMPL	R13, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xc383, R13
+	CMPL	R13, $0x8181
 pop:
 	POPQ	R13
 ret:
@@ -6501,13 +7474,20 @@ TEXT runtime·cchk26_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0x83, R15
 	CMPL	R15, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xc383, R15
+	CMPL	R15, $0x8181
 pop:
 	POPQ	R15
 ret:
@@ -6522,13 +7502,20 @@ TEXT runtime·cchk27_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0x80, AX
 	CMPL	AX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xc080, AX
+	CMPL	AX, $0x8080
 pop:
 	POPQ	AX
 ret:
@@ -6543,13 +7530,20 @@ TEXT runtime·cchk27_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0x80, CX
 	CMPL	CX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xc080, CX
+	CMPL	CX, $0x8080
 pop:
 	POPQ	CX
 ret:
@@ -6564,13 +7558,20 @@ TEXT runtime·cchk27_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0x80, DX
 	CMPL	DX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xc080, DX
+	CMPL	DX, $0x8080
 pop:
 	POPQ	DX
 ret:
@@ -6585,13 +7586,20 @@ TEXT runtime·cchk27_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0x80, BX
 	CMPL	BX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xc080, BX
+	CMPL	BX, $0x8080
 pop:
 	POPQ	BX
 ret:
@@ -6606,13 +7614,20 @@ TEXT runtime·cchk27_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0x80, BP
 	CMPL	BP, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xc080, BP
+	CMPL	BP, $0x8080
 pop:
 	POPQ	BP
 ret:
@@ -6627,13 +7642,20 @@ TEXT runtime·cchk27_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0x80, SI
 	CMPL	SI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xc080, SI
+	CMPL	SI, $0x8080
 pop:
 	POPQ	SI
 ret:
@@ -6648,13 +7670,20 @@ TEXT runtime·cchk27_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0x80, DI
 	CMPL	DI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xc080, DI
+	CMPL	DI, $0x8080
 pop:
 	POPQ	DI
 ret:
@@ -6669,13 +7698,20 @@ TEXT runtime·cchk27_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0x80, R8
 	CMPL	R8, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xc080, R8
+	CMPL	R8, $0x8080
 pop:
 	POPQ	R8
 ret:
@@ -6690,13 +7726,20 @@ TEXT runtime·cchk27_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0x80, R9
 	CMPL	R9, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xc080, R9
+	CMPL	R9, $0x8080
 pop:
 	POPQ	R9
 ret:
@@ -6711,13 +7754,20 @@ TEXT runtime·cchk27_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0x80, R10
 	CMPL	R10, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xc080, R10
+	CMPL	R10, $0x8080
 pop:
 	POPQ	R10
 ret:
@@ -6732,13 +7782,20 @@ TEXT runtime·cchk27_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0x80, R11
 	CMPL	R11, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xc080, R11
+	CMPL	R11, $0x8080
 pop:
 	POPQ	R11
 ret:
@@ -6753,13 +7810,20 @@ TEXT runtime·cchk27_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0x80, R12
 	CMPL	R12, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xc080, R12
+	CMPL	R12, $0x8080
 pop:
 	POPQ	R12
 ret:
@@ -6774,13 +7838,20 @@ TEXT runtime·cchk27_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0x80, R13
 	CMPL	R13, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xc080, R13
+	CMPL	R13, $0x8080
 pop:
 	POPQ	R13
 ret:
@@ -6795,13 +7866,20 @@ TEXT runtime·cchk27_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0x80, R15
 	CMPL	R15, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xc080, R15
+	CMPL	R15, $0x8080
 pop:
 	POPQ	R15
 ret:
@@ -6816,13 +7894,20 @@ TEXT runtime·cchk28_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0xa2, AX
 	CMPL	AX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xe2a2, AX
+	CMPL	AX, $0x8080
 pop:
 	POPQ	AX
 ret:
@@ -6837,13 +7922,20 @@ TEXT runtime·cchk28_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0xa2, CX
 	CMPL	CX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xe2a2, CX
+	CMPL	CX, $0x8080
 pop:
 	POPQ	CX
 ret:
@@ -6858,13 +7950,20 @@ TEXT runtime·cchk28_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0xa2, DX
 	CMPL	DX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xe2a2, DX
+	CMPL	DX, $0x8080
 pop:
 	POPQ	DX
 ret:
@@ -6879,13 +7978,20 @@ TEXT runtime·cchk28_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0xa2, BX
 	CMPL	BX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xe2a2, BX
+	CMPL	BX, $0x8080
 pop:
 	POPQ	BX
 ret:
@@ -6900,13 +8006,20 @@ TEXT runtime·cchk28_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0xa2, BP
 	CMPL	BP, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xe2a2, BP
+	CMPL	BP, $0x8080
 pop:
 	POPQ	BP
 ret:
@@ -6921,13 +8034,20 @@ TEXT runtime·cchk28_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0xa2, SI
 	CMPL	SI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xe2a2, SI
+	CMPL	SI, $0x8080
 pop:
 	POPQ	SI
 ret:
@@ -6942,13 +8062,20 @@ TEXT runtime·cchk28_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0xa2, DI
 	CMPL	DI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xe2a2, DI
+	CMPL	DI, $0x8080
 pop:
 	POPQ	DI
 ret:
@@ -6963,13 +8090,20 @@ TEXT runtime·cchk28_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0xa2, R8
 	CMPL	R8, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xe2a2, R8
+	CMPL	R8, $0x8080
 pop:
 	POPQ	R8
 ret:
@@ -6984,13 +8118,20 @@ TEXT runtime·cchk28_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0xa2, R9
 	CMPL	R9, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xe2a2, R9
+	CMPL	R9, $0x8080
 pop:
 	POPQ	R9
 ret:
@@ -7005,13 +8146,20 @@ TEXT runtime·cchk28_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0xa2, R10
 	CMPL	R10, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xe2a2, R10
+	CMPL	R10, $0x8080
 pop:
 	POPQ	R10
 ret:
@@ -7026,13 +8174,20 @@ TEXT runtime·cchk28_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0xa2, R11
 	CMPL	R11, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xe2a2, R11
+	CMPL	R11, $0x8080
 pop:
 	POPQ	R11
 ret:
@@ -7047,13 +8202,20 @@ TEXT runtime·cchk28_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0xa2, R12
 	CMPL	R12, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xe2a2, R12
+	CMPL	R12, $0x8080
 pop:
 	POPQ	R12
 ret:
@@ -7068,13 +8230,20 @@ TEXT runtime·cchk28_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0xa2, R13
 	CMPL	R13, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xe2a2, R13
+	CMPL	R13, $0x8080
 pop:
 	POPQ	R13
 ret:
@@ -7089,13 +8258,20 @@ TEXT runtime·cchk28_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$4, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0xa2, R15
 	CMPL	R15, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xe2a2, R15
+	CMPL	R15, $0x8080
 pop:
 	POPQ	R15
 ret:
@@ -7110,13 +8286,20 @@ TEXT runtime·cchk29_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0x83, AX
 	CMPL	AX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xc383, AX
+	CMPL	AX, $0x8181
 pop:
 	POPQ	AX
 ret:
@@ -7131,13 +8314,20 @@ TEXT runtime·cchk29_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0x83, CX
 	CMPL	CX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xc383, CX
+	CMPL	CX, $0x8181
 pop:
 	POPQ	CX
 ret:
@@ -7152,13 +8342,20 @@ TEXT runtime·cchk29_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0x83, DX
 	CMPL	DX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xc383, DX
+	CMPL	DX, $0x8181
 pop:
 	POPQ	DX
 ret:
@@ -7173,13 +8370,20 @@ TEXT runtime·cchk29_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0x83, BX
 	CMPL	BX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xc383, BX
+	CMPL	BX, $0x8181
 pop:
 	POPQ	BX
 ret:
@@ -7194,13 +8398,20 @@ TEXT runtime·cchk29_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0x83, BP
 	CMPL	BP, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xc383, BP
+	CMPL	BP, $0x8181
 pop:
 	POPQ	BP
 ret:
@@ -7215,13 +8426,20 @@ TEXT runtime·cchk29_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0x83, SI
 	CMPL	SI, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xc383, SI
+	CMPL	SI, $0x8181
 pop:
 	POPQ	SI
 ret:
@@ -7236,13 +8454,20 @@ TEXT runtime·cchk29_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0x83, DI
 	CMPL	DI, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xc383, DI
+	CMPL	DI, $0x8181
 pop:
 	POPQ	DI
 ret:
@@ -7257,13 +8482,20 @@ TEXT runtime·cchk29_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0x83, R8
 	CMPL	R8, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xc383, R8
+	CMPL	R8, $0x8181
 pop:
 	POPQ	R8
 ret:
@@ -7278,13 +8510,20 @@ TEXT runtime·cchk29_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0x83, R9
 	CMPL	R9, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xc383, R9
+	CMPL	R9, $0x8181
 pop:
 	POPQ	R9
 ret:
@@ -7299,13 +8538,20 @@ TEXT runtime·cchk29_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0x83, R10
 	CMPL	R10, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xc383, R10
+	CMPL	R10, $0x8181
 pop:
 	POPQ	R10
 ret:
@@ -7320,13 +8566,20 @@ TEXT runtime·cchk29_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0x83, R11
 	CMPL	R11, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xc383, R11
+	CMPL	R11, $0x8181
 pop:
 	POPQ	R11
 ret:
@@ -7341,13 +8594,20 @@ TEXT runtime·cchk29_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0x83, R12
 	CMPL	R12, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xc383, R12
+	CMPL	R12, $0x8181
 pop:
 	POPQ	R12
 ret:
@@ -7362,13 +8622,20 @@ TEXT runtime·cchk29_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0x83, R13
 	CMPL	R13, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xc383, R13
+	CMPL	R13, $0x8181
 pop:
 	POPQ	R13
 ret:
@@ -7383,13 +8650,20 @@ TEXT runtime·cchk29_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0x83, R15
 	CMPL	R15, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xc383, R15
+	CMPL	R15, $0x8181
 pop:
 	POPQ	R15
 ret:
@@ -7404,13 +8678,20 @@ TEXT runtime·cchk30_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0x80, AX
 	CMPL	AX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xc080, AX
+	CMPL	AX, $0x8080
 pop:
 	POPQ	AX
 ret:
@@ -7425,13 +8706,20 @@ TEXT runtime·cchk30_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0x80, CX
 	CMPL	CX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xc080, CX
+	CMPL	CX, $0x8080
 pop:
 	POPQ	CX
 ret:
@@ -7446,13 +8734,20 @@ TEXT runtime·cchk30_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0x80, DX
 	CMPL	DX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xc080, DX
+	CMPL	DX, $0x8080
 pop:
 	POPQ	DX
 ret:
@@ -7467,13 +8762,20 @@ TEXT runtime·cchk30_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0x80, BX
 	CMPL	BX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xc080, BX
+	CMPL	BX, $0x8080
 pop:
 	POPQ	BX
 ret:
@@ -7488,13 +8790,20 @@ TEXT runtime·cchk30_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0x80, BP
 	CMPL	BP, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xc080, BP
+	CMPL	BP, $0x8080
 pop:
 	POPQ	BP
 ret:
@@ -7509,13 +8818,20 @@ TEXT runtime·cchk30_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0x80, SI
 	CMPL	SI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xc080, SI
+	CMPL	SI, $0x8080
 pop:
 	POPQ	SI
 ret:
@@ -7530,13 +8846,20 @@ TEXT runtime·cchk30_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0x80, DI
 	CMPL	DI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xc080, DI
+	CMPL	DI, $0x8080
 pop:
 	POPQ	DI
 ret:
@@ -7551,13 +8874,20 @@ TEXT runtime·cchk30_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0x80, R8
 	CMPL	R8, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xc080, R8
+	CMPL	R8, $0x8080
 pop:
 	POPQ	R8
 ret:
@@ -7572,13 +8902,20 @@ TEXT runtime·cchk30_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0x80, R9
 	CMPL	R9, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xc080, R9
+	CMPL	R9, $0x8080
 pop:
 	POPQ	R9
 ret:
@@ -7593,13 +8930,20 @@ TEXT runtime·cchk30_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0x80, R10
 	CMPL	R10, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xc080, R10
+	CMPL	R10, $0x8080
 pop:
 	POPQ	R10
 ret:
@@ -7614,13 +8958,20 @@ TEXT runtime·cchk30_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0x80, R11
 	CMPL	R11, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xc080, R11
+	CMPL	R11, $0x8080
 pop:
 	POPQ	R11
 ret:
@@ -7635,13 +8986,20 @@ TEXT runtime·cchk30_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0x80, R12
 	CMPL	R12, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xc080, R12
+	CMPL	R12, $0x8080
 pop:
 	POPQ	R12
 ret:
@@ -7656,13 +9014,20 @@ TEXT runtime·cchk30_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0x80, R13
 	CMPL	R13, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xc080, R13
+	CMPL	R13, $0x8080
 pop:
 	POPQ	R13
 ret:
@@ -7677,13 +9042,20 @@ TEXT runtime·cchk30_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0x80, R15
 	CMPL	R15, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xc080, R15
+	CMPL	R15, $0x8080
 pop:
 	POPQ	R15
 ret:
@@ -7698,13 +9070,20 @@ TEXT runtime·cchk31_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0xa2, AX
 	CMPL	AX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xe2a2, AX
+	CMPL	AX, $0x8080
 pop:
 	POPQ	AX
 ret:
@@ -7719,13 +9098,20 @@ TEXT runtime·cchk31_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0xa2, CX
 	CMPL	CX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xe2a2, CX
+	CMPL	CX, $0x8080
 pop:
 	POPQ	CX
 ret:
@@ -7740,13 +9126,20 @@ TEXT runtime·cchk31_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0xa2, DX
 	CMPL	DX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xe2a2, DX
+	CMPL	DX, $0x8080
 pop:
 	POPQ	DX
 ret:
@@ -7761,13 +9154,20 @@ TEXT runtime·cchk31_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0xa2, BX
 	CMPL	BX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xe2a2, BX
+	CMPL	BX, $0x8080
 pop:
 	POPQ	BX
 ret:
@@ -7782,13 +9182,20 @@ TEXT runtime·cchk31_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0xa2, BP
 	CMPL	BP, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xe2a2, BP
+	CMPL	BP, $0x8080
 pop:
 	POPQ	BP
 ret:
@@ -7803,13 +9210,20 @@ TEXT runtime·cchk31_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0xa2, SI
 	CMPL	SI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xe2a2, SI
+	CMPL	SI, $0x8080
 pop:
 	POPQ	SI
 ret:
@@ -7824,13 +9238,20 @@ TEXT runtime·cchk31_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0xa2, DI
 	CMPL	DI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xe2a2, DI
+	CMPL	DI, $0x8080
 pop:
 	POPQ	DI
 ret:
@@ -7845,13 +9266,20 @@ TEXT runtime·cchk31_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0xa2, R8
 	CMPL	R8, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xe2a2, R8
+	CMPL	R8, $0x8080
 pop:
 	POPQ	R8
 ret:
@@ -7866,13 +9294,20 @@ TEXT runtime·cchk31_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0xa2, R9
 	CMPL	R9, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xe2a2, R9
+	CMPL	R9, $0x8080
 pop:
 	POPQ	R9
 ret:
@@ -7887,13 +9322,20 @@ TEXT runtime·cchk31_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0xa2, R10
 	CMPL	R10, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xe2a2, R10
+	CMPL	R10, $0x8080
 pop:
 	POPQ	R10
 ret:
@@ -7908,13 +9350,20 @@ TEXT runtime·cchk31_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0xa2, R11
 	CMPL	R11, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xe2a2, R11
+	CMPL	R11, $0x8080
 pop:
 	POPQ	R11
 ret:
@@ -7929,13 +9378,20 @@ TEXT runtime·cchk31_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0xa2, R12
 	CMPL	R12, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xe2a2, R12
+	CMPL	R12, $0x8080
 pop:
 	POPQ	R12
 ret:
@@ -7950,13 +9406,20 @@ TEXT runtime·cchk31_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0xa2, R13
 	CMPL	R13, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xe2a2, R13
+	CMPL	R13, $0x8080
 pop:
 	POPQ	R13
 ret:
@@ -7971,13 +9434,20 @@ TEXT runtime·cchk31_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$5, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0xa2, R15
 	CMPL	R15, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xe2a2, R15
+	CMPL	R15, $0x8080
 pop:
 	POPQ	R15
 ret:
@@ -7992,13 +9462,20 @@ TEXT runtime·cchk32_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0x83, AX
 	CMPL	AX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xc383, AX
+	CMPL	AX, $0x8181
 pop:
 	POPQ	AX
 ret:
@@ -8013,13 +9490,20 @@ TEXT runtime·cchk32_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0x83, CX
 	CMPL	CX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xc383, CX
+	CMPL	CX, $0x8181
 pop:
 	POPQ	CX
 ret:
@@ -8034,13 +9518,20 @@ TEXT runtime·cchk32_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0x83, DX
 	CMPL	DX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xc383, DX
+	CMPL	DX, $0x8181
 pop:
 	POPQ	DX
 ret:
@@ -8055,13 +9546,20 @@ TEXT runtime·cchk32_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0x83, BX
 	CMPL	BX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xc383, BX
+	CMPL	BX, $0x8181
 pop:
 	POPQ	BX
 ret:
@@ -8076,13 +9574,20 @@ TEXT runtime·cchk32_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0x83, BP
 	CMPL	BP, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xc383, BP
+	CMPL	BP, $0x8181
 pop:
 	POPQ	BP
 ret:
@@ -8097,13 +9602,20 @@ TEXT runtime·cchk32_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0x83, SI
 	CMPL	SI, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xc383, SI
+	CMPL	SI, $0x8181
 pop:
 	POPQ	SI
 ret:
@@ -8118,13 +9630,20 @@ TEXT runtime·cchk32_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0x83, DI
 	CMPL	DI, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xc383, DI
+	CMPL	DI, $0x8181
 pop:
 	POPQ	DI
 ret:
@@ -8139,13 +9658,20 @@ TEXT runtime·cchk32_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0x83, R8
 	CMPL	R8, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xc383, R8
+	CMPL	R8, $0x8181
 pop:
 	POPQ	R8
 ret:
@@ -8160,13 +9686,20 @@ TEXT runtime·cchk32_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0x83, R9
 	CMPL	R9, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xc383, R9
+	CMPL	R9, $0x8181
 pop:
 	POPQ	R9
 ret:
@@ -8181,13 +9714,20 @@ TEXT runtime·cchk32_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0x83, R10
 	CMPL	R10, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xc383, R10
+	CMPL	R10, $0x8181
 pop:
 	POPQ	R10
 ret:
@@ -8202,13 +9742,20 @@ TEXT runtime·cchk32_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0x83, R11
 	CMPL	R11, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xc383, R11
+	CMPL	R11, $0x8181
 pop:
 	POPQ	R11
 ret:
@@ -8223,13 +9770,20 @@ TEXT runtime·cchk32_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0x83, R12
 	CMPL	R12, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xc383, R12
+	CMPL	R12, $0x8181
 pop:
 	POPQ	R12
 ret:
@@ -8244,13 +9798,20 @@ TEXT runtime·cchk32_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0x83, R13
 	CMPL	R13, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xc383, R13
+	CMPL	R13, $0x8181
 pop:
 	POPQ	R13
 ret:
@@ -8265,13 +9826,20 @@ TEXT runtime·cchk32_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0x83, R15
 	CMPL	R15, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xc383, R15
+	CMPL	R15, $0x8181
 pop:
 	POPQ	R15
 ret:
@@ -8286,13 +9854,20 @@ TEXT runtime·cchk33_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0x80, AX
 	CMPL	AX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xc080, AX
+	CMPL	AX, $0x8080
 pop:
 	POPQ	AX
 ret:
@@ -8307,13 +9882,20 @@ TEXT runtime·cchk33_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0x80, CX
 	CMPL	CX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xc080, CX
+	CMPL	CX, $0x8080
 pop:
 	POPQ	CX
 ret:
@@ -8328,13 +9910,20 @@ TEXT runtime·cchk33_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0x80, DX
 	CMPL	DX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xc080, DX
+	CMPL	DX, $0x8080
 pop:
 	POPQ	DX
 ret:
@@ -8349,13 +9938,20 @@ TEXT runtime·cchk33_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0x80, BX
 	CMPL	BX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xc080, BX
+	CMPL	BX, $0x8080
 pop:
 	POPQ	BX
 ret:
@@ -8370,13 +9966,20 @@ TEXT runtime·cchk33_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0x80, BP
 	CMPL	BP, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xc080, BP
+	CMPL	BP, $0x8080
 pop:
 	POPQ	BP
 ret:
@@ -8391,13 +9994,20 @@ TEXT runtime·cchk33_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0x80, SI
 	CMPL	SI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xc080, SI
+	CMPL	SI, $0x8080
 pop:
 	POPQ	SI
 ret:
@@ -8412,13 +10022,20 @@ TEXT runtime·cchk33_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0x80, DI
 	CMPL	DI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xc080, DI
+	CMPL	DI, $0x8080
 pop:
 	POPQ	DI
 ret:
@@ -8433,13 +10050,20 @@ TEXT runtime·cchk33_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0x80, R8
 	CMPL	R8, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xc080, R8
+	CMPL	R8, $0x8080
 pop:
 	POPQ	R8
 ret:
@@ -8454,13 +10078,20 @@ TEXT runtime·cchk33_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0x80, R9
 	CMPL	R9, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xc080, R9
+	CMPL	R9, $0x8080
 pop:
 	POPQ	R9
 ret:
@@ -8475,13 +10106,20 @@ TEXT runtime·cchk33_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0x80, R10
 	CMPL	R10, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xc080, R10
+	CMPL	R10, $0x8080
 pop:
 	POPQ	R10
 ret:
@@ -8496,13 +10134,20 @@ TEXT runtime·cchk33_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0x80, R11
 	CMPL	R11, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xc080, R11
+	CMPL	R11, $0x8080
 pop:
 	POPQ	R11
 ret:
@@ -8517,13 +10162,20 @@ TEXT runtime·cchk33_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0x80, R12
 	CMPL	R12, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xc080, R12
+	CMPL	R12, $0x8080
 pop:
 	POPQ	R12
 ret:
@@ -8538,13 +10190,20 @@ TEXT runtime·cchk33_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0x80, R13
 	CMPL	R13, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xc080, R13
+	CMPL	R13, $0x8080
 pop:
 	POPQ	R13
 ret:
@@ -8559,13 +10218,20 @@ TEXT runtime·cchk33_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0x80, R15
 	CMPL	R15, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xc080, R15
+	CMPL	R15, $0x8080
 pop:
 	POPQ	R15
 ret:
@@ -8580,13 +10246,20 @@ TEXT runtime·cchk34_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0xa2, AX
 	CMPL	AX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xe2a2, AX
+	CMPL	AX, $0x8080
 pop:
 	POPQ	AX
 ret:
@@ -8601,13 +10274,20 @@ TEXT runtime·cchk34_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0xa2, CX
 	CMPL	CX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xe2a2, CX
+	CMPL	CX, $0x8080
 pop:
 	POPQ	CX
 ret:
@@ -8622,13 +10302,20 @@ TEXT runtime·cchk34_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0xa2, DX
 	CMPL	DX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xe2a2, DX
+	CMPL	DX, $0x8080
 pop:
 	POPQ	DX
 ret:
@@ -8643,13 +10330,20 @@ TEXT runtime·cchk34_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0xa2, BX
 	CMPL	BX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xe2a2, BX
+	CMPL	BX, $0x8080
 pop:
 	POPQ	BX
 ret:
@@ -8664,13 +10358,20 @@ TEXT runtime·cchk34_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0xa2, BP
 	CMPL	BP, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xe2a2, BP
+	CMPL	BP, $0x8080
 pop:
 	POPQ	BP
 ret:
@@ -8685,13 +10386,20 @@ TEXT runtime·cchk34_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0xa2, SI
 	CMPL	SI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xe2a2, SI
+	CMPL	SI, $0x8080
 pop:
 	POPQ	SI
 ret:
@@ -8706,13 +10414,20 @@ TEXT runtime·cchk34_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0xa2, DI
 	CMPL	DI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xe2a2, DI
+	CMPL	DI, $0x8080
 pop:
 	POPQ	DI
 ret:
@@ -8727,13 +10442,20 @@ TEXT runtime·cchk34_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0xa2, R8
 	CMPL	R8, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xe2a2, R8
+	CMPL	R8, $0x8080
 pop:
 	POPQ	R8
 ret:
@@ -8748,13 +10470,20 @@ TEXT runtime·cchk34_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0xa2, R9
 	CMPL	R9, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xe2a2, R9
+	CMPL	R9, $0x8080
 pop:
 	POPQ	R9
 ret:
@@ -8769,13 +10498,20 @@ TEXT runtime·cchk34_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0xa2, R10
 	CMPL	R10, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xe2a2, R10
+	CMPL	R10, $0x8080
 pop:
 	POPQ	R10
 ret:
@@ -8790,13 +10526,20 @@ TEXT runtime·cchk34_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0xa2, R11
 	CMPL	R11, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xe2a2, R11
+	CMPL	R11, $0x8080
 pop:
 	POPQ	R11
 ret:
@@ -8811,13 +10554,20 @@ TEXT runtime·cchk34_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0xa2, R12
 	CMPL	R12, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xe2a2, R12
+	CMPL	R12, $0x8080
 pop:
 	POPQ	R12
 ret:
@@ -8832,13 +10582,20 @@ TEXT runtime·cchk34_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0xa2, R13
 	CMPL	R13, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xe2a2, R13
+	CMPL	R13, $0x8080
 pop:
 	POPQ	R13
 ret:
@@ -8853,13 +10610,20 @@ TEXT runtime·cchk34_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$6, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0xa2, R15
 	CMPL	R15, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xe2a2, R15
+	CMPL	R15, $0x8080
 pop:
 	POPQ	R15
 ret:
@@ -8874,13 +10638,20 @@ TEXT runtime·cchk35_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0x83, AX
 	CMPL	AX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xc383, AX
+	CMPL	AX, $0x8181
 pop:
 	POPQ	AX
 ret:
@@ -8895,13 +10666,20 @@ TEXT runtime·cchk35_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0x83, CX
 	CMPL	CX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xc383, CX
+	CMPL	CX, $0x8181
 pop:
 	POPQ	CX
 ret:
@@ -8916,13 +10694,20 @@ TEXT runtime·cchk35_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0x83, DX
 	CMPL	DX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xc383, DX
+	CMPL	DX, $0x8181
 pop:
 	POPQ	DX
 ret:
@@ -8937,13 +10722,20 @@ TEXT runtime·cchk35_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0x83, BX
 	CMPL	BX, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xc383, BX
+	CMPL	BX, $0x8181
 pop:
 	POPQ	BX
 ret:
@@ -8958,13 +10750,20 @@ TEXT runtime·cchk35_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0x83, BP
 	CMPL	BP, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xc383, BP
+	CMPL	BP, $0x8181
 pop:
 	POPQ	BP
 ret:
@@ -8979,13 +10778,20 @@ TEXT runtime·cchk35_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0x83, SI
 	CMPL	SI, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xc383, SI
+	CMPL	SI, $0x8181
 pop:
 	POPQ	SI
 ret:
@@ -9000,13 +10806,20 @@ TEXT runtime·cchk35_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0x83, DI
 	CMPL	DI, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xc383, DI
+	CMPL	DI, $0x8181
 pop:
 	POPQ	DI
 ret:
@@ -9021,13 +10834,20 @@ TEXT runtime·cchk35_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0x83, R8
 	CMPL	R8, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xc383, R8
+	CMPL	R8, $0x8181
 pop:
 	POPQ	R8
 ret:
@@ -9042,13 +10862,20 @@ TEXT runtime·cchk35_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0x83, R9
 	CMPL	R9, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xc383, R9
+	CMPL	R9, $0x8181
 pop:
 	POPQ	R9
 ret:
@@ -9063,13 +10890,20 @@ TEXT runtime·cchk35_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0x83, R10
 	CMPL	R10, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xc383, R10
+	CMPL	R10, $0x8181
 pop:
 	POPQ	R10
 ret:
@@ -9084,13 +10918,20 @@ TEXT runtime·cchk35_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0x83, R11
 	CMPL	R11, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xc383, R11
+	CMPL	R11, $0x8181
 pop:
 	POPQ	R11
 ret:
@@ -9105,13 +10946,20 @@ TEXT runtime·cchk35_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0x83, R12
 	CMPL	R12, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xc383, R12
+	CMPL	R12, $0x8181
 pop:
 	POPQ	R12
 ret:
@@ -9126,13 +10974,20 @@ TEXT runtime·cchk35_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0x83, R13
 	CMPL	R13, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xc383, R13
+	CMPL	R13, $0x8181
 pop:
 	POPQ	R13
 ret:
@@ -9147,13 +11002,20 @@ TEXT runtime·cchk35_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0x83, R15
 	CMPL	R15, $0x81
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xc383, R15
+	CMPL	R15, $0x8181
 pop:
 	POPQ	R15
 ret:
@@ -9168,13 +11030,20 @@ TEXT runtime·cchk36_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0x80, AX
 	CMPL	AX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xc080, AX
+	CMPL	AX, $0x8080
 pop:
 	POPQ	AX
 ret:
@@ -9189,13 +11058,20 @@ TEXT runtime·cchk36_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0x80, CX
 	CMPL	CX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xc080, CX
+	CMPL	CX, $0x8080
 pop:
 	POPQ	CX
 ret:
@@ -9210,13 +11086,20 @@ TEXT runtime·cchk36_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0x80, DX
 	CMPL	DX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xc080, DX
+	CMPL	DX, $0x8080
 pop:
 	POPQ	DX
 ret:
@@ -9231,13 +11114,20 @@ TEXT runtime·cchk36_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0x80, BX
 	CMPL	BX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xc080, BX
+	CMPL	BX, $0x8080
 pop:
 	POPQ	BX
 ret:
@@ -9252,13 +11142,20 @@ TEXT runtime·cchk36_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0x80, BP
 	CMPL	BP, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xc080, BP
+	CMPL	BP, $0x8080
 pop:
 	POPQ	BP
 ret:
@@ -9273,13 +11170,20 @@ TEXT runtime·cchk36_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0x80, SI
 	CMPL	SI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xc080, SI
+	CMPL	SI, $0x8080
 pop:
 	POPQ	SI
 ret:
@@ -9294,13 +11198,20 @@ TEXT runtime·cchk36_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0x80, DI
 	CMPL	DI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xc080, DI
+	CMPL	DI, $0x8080
 pop:
 	POPQ	DI
 ret:
@@ -9315,13 +11226,20 @@ TEXT runtime·cchk36_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0x80, R8
 	CMPL	R8, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xc080, R8
+	CMPL	R8, $0x8080
 pop:
 	POPQ	R8
 ret:
@@ -9336,13 +11254,20 @@ TEXT runtime·cchk36_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0x80, R9
 	CMPL	R9, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xc080, R9
+	CMPL	R9, $0x8080
 pop:
 	POPQ	R9
 ret:
@@ -9357,13 +11282,20 @@ TEXT runtime·cchk36_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0x80, R10
 	CMPL	R10, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xc080, R10
+	CMPL	R10, $0x8080
 pop:
 	POPQ	R10
 ret:
@@ -9378,13 +11310,20 @@ TEXT runtime·cchk36_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0x80, R11
 	CMPL	R11, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xc080, R11
+	CMPL	R11, $0x8080
 pop:
 	POPQ	R11
 ret:
@@ -9399,13 +11338,20 @@ TEXT runtime·cchk36_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0x80, R12
 	CMPL	R12, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xc080, R12
+	CMPL	R12, $0x8080
 pop:
 	POPQ	R12
 ret:
@@ -9420,13 +11366,20 @@ TEXT runtime·cchk36_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0x80, R13
 	CMPL	R13, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xc080, R13
+	CMPL	R13, $0x8080
 pop:
 	POPQ	R13
 ret:
@@ -9441,13 +11394,20 @@ TEXT runtime·cchk36_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0x80, R15
 	CMPL	R15, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xc080, R15
+	CMPL	R15, $0x8080
 pop:
 	POPQ	R15
 ret:
@@ -9462,13 +11422,20 @@ TEXT runtime·cchk37_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, AX
 	SHRL	$3, AX
 	CMPL	AX, $0
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVBLZX	0(AX), AX
 	ANDL	$0xa2, AX
 	CMPL	AX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVWLZX	0(AX), AX
+	ANDL	$0xe2a2, AX
+	CMPL	AX, $0x8080
 pop:
 	POPQ	AX
 ret:
@@ -9483,13 +11450,20 @@ TEXT runtime·cchk37_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, CX
 	SHRL	$3, CX
 	CMPL	CX, $0
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVBLZX	0(CX), CX
 	ANDL	$0xa2, CX
 	CMPL	CX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVWLZX	0(CX), CX
+	ANDL	$0xe2a2, CX
+	CMPL	CX, $0x8080
 pop:
 	POPQ	CX
 ret:
@@ -9504,13 +11478,20 @@ TEXT runtime·cchk37_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, DX
 	SHRL	$3, DX
 	CMPL	DX, $0
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVBLZX	0(DX), DX
 	ANDL	$0xa2, DX
 	CMPL	DX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVWLZX	0(DX), DX
+	ANDL	$0xe2a2, DX
+	CMPL	DX, $0x8080
 pop:
 	POPQ	DX
 ret:
@@ -9525,13 +11506,20 @@ TEXT runtime·cchk37_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, BX
 	SHRL	$3, BX
 	CMPL	BX, $0
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVBLZX	0(BX), BX
 	ANDL	$0xa2, BX
 	CMPL	BX, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVWLZX	0(BX), BX
+	ANDL	$0xe2a2, BX
+	CMPL	BX, $0x8080
 pop:
 	POPQ	BX
 ret:
@@ -9546,13 +11534,20 @@ TEXT runtime·cchk37_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, BP
 	SHRL	$3, BP
 	CMPL	BP, $0
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVBLZX	0(BP), BP
 	ANDL	$0xa2, BP
 	CMPL	BP, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVWLZX	0(BP), BP
+	ANDL	$0xe2a2, BP
+	CMPL	BP, $0x8080
 pop:
 	POPQ	BP
 ret:
@@ -9567,13 +11562,20 @@ TEXT runtime·cchk37_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, SI
 	SHRL	$3, SI
 	CMPL	SI, $0
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVBLZX	0(SI), SI
 	ANDL	$0xa2, SI
 	CMPL	SI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVWLZX	0(SI), SI
+	ANDL	$0xe2a2, SI
+	CMPL	SI, $0x8080
 pop:
 	POPQ	SI
 ret:
@@ -9588,13 +11590,20 @@ TEXT runtime·cchk37_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, DI
 	SHRL	$3, DI
 	CMPL	DI, $0
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVBLZX	0(DI), DI
 	ANDL	$0xa2, DI
 	CMPL	DI, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVWLZX	0(DI), DI
+	ANDL	$0xe2a2, DI
+	CMPL	DI, $0x8080
 pop:
 	POPQ	DI
 ret:
@@ -9609,13 +11618,20 @@ TEXT runtime·cchk37_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R8
 	SHRL	$3, R8
 	CMPL	R8, $0
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVBLZX	0(R8), R8
 	ANDL	$0xa2, R8
 	CMPL	R8, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVWLZX	0(R8), R8
+	ANDL	$0xe2a2, R8
+	CMPL	R8, $0x8080
 pop:
 	POPQ	R8
 ret:
@@ -9630,13 +11646,20 @@ TEXT runtime·cchk37_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R9
 	SHRL	$3, R9
 	CMPL	R9, $0
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVBLZX	0(R9), R9
 	ANDL	$0xa2, R9
 	CMPL	R9, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVWLZX	0(R9), R9
+	ANDL	$0xe2a2, R9
+	CMPL	R9, $0x8080
 pop:
 	POPQ	R9
 ret:
@@ -9651,13 +11674,20 @@ TEXT runtime·cchk37_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R10
 	SHRL	$3, R10
 	CMPL	R10, $0
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVBLZX	0(R10), R10
 	ANDL	$0xa2, R10
 	CMPL	R10, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVWLZX	0(R10), R10
+	ANDL	$0xe2a2, R10
+	CMPL	R10, $0x8080
 pop:
 	POPQ	R10
 ret:
@@ -9672,13 +11702,20 @@ TEXT runtime·cchk37_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R11
 	SHRL	$3, R11
 	CMPL	R11, $0
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVBLZX	0(R11), R11
 	ANDL	$0xa2, R11
 	CMPL	R11, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVWLZX	0(R11), R11
+	ANDL	$0xe2a2, R11
+	CMPL	R11, $0x8080
 pop:
 	POPQ	R11
 ret:
@@ -9693,13 +11730,20 @@ TEXT runtime·cchk37_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R12
 	SHRL	$3, R12
 	CMPL	R12, $0
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVBLZX	0(R12), R12
 	ANDL	$0xa2, R12
 	CMPL	R12, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVWLZX	0(R12), R12
+	ANDL	$0xe2a2, R12
+	CMPL	R12, $0x8080
 pop:
 	POPQ	R12
 ret:
@@ -9714,13 +11758,20 @@ TEXT runtime·cchk37_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R13
 	SHRL	$3, R13
 	CMPL	R13, $0
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVBLZX	0(R13), R13
 	ANDL	$0xa2, R13
 	CMPL	R13, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVWLZX	0(R13), R13
+	ANDL	$0xe2a2, R13
+	CMPL	R13, $0x8080
 pop:
 	POPQ	R13
 ret:
@@ -9735,13 +11786,20 @@ TEXT runtime·cchk37_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$7, R15
 	SHRL	$3, R15
 	CMPL	R15, $0
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVBLZX	0(R15), R15
 	ANDL	$0xa2, R15
 	CMPL	R15, $0x80
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVWLZX	0(R15), R15
+	ANDL	$0xe2a2, R15
+	CMPL	R15, $0x8080
 pop:
 	POPQ	R15
 ret:
@@ -9966,13 +12024,20 @@ TEXT runtime·cchk39_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0x8383, AX
 	CMPL	AX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xc3c383, AX
+	CMPL	AX, $0x818181
 pop:
 	POPQ	AX
 ret:
@@ -9987,13 +12052,20 @@ TEXT runtime·cchk39_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0x8383, CX
 	CMPL	CX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xc3c383, CX
+	CMPL	CX, $0x818181
 pop:
 	POPQ	CX
 ret:
@@ -10008,13 +12080,20 @@ TEXT runtime·cchk39_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0x8383, DX
 	CMPL	DX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xc3c383, DX
+	CMPL	DX, $0x818181
 pop:
 	POPQ	DX
 ret:
@@ -10029,13 +12108,20 @@ TEXT runtime·cchk39_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0x8383, BX
 	CMPL	BX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xc3c383, BX
+	CMPL	BX, $0x818181
 pop:
 	POPQ	BX
 ret:
@@ -10050,13 +12136,20 @@ TEXT runtime·cchk39_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0x8383, BP
 	CMPL	BP, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xc3c383, BP
+	CMPL	BP, $0x818181
 pop:
 	POPQ	BP
 ret:
@@ -10071,13 +12164,20 @@ TEXT runtime·cchk39_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0x8383, SI
 	CMPL	SI, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xc3c383, SI
+	CMPL	SI, $0x818181
 pop:
 	POPQ	SI
 ret:
@@ -10092,13 +12192,20 @@ TEXT runtime·cchk39_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0x8383, DI
 	CMPL	DI, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xc3c383, DI
+	CMPL	DI, $0x818181
 pop:
 	POPQ	DI
 ret:
@@ -10113,13 +12220,20 @@ TEXT runtime·cchk39_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0x8383, R8
 	CMPL	R8, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xc3c383, R8
+	CMPL	R8, $0x818181
 pop:
 	POPQ	R8
 ret:
@@ -10134,13 +12248,20 @@ TEXT runtime·cchk39_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0x8383, R9
 	CMPL	R9, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xc3c383, R9
+	CMPL	R9, $0x818181
 pop:
 	POPQ	R9
 ret:
@@ -10155,13 +12276,20 @@ TEXT runtime·cchk39_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0x8383, R10
 	CMPL	R10, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xc3c383, R10
+	CMPL	R10, $0x818181
 pop:
 	POPQ	R10
 ret:
@@ -10176,13 +12304,20 @@ TEXT runtime·cchk39_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0x8383, R11
 	CMPL	R11, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xc3c383, R11
+	CMPL	R11, $0x818181
 pop:
 	POPQ	R11
 ret:
@@ -10197,13 +12332,20 @@ TEXT runtime·cchk39_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0x8383, R12
 	CMPL	R12, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xc3c383, R12
+	CMPL	R12, $0x818181
 pop:
 	POPQ	R12
 ret:
@@ -10218,13 +12360,20 @@ TEXT runtime·cchk39_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0x8383, R13
 	CMPL	R13, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xc3c383, R13
+	CMPL	R13, $0x818181
 pop:
 	POPQ	R13
 ret:
@@ -10239,13 +12388,20 @@ TEXT runtime·cchk39_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0x8383, R15
 	CMPL	R15, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xc3c383, R15
+	CMPL	R15, $0x818181
 pop:
 	POPQ	R15
 ret:
@@ -10260,13 +12416,20 @@ TEXT runtime·cchk40_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0x8080, AX
 	CMPL	AX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xc0c080, AX
+	CMPL	AX, $0x808080
 pop:
 	POPQ	AX
 ret:
@@ -10281,13 +12444,20 @@ TEXT runtime·cchk40_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0x8080, CX
 	CMPL	CX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xc0c080, CX
+	CMPL	CX, $0x808080
 pop:
 	POPQ	CX
 ret:
@@ -10302,13 +12472,20 @@ TEXT runtime·cchk40_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0x8080, DX
 	CMPL	DX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xc0c080, DX
+	CMPL	DX, $0x808080
 pop:
 	POPQ	DX
 ret:
@@ -10323,13 +12500,20 @@ TEXT runtime·cchk40_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0x8080, BX
 	CMPL	BX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xc0c080, BX
+	CMPL	BX, $0x808080
 pop:
 	POPQ	BX
 ret:
@@ -10344,13 +12528,20 @@ TEXT runtime·cchk40_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0x8080, BP
 	CMPL	BP, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xc0c080, BP
+	CMPL	BP, $0x808080
 pop:
 	POPQ	BP
 ret:
@@ -10365,13 +12556,20 @@ TEXT runtime·cchk40_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0x8080, SI
 	CMPL	SI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xc0c080, SI
+	CMPL	SI, $0x808080
 pop:
 	POPQ	SI
 ret:
@@ -10386,13 +12584,20 @@ TEXT runtime·cchk40_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0x8080, DI
 	CMPL	DI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xc0c080, DI
+	CMPL	DI, $0x808080
 pop:
 	POPQ	DI
 ret:
@@ -10407,13 +12612,20 @@ TEXT runtime·cchk40_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0x8080, R8
 	CMPL	R8, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xc0c080, R8
+	CMPL	R8, $0x808080
 pop:
 	POPQ	R8
 ret:
@@ -10428,13 +12640,20 @@ TEXT runtime·cchk40_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0x8080, R9
 	CMPL	R9, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xc0c080, R9
+	CMPL	R9, $0x808080
 pop:
 	POPQ	R9
 ret:
@@ -10449,13 +12668,20 @@ TEXT runtime·cchk40_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0x8080, R10
 	CMPL	R10, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xc0c080, R10
+	CMPL	R10, $0x808080
 pop:
 	POPQ	R10
 ret:
@@ -10470,13 +12696,20 @@ TEXT runtime·cchk40_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0x8080, R11
 	CMPL	R11, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xc0c080, R11
+	CMPL	R11, $0x808080
 pop:
 	POPQ	R11
 ret:
@@ -10491,13 +12724,20 @@ TEXT runtime·cchk40_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0x8080, R12
 	CMPL	R12, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xc0c080, R12
+	CMPL	R12, $0x808080
 pop:
 	POPQ	R12
 ret:
@@ -10512,13 +12752,20 @@ TEXT runtime·cchk40_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0x8080, R13
 	CMPL	R13, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xc0c080, R13
+	CMPL	R13, $0x808080
 pop:
 	POPQ	R13
 ret:
@@ -10533,13 +12780,20 @@ TEXT runtime·cchk40_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0x8080, R15
 	CMPL	R15, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xc0c080, R15
+	CMPL	R15, $0x808080
 pop:
 	POPQ	R15
 ret:
@@ -10554,13 +12808,20 @@ TEXT runtime·cchk41_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0xa2a2, AX
 	CMPL	AX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xe2e2a2, AX
+	CMPL	AX, $0x808080
 pop:
 	POPQ	AX
 ret:
@@ -10575,13 +12836,20 @@ TEXT runtime·cchk41_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0xa2a2, CX
 	CMPL	CX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xe2e2a2, CX
+	CMPL	CX, $0x808080
 pop:
 	POPQ	CX
 ret:
@@ -10596,13 +12864,20 @@ TEXT runtime·cchk41_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0xa2a2, DX
 	CMPL	DX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xe2e2a2, DX
+	CMPL	DX, $0x808080
 pop:
 	POPQ	DX
 ret:
@@ -10617,13 +12892,20 @@ TEXT runtime·cchk41_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0xa2a2, BX
 	CMPL	BX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xe2e2a2, BX
+	CMPL	BX, $0x808080
 pop:
 	POPQ	BX
 ret:
@@ -10638,13 +12920,20 @@ TEXT runtime·cchk41_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0xa2a2, BP
 	CMPL	BP, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xe2e2a2, BP
+	CMPL	BP, $0x808080
 pop:
 	POPQ	BP
 ret:
@@ -10659,13 +12948,20 @@ TEXT runtime·cchk41_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0xa2a2, SI
 	CMPL	SI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xe2e2a2, SI
+	CMPL	SI, $0x808080
 pop:
 	POPQ	SI
 ret:
@@ -10680,13 +12976,20 @@ TEXT runtime·cchk41_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0xa2a2, DI
 	CMPL	DI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xe2e2a2, DI
+	CMPL	DI, $0x808080
 pop:
 	POPQ	DI
 ret:
@@ -10701,13 +13004,20 @@ TEXT runtime·cchk41_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0xa2a2, R8
 	CMPL	R8, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xe2e2a2, R8
+	CMPL	R8, $0x808080
 pop:
 	POPQ	R8
 ret:
@@ -10722,13 +13032,20 @@ TEXT runtime·cchk41_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0xa2a2, R9
 	CMPL	R9, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xe2e2a2, R9
+	CMPL	R9, $0x808080
 pop:
 	POPQ	R9
 ret:
@@ -10743,13 +13060,20 @@ TEXT runtime·cchk41_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0xa2a2, R10
 	CMPL	R10, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xe2e2a2, R10
+	CMPL	R10, $0x808080
 pop:
 	POPQ	R10
 ret:
@@ -10764,13 +13088,20 @@ TEXT runtime·cchk41_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0xa2a2, R11
 	CMPL	R11, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xe2e2a2, R11
+	CMPL	R11, $0x808080
 pop:
 	POPQ	R11
 ret:
@@ -10785,13 +13116,20 @@ TEXT runtime·cchk41_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0xa2a2, R12
 	CMPL	R12, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xe2e2a2, R12
+	CMPL	R12, $0x808080
 pop:
 	POPQ	R12
 ret:
@@ -10806,13 +13144,20 @@ TEXT runtime·cchk41_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0xa2a2, R13
 	CMPL	R13, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xe2e2a2, R13
+	CMPL	R13, $0x808080
 pop:
 	POPQ	R13
 ret:
@@ -10827,13 +13172,20 @@ TEXT runtime·cchk41_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$8, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0xa2a2, R15
 	CMPL	R15, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xe2e2a2, R15
+	CMPL	R15, $0x808080
 pop:
 	POPQ	R15
 ret:
@@ -10848,13 +13200,20 @@ TEXT runtime·cchk42_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0x8383, AX
 	CMPL	AX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xc3c383, AX
+	CMPL	AX, $0x818181
 pop:
 	POPQ	AX
 ret:
@@ -10869,13 +13228,20 @@ TEXT runtime·cchk42_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0x8383, CX
 	CMPL	CX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xc3c383, CX
+	CMPL	CX, $0x818181
 pop:
 	POPQ	CX
 ret:
@@ -10890,13 +13256,20 @@ TEXT runtime·cchk42_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0x8383, DX
 	CMPL	DX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xc3c383, DX
+	CMPL	DX, $0x818181
 pop:
 	POPQ	DX
 ret:
@@ -10911,13 +13284,20 @@ TEXT runtime·cchk42_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0x8383, BX
 	CMPL	BX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xc3c383, BX
+	CMPL	BX, $0x818181
 pop:
 	POPQ	BX
 ret:
@@ -10932,13 +13312,20 @@ TEXT runtime·cchk42_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0x8383, BP
 	CMPL	BP, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xc3c383, BP
+	CMPL	BP, $0x818181
 pop:
 	POPQ	BP
 ret:
@@ -10953,13 +13340,20 @@ TEXT runtime·cchk42_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0x8383, SI
 	CMPL	SI, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xc3c383, SI
+	CMPL	SI, $0x818181
 pop:
 	POPQ	SI
 ret:
@@ -10974,13 +13368,20 @@ TEXT runtime·cchk42_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0x8383, DI
 	CMPL	DI, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xc3c383, DI
+	CMPL	DI, $0x818181
 pop:
 	POPQ	DI
 ret:
@@ -10995,13 +13396,20 @@ TEXT runtime·cchk42_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0x8383, R8
 	CMPL	R8, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xc3c383, R8
+	CMPL	R8, $0x818181
 pop:
 	POPQ	R8
 ret:
@@ -11016,13 +13424,20 @@ TEXT runtime·cchk42_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0x8383, R9
 	CMPL	R9, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xc3c383, R9
+	CMPL	R9, $0x818181
 pop:
 	POPQ	R9
 ret:
@@ -11037,13 +13452,20 @@ TEXT runtime·cchk42_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0x8383, R10
 	CMPL	R10, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xc3c383, R10
+	CMPL	R10, $0x818181
 pop:
 	POPQ	R10
 ret:
@@ -11058,13 +13480,20 @@ TEXT runtime·cchk42_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0x8383, R11
 	CMPL	R11, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xc3c383, R11
+	CMPL	R11, $0x818181
 pop:
 	POPQ	R11
 ret:
@@ -11079,13 +13508,20 @@ TEXT runtime·cchk42_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0x8383, R12
 	CMPL	R12, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xc3c383, R12
+	CMPL	R12, $0x818181
 pop:
 	POPQ	R12
 ret:
@@ -11100,13 +13536,20 @@ TEXT runtime·cchk42_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0x8383, R13
 	CMPL	R13, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xc3c383, R13
+	CMPL	R13, $0x818181
 pop:
 	POPQ	R13
 ret:
@@ -11121,13 +13564,20 @@ TEXT runtime·cchk42_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0x8383, R15
 	CMPL	R15, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xc3c383, R15
+	CMPL	R15, $0x818181
 pop:
 	POPQ	R15
 ret:
@@ -11142,13 +13592,20 @@ TEXT runtime·cchk43_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0x8080, AX
 	CMPL	AX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xc0c080, AX
+	CMPL	AX, $0x808080
 pop:
 	POPQ	AX
 ret:
@@ -11163,13 +13620,20 @@ TEXT runtime·cchk43_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0x8080, CX
 	CMPL	CX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xc0c080, CX
+	CMPL	CX, $0x808080
 pop:
 	POPQ	CX
 ret:
@@ -11184,13 +13648,20 @@ TEXT runtime·cchk43_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0x8080, DX
 	CMPL	DX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xc0c080, DX
+	CMPL	DX, $0x808080
 pop:
 	POPQ	DX
 ret:
@@ -11205,13 +13676,20 @@ TEXT runtime·cchk43_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0x8080, BX
 	CMPL	BX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xc0c080, BX
+	CMPL	BX, $0x808080
 pop:
 	POPQ	BX
 ret:
@@ -11226,13 +13704,20 @@ TEXT runtime·cchk43_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0x8080, BP
 	CMPL	BP, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xc0c080, BP
+	CMPL	BP, $0x808080
 pop:
 	POPQ	BP
 ret:
@@ -11247,13 +13732,20 @@ TEXT runtime·cchk43_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0x8080, SI
 	CMPL	SI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xc0c080, SI
+	CMPL	SI, $0x808080
 pop:
 	POPQ	SI
 ret:
@@ -11268,13 +13760,20 @@ TEXT runtime·cchk43_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0x8080, DI
 	CMPL	DI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xc0c080, DI
+	CMPL	DI, $0x808080
 pop:
 	POPQ	DI
 ret:
@@ -11289,13 +13788,20 @@ TEXT runtime·cchk43_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0x8080, R8
 	CMPL	R8, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xc0c080, R8
+	CMPL	R8, $0x808080
 pop:
 	POPQ	R8
 ret:
@@ -11310,13 +13816,20 @@ TEXT runtime·cchk43_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0x8080, R9
 	CMPL	R9, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xc0c080, R9
+	CMPL	R9, $0x808080
 pop:
 	POPQ	R9
 ret:
@@ -11331,13 +13844,20 @@ TEXT runtime·cchk43_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0x8080, R10
 	CMPL	R10, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xc0c080, R10
+	CMPL	R10, $0x808080
 pop:
 	POPQ	R10
 ret:
@@ -11352,13 +13872,20 @@ TEXT runtime·cchk43_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0x8080, R11
 	CMPL	R11, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xc0c080, R11
+	CMPL	R11, $0x808080
 pop:
 	POPQ	R11
 ret:
@@ -11373,13 +13900,20 @@ TEXT runtime·cchk43_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0x8080, R12
 	CMPL	R12, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xc0c080, R12
+	CMPL	R12, $0x808080
 pop:
 	POPQ	R12
 ret:
@@ -11394,13 +13928,20 @@ TEXT runtime·cchk43_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0x8080, R13
 	CMPL	R13, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xc0c080, R13
+	CMPL	R13, $0x808080
 pop:
 	POPQ	R13
 ret:
@@ -11415,13 +13956,20 @@ TEXT runtime·cchk43_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0x8080, R15
 	CMPL	R15, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xc0c080, R15
+	CMPL	R15, $0x808080
 pop:
 	POPQ	R15
 ret:
@@ -11436,13 +13984,20 @@ TEXT runtime·cchk44_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0xa2a2, AX
 	CMPL	AX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xe2e2a2, AX
+	CMPL	AX, $0x808080
 pop:
 	POPQ	AX
 ret:
@@ -11457,13 +14012,20 @@ TEXT runtime·cchk44_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0xa2a2, CX
 	CMPL	CX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xe2e2a2, CX
+	CMPL	CX, $0x808080
 pop:
 	POPQ	CX
 ret:
@@ -11478,13 +14040,20 @@ TEXT runtime·cchk44_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0xa2a2, DX
 	CMPL	DX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xe2e2a2, DX
+	CMPL	DX, $0x808080
 pop:
 	POPQ	DX
 ret:
@@ -11499,13 +14068,20 @@ TEXT runtime·cchk44_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0xa2a2, BX
 	CMPL	BX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xe2e2a2, BX
+	CMPL	BX, $0x808080
 pop:
 	POPQ	BX
 ret:
@@ -11520,13 +14096,20 @@ TEXT runtime·cchk44_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0xa2a2, BP
 	CMPL	BP, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xe2e2a2, BP
+	CMPL	BP, $0x808080
 pop:
 	POPQ	BP
 ret:
@@ -11541,13 +14124,20 @@ TEXT runtime·cchk44_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0xa2a2, SI
 	CMPL	SI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xe2e2a2, SI
+	CMPL	SI, $0x808080
 pop:
 	POPQ	SI
 ret:
@@ -11562,13 +14152,20 @@ TEXT runtime·cchk44_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0xa2a2, DI
 	CMPL	DI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xe2e2a2, DI
+	CMPL	DI, $0x808080
 pop:
 	POPQ	DI
 ret:
@@ -11583,13 +14180,20 @@ TEXT runtime·cchk44_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0xa2a2, R8
 	CMPL	R8, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xe2e2a2, R8
+	CMPL	R8, $0x808080
 pop:
 	POPQ	R8
 ret:
@@ -11604,13 +14208,20 @@ TEXT runtime·cchk44_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0xa2a2, R9
 	CMPL	R9, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xe2e2a2, R9
+	CMPL	R9, $0x808080
 pop:
 	POPQ	R9
 ret:
@@ -11625,13 +14236,20 @@ TEXT runtime·cchk44_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0xa2a2, R10
 	CMPL	R10, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xe2e2a2, R10
+	CMPL	R10, $0x808080
 pop:
 	POPQ	R10
 ret:
@@ -11646,13 +14264,20 @@ TEXT runtime·cchk44_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0xa2a2, R11
 	CMPL	R11, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xe2e2a2, R11
+	CMPL	R11, $0x808080
 pop:
 	POPQ	R11
 ret:
@@ -11667,13 +14292,20 @@ TEXT runtime·cchk44_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0xa2a2, R12
 	CMPL	R12, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xe2e2a2, R12
+	CMPL	R12, $0x808080
 pop:
 	POPQ	R12
 ret:
@@ -11688,13 +14320,20 @@ TEXT runtime·cchk44_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0xa2a2, R13
 	CMPL	R13, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xe2e2a2, R13
+	CMPL	R13, $0x808080
 pop:
 	POPQ	R13
 ret:
@@ -11709,13 +14348,20 @@ TEXT runtime·cchk44_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$9, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0xa2a2, R15
 	CMPL	R15, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xe2e2a2, R15
+	CMPL	R15, $0x808080
 pop:
 	POPQ	R15
 ret:
@@ -11730,13 +14376,20 @@ TEXT runtime·cchk45_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0x8383, AX
 	CMPL	AX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xc3c383, AX
+	CMPL	AX, $0x818181
 pop:
 	POPQ	AX
 ret:
@@ -11751,13 +14404,20 @@ TEXT runtime·cchk45_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0x8383, CX
 	CMPL	CX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xc3c383, CX
+	CMPL	CX, $0x818181
 pop:
 	POPQ	CX
 ret:
@@ -11772,13 +14432,20 @@ TEXT runtime·cchk45_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0x8383, DX
 	CMPL	DX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xc3c383, DX
+	CMPL	DX, $0x818181
 pop:
 	POPQ	DX
 ret:
@@ -11793,13 +14460,20 @@ TEXT runtime·cchk45_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0x8383, BX
 	CMPL	BX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xc3c383, BX
+	CMPL	BX, $0x818181
 pop:
 	POPQ	BX
 ret:
@@ -11814,13 +14488,20 @@ TEXT runtime·cchk45_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0x8383, BP
 	CMPL	BP, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xc3c383, BP
+	CMPL	BP, $0x818181
 pop:
 	POPQ	BP
 ret:
@@ -11835,13 +14516,20 @@ TEXT runtime·cchk45_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0x8383, SI
 	CMPL	SI, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xc3c383, SI
+	CMPL	SI, $0x818181
 pop:
 	POPQ	SI
 ret:
@@ -11856,13 +14544,20 @@ TEXT runtime·cchk45_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0x8383, DI
 	CMPL	DI, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xc3c383, DI
+	CMPL	DI, $0x818181
 pop:
 	POPQ	DI
 ret:
@@ -11877,13 +14572,20 @@ TEXT runtime·cchk45_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0x8383, R8
 	CMPL	R8, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xc3c383, R8
+	CMPL	R8, $0x818181
 pop:
 	POPQ	R8
 ret:
@@ -11898,13 +14600,20 @@ TEXT runtime·cchk45_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0x8383, R9
 	CMPL	R9, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xc3c383, R9
+	CMPL	R9, $0x818181
 pop:
 	POPQ	R9
 ret:
@@ -11919,13 +14628,20 @@ TEXT runtime·cchk45_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0x8383, R10
 	CMPL	R10, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xc3c383, R10
+	CMPL	R10, $0x818181
 pop:
 	POPQ	R10
 ret:
@@ -11940,13 +14656,20 @@ TEXT runtime·cchk45_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0x8383, R11
 	CMPL	R11, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xc3c383, R11
+	CMPL	R11, $0x818181
 pop:
 	POPQ	R11
 ret:
@@ -11961,13 +14684,20 @@ TEXT runtime·cchk45_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0x8383, R12
 	CMPL	R12, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xc3c383, R12
+	CMPL	R12, $0x818181
 pop:
 	POPQ	R12
 ret:
@@ -11982,13 +14712,20 @@ TEXT runtime·cchk45_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0x8383, R13
 	CMPL	R13, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xc3c383, R13
+	CMPL	R13, $0x818181
 pop:
 	POPQ	R13
 ret:
@@ -12003,13 +14740,20 @@ TEXT runtime·cchk45_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0x8383, R15
 	CMPL	R15, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xc3c383, R15
+	CMPL	R15, $0x818181
 pop:
 	POPQ	R15
 ret:
@@ -12024,13 +14768,20 @@ TEXT runtime·cchk46_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0x8080, AX
 	CMPL	AX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xc0c080, AX
+	CMPL	AX, $0x808080
 pop:
 	POPQ	AX
 ret:
@@ -12045,13 +14796,20 @@ TEXT runtime·cchk46_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0x8080, CX
 	CMPL	CX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xc0c080, CX
+	CMPL	CX, $0x808080
 pop:
 	POPQ	CX
 ret:
@@ -12066,13 +14824,20 @@ TEXT runtime·cchk46_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0x8080, DX
 	CMPL	DX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xc0c080, DX
+	CMPL	DX, $0x808080
 pop:
 	POPQ	DX
 ret:
@@ -12087,13 +14852,20 @@ TEXT runtime·cchk46_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0x8080, BX
 	CMPL	BX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xc0c080, BX
+	CMPL	BX, $0x808080
 pop:
 	POPQ	BX
 ret:
@@ -12108,13 +14880,20 @@ TEXT runtime·cchk46_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0x8080, BP
 	CMPL	BP, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xc0c080, BP
+	CMPL	BP, $0x808080
 pop:
 	POPQ	BP
 ret:
@@ -12129,13 +14908,20 @@ TEXT runtime·cchk46_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0x8080, SI
 	CMPL	SI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xc0c080, SI
+	CMPL	SI, $0x808080
 pop:
 	POPQ	SI
 ret:
@@ -12150,13 +14936,20 @@ TEXT runtime·cchk46_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0x8080, DI
 	CMPL	DI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xc0c080, DI
+	CMPL	DI, $0x808080
 pop:
 	POPQ	DI
 ret:
@@ -12171,13 +14964,20 @@ TEXT runtime·cchk46_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0x8080, R8
 	CMPL	R8, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xc0c080, R8
+	CMPL	R8, $0x808080
 pop:
 	POPQ	R8
 ret:
@@ -12192,13 +14992,20 @@ TEXT runtime·cchk46_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0x8080, R9
 	CMPL	R9, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xc0c080, R9
+	CMPL	R9, $0x808080
 pop:
 	POPQ	R9
 ret:
@@ -12213,13 +15020,20 @@ TEXT runtime·cchk46_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0x8080, R10
 	CMPL	R10, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xc0c080, R10
+	CMPL	R10, $0x808080
 pop:
 	POPQ	R10
 ret:
@@ -12234,13 +15048,20 @@ TEXT runtime·cchk46_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0x8080, R11
 	CMPL	R11, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xc0c080, R11
+	CMPL	R11, $0x808080
 pop:
 	POPQ	R11
 ret:
@@ -12255,13 +15076,20 @@ TEXT runtime·cchk46_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0x8080, R12
 	CMPL	R12, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xc0c080, R12
+	CMPL	R12, $0x808080
 pop:
 	POPQ	R12
 ret:
@@ -12276,13 +15104,20 @@ TEXT runtime·cchk46_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0x8080, R13
 	CMPL	R13, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xc0c080, R13
+	CMPL	R13, $0x808080
 pop:
 	POPQ	R13
 ret:
@@ -12297,13 +15132,20 @@ TEXT runtime·cchk46_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0x8080, R15
 	CMPL	R15, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xc0c080, R15
+	CMPL	R15, $0x808080
 pop:
 	POPQ	R15
 ret:
@@ -12318,13 +15160,20 @@ TEXT runtime·cchk47_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0xa2a2, AX
 	CMPL	AX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xe2e2a2, AX
+	CMPL	AX, $0x808080
 pop:
 	POPQ	AX
 ret:
@@ -12339,13 +15188,20 @@ TEXT runtime·cchk47_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0xa2a2, CX
 	CMPL	CX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xe2e2a2, CX
+	CMPL	CX, $0x808080
 pop:
 	POPQ	CX
 ret:
@@ -12360,13 +15216,20 @@ TEXT runtime·cchk47_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0xa2a2, DX
 	CMPL	DX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xe2e2a2, DX
+	CMPL	DX, $0x808080
 pop:
 	POPQ	DX
 ret:
@@ -12381,13 +15244,20 @@ TEXT runtime·cchk47_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0xa2a2, BX
 	CMPL	BX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xe2e2a2, BX
+	CMPL	BX, $0x808080
 pop:
 	POPQ	BX
 ret:
@@ -12402,13 +15272,20 @@ TEXT runtime·cchk47_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0xa2a2, BP
 	CMPL	BP, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xe2e2a2, BP
+	CMPL	BP, $0x808080
 pop:
 	POPQ	BP
 ret:
@@ -12423,13 +15300,20 @@ TEXT runtime·cchk47_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0xa2a2, SI
 	CMPL	SI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xe2e2a2, SI
+	CMPL	SI, $0x808080
 pop:
 	POPQ	SI
 ret:
@@ -12444,13 +15328,20 @@ TEXT runtime·cchk47_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0xa2a2, DI
 	CMPL	DI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xe2e2a2, DI
+	CMPL	DI, $0x808080
 pop:
 	POPQ	DI
 ret:
@@ -12465,13 +15356,20 @@ TEXT runtime·cchk47_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0xa2a2, R8
 	CMPL	R8, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xe2e2a2, R8
+	CMPL	R8, $0x808080
 pop:
 	POPQ	R8
 ret:
@@ -12486,13 +15384,20 @@ TEXT runtime·cchk47_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0xa2a2, R9
 	CMPL	R9, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xe2e2a2, R9
+	CMPL	R9, $0x808080
 pop:
 	POPQ	R9
 ret:
@@ -12507,13 +15412,20 @@ TEXT runtime·cchk47_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0xa2a2, R10
 	CMPL	R10, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xe2e2a2, R10
+	CMPL	R10, $0x808080
 pop:
 	POPQ	R10
 ret:
@@ -12528,13 +15440,20 @@ TEXT runtime·cchk47_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0xa2a2, R11
 	CMPL	R11, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xe2e2a2, R11
+	CMPL	R11, $0x808080
 pop:
 	POPQ	R11
 ret:
@@ -12549,13 +15468,20 @@ TEXT runtime·cchk47_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0xa2a2, R12
 	CMPL	R12, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xe2e2a2, R12
+	CMPL	R12, $0x808080
 pop:
 	POPQ	R12
 ret:
@@ -12570,13 +15496,20 @@ TEXT runtime·cchk47_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0xa2a2, R13
 	CMPL	R13, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xe2e2a2, R13
+	CMPL	R13, $0x808080
 pop:
 	POPQ	R13
 ret:
@@ -12591,13 +15524,20 @@ TEXT runtime·cchk47_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$10, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0xa2a2, R15
 	CMPL	R15, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xe2e2a2, R15
+	CMPL	R15, $0x808080
 pop:
 	POPQ	R15
 ret:
@@ -12612,13 +15552,20 @@ TEXT runtime·cchk48_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0x8383, AX
 	CMPL	AX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xc3c383, AX
+	CMPL	AX, $0x818181
 pop:
 	POPQ	AX
 ret:
@@ -12633,13 +15580,20 @@ TEXT runtime·cchk48_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0x8383, CX
 	CMPL	CX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xc3c383, CX
+	CMPL	CX, $0x818181
 pop:
 	POPQ	CX
 ret:
@@ -12654,13 +15608,20 @@ TEXT runtime·cchk48_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0x8383, DX
 	CMPL	DX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xc3c383, DX
+	CMPL	DX, $0x818181
 pop:
 	POPQ	DX
 ret:
@@ -12675,13 +15636,20 @@ TEXT runtime·cchk48_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0x8383, BX
 	CMPL	BX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xc3c383, BX
+	CMPL	BX, $0x818181
 pop:
 	POPQ	BX
 ret:
@@ -12696,13 +15664,20 @@ TEXT runtime·cchk48_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0x8383, BP
 	CMPL	BP, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xc3c383, BP
+	CMPL	BP, $0x818181
 pop:
 	POPQ	BP
 ret:
@@ -12717,13 +15692,20 @@ TEXT runtime·cchk48_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0x8383, SI
 	CMPL	SI, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xc3c383, SI
+	CMPL	SI, $0x818181
 pop:
 	POPQ	SI
 ret:
@@ -12738,13 +15720,20 @@ TEXT runtime·cchk48_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0x8383, DI
 	CMPL	DI, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xc3c383, DI
+	CMPL	DI, $0x818181
 pop:
 	POPQ	DI
 ret:
@@ -12759,13 +15748,20 @@ TEXT runtime·cchk48_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0x8383, R8
 	CMPL	R8, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xc3c383, R8
+	CMPL	R8, $0x818181
 pop:
 	POPQ	R8
 ret:
@@ -12780,13 +15776,20 @@ TEXT runtime·cchk48_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0x8383, R9
 	CMPL	R9, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xc3c383, R9
+	CMPL	R9, $0x818181
 pop:
 	POPQ	R9
 ret:
@@ -12801,13 +15804,20 @@ TEXT runtime·cchk48_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0x8383, R10
 	CMPL	R10, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xc3c383, R10
+	CMPL	R10, $0x818181
 pop:
 	POPQ	R10
 ret:
@@ -12822,13 +15832,20 @@ TEXT runtime·cchk48_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0x8383, R11
 	CMPL	R11, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xc3c383, R11
+	CMPL	R11, $0x818181
 pop:
 	POPQ	R11
 ret:
@@ -12843,13 +15860,20 @@ TEXT runtime·cchk48_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0x8383, R12
 	CMPL	R12, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xc3c383, R12
+	CMPL	R12, $0x818181
 pop:
 	POPQ	R12
 ret:
@@ -12864,13 +15888,20 @@ TEXT runtime·cchk48_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0x8383, R13
 	CMPL	R13, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xc3c383, R13
+	CMPL	R13, $0x818181
 pop:
 	POPQ	R13
 ret:
@@ -12885,13 +15916,20 @@ TEXT runtime·cchk48_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0x8383, R15
 	CMPL	R15, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xc3c383, R15
+	CMPL	R15, $0x818181
 pop:
 	POPQ	R15
 ret:
@@ -12906,13 +15944,20 @@ TEXT runtime·cchk49_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0x8080, AX
 	CMPL	AX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xc0c080, AX
+	CMPL	AX, $0x808080
 pop:
 	POPQ	AX
 ret:
@@ -12927,13 +15972,20 @@ TEXT runtime·cchk49_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0x8080, CX
 	CMPL	CX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xc0c080, CX
+	CMPL	CX, $0x808080
 pop:
 	POPQ	CX
 ret:
@@ -12948,13 +16000,20 @@ TEXT runtime·cchk49_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0x8080, DX
 	CMPL	DX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xc0c080, DX
+	CMPL	DX, $0x808080
 pop:
 	POPQ	DX
 ret:
@@ -12969,13 +16028,20 @@ TEXT runtime·cchk49_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0x8080, BX
 	CMPL	BX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xc0c080, BX
+	CMPL	BX, $0x808080
 pop:
 	POPQ	BX
 ret:
@@ -12990,13 +16056,20 @@ TEXT runtime·cchk49_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0x8080, BP
 	CMPL	BP, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xc0c080, BP
+	CMPL	BP, $0x808080
 pop:
 	POPQ	BP
 ret:
@@ -13011,13 +16084,20 @@ TEXT runtime·cchk49_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0x8080, SI
 	CMPL	SI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xc0c080, SI
+	CMPL	SI, $0x808080
 pop:
 	POPQ	SI
 ret:
@@ -13032,13 +16112,20 @@ TEXT runtime·cchk49_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0x8080, DI
 	CMPL	DI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xc0c080, DI
+	CMPL	DI, $0x808080
 pop:
 	POPQ	DI
 ret:
@@ -13053,13 +16140,20 @@ TEXT runtime·cchk49_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0x8080, R8
 	CMPL	R8, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xc0c080, R8
+	CMPL	R8, $0x808080
 pop:
 	POPQ	R8
 ret:
@@ -13074,13 +16168,20 @@ TEXT runtime·cchk49_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0x8080, R9
 	CMPL	R9, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xc0c080, R9
+	CMPL	R9, $0x808080
 pop:
 	POPQ	R9
 ret:
@@ -13095,13 +16196,20 @@ TEXT runtime·cchk49_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0x8080, R10
 	CMPL	R10, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xc0c080, R10
+	CMPL	R10, $0x808080
 pop:
 	POPQ	R10
 ret:
@@ -13116,13 +16224,20 @@ TEXT runtime·cchk49_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0x8080, R11
 	CMPL	R11, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xc0c080, R11
+	CMPL	R11, $0x808080
 pop:
 	POPQ	R11
 ret:
@@ -13137,13 +16252,20 @@ TEXT runtime·cchk49_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0x8080, R12
 	CMPL	R12, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xc0c080, R12
+	CMPL	R12, $0x808080
 pop:
 	POPQ	R12
 ret:
@@ -13158,13 +16280,20 @@ TEXT runtime·cchk49_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0x8080, R13
 	CMPL	R13, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xc0c080, R13
+	CMPL	R13, $0x808080
 pop:
 	POPQ	R13
 ret:
@@ -13179,13 +16308,20 @@ TEXT runtime·cchk49_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0x8080, R15
 	CMPL	R15, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xc0c080, R15
+	CMPL	R15, $0x808080
 pop:
 	POPQ	R15
 ret:
@@ -13200,13 +16336,20 @@ TEXT runtime·cchk50_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0xa2a2, AX
 	CMPL	AX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xe2e2a2, AX
+	CMPL	AX, $0x808080
 pop:
 	POPQ	AX
 ret:
@@ -13221,13 +16364,20 @@ TEXT runtime·cchk50_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0xa2a2, CX
 	CMPL	CX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xe2e2a2, CX
+	CMPL	CX, $0x808080
 pop:
 	POPQ	CX
 ret:
@@ -13242,13 +16392,20 @@ TEXT runtime·cchk50_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0xa2a2, DX
 	CMPL	DX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xe2e2a2, DX
+	CMPL	DX, $0x808080
 pop:
 	POPQ	DX
 ret:
@@ -13263,13 +16420,20 @@ TEXT runtime·cchk50_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0xa2a2, BX
 	CMPL	BX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xe2e2a2, BX
+	CMPL	BX, $0x808080
 pop:
 	POPQ	BX
 ret:
@@ -13284,13 +16448,20 @@ TEXT runtime·cchk50_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0xa2a2, BP
 	CMPL	BP, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xe2e2a2, BP
+	CMPL	BP, $0x808080
 pop:
 	POPQ	BP
 ret:
@@ -13305,13 +16476,20 @@ TEXT runtime·cchk50_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0xa2a2, SI
 	CMPL	SI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xe2e2a2, SI
+	CMPL	SI, $0x808080
 pop:
 	POPQ	SI
 ret:
@@ -13326,13 +16504,20 @@ TEXT runtime·cchk50_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0xa2a2, DI
 	CMPL	DI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xe2e2a2, DI
+	CMPL	DI, $0x808080
 pop:
 	POPQ	DI
 ret:
@@ -13347,13 +16532,20 @@ TEXT runtime·cchk50_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0xa2a2, R8
 	CMPL	R8, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xe2e2a2, R8
+	CMPL	R8, $0x808080
 pop:
 	POPQ	R8
 ret:
@@ -13368,13 +16560,20 @@ TEXT runtime·cchk50_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0xa2a2, R9
 	CMPL	R9, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xe2e2a2, R9
+	CMPL	R9, $0x808080
 pop:
 	POPQ	R9
 ret:
@@ -13389,13 +16588,20 @@ TEXT runtime·cchk50_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0xa2a2, R10
 	CMPL	R10, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xe2e2a2, R10
+	CMPL	R10, $0x808080
 pop:
 	POPQ	R10
 ret:
@@ -13410,13 +16616,20 @@ TEXT runtime·cchk50_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0xa2a2, R11
 	CMPL	R11, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xe2e2a2, R11
+	CMPL	R11, $0x808080
 pop:
 	POPQ	R11
 ret:
@@ -13431,13 +16644,20 @@ TEXT runtime·cchk50_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0xa2a2, R12
 	CMPL	R12, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xe2e2a2, R12
+	CMPL	R12, $0x808080
 pop:
 	POPQ	R12
 ret:
@@ -13452,13 +16672,20 @@ TEXT runtime·cchk50_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0xa2a2, R13
 	CMPL	R13, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xe2e2a2, R13
+	CMPL	R13, $0x808080
 pop:
 	POPQ	R13
 ret:
@@ -13473,13 +16700,20 @@ TEXT runtime·cchk50_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$11, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0xa2a2, R15
 	CMPL	R15, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xe2e2a2, R15
+	CMPL	R15, $0x808080
 pop:
 	POPQ	R15
 ret:
@@ -13494,13 +16728,20 @@ TEXT runtime·cchk51_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0x8383, AX
 	CMPL	AX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xc3c383, AX
+	CMPL	AX, $0x818181
 pop:
 	POPQ	AX
 ret:
@@ -13515,13 +16756,20 @@ TEXT runtime·cchk51_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0x8383, CX
 	CMPL	CX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xc3c383, CX
+	CMPL	CX, $0x818181
 pop:
 	POPQ	CX
 ret:
@@ -13536,13 +16784,20 @@ TEXT runtime·cchk51_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0x8383, DX
 	CMPL	DX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xc3c383, DX
+	CMPL	DX, $0x818181
 pop:
 	POPQ	DX
 ret:
@@ -13557,13 +16812,20 @@ TEXT runtime·cchk51_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0x8383, BX
 	CMPL	BX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xc3c383, BX
+	CMPL	BX, $0x818181
 pop:
 	POPQ	BX
 ret:
@@ -13578,13 +16840,20 @@ TEXT runtime·cchk51_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0x8383, BP
 	CMPL	BP, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xc3c383, BP
+	CMPL	BP, $0x818181
 pop:
 	POPQ	BP
 ret:
@@ -13599,13 +16868,20 @@ TEXT runtime·cchk51_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0x8383, SI
 	CMPL	SI, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xc3c383, SI
+	CMPL	SI, $0x818181
 pop:
 	POPQ	SI
 ret:
@@ -13620,13 +16896,20 @@ TEXT runtime·cchk51_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0x8383, DI
 	CMPL	DI, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xc3c383, DI
+	CMPL	DI, $0x818181
 pop:
 	POPQ	DI
 ret:
@@ -13641,13 +16924,20 @@ TEXT runtime·cchk51_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0x8383, R8
 	CMPL	R8, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xc3c383, R8
+	CMPL	R8, $0x818181
 pop:
 	POPQ	R8
 ret:
@@ -13662,13 +16952,20 @@ TEXT runtime·cchk51_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0x8383, R9
 	CMPL	R9, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xc3c383, R9
+	CMPL	R9, $0x818181
 pop:
 	POPQ	R9
 ret:
@@ -13683,13 +16980,20 @@ TEXT runtime·cchk51_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0x8383, R10
 	CMPL	R10, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xc3c383, R10
+	CMPL	R10, $0x818181
 pop:
 	POPQ	R10
 ret:
@@ -13704,13 +17008,20 @@ TEXT runtime·cchk51_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0x8383, R11
 	CMPL	R11, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xc3c383, R11
+	CMPL	R11, $0x818181
 pop:
 	POPQ	R11
 ret:
@@ -13725,13 +17036,20 @@ TEXT runtime·cchk51_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0x8383, R12
 	CMPL	R12, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xc3c383, R12
+	CMPL	R12, $0x818181
 pop:
 	POPQ	R12
 ret:
@@ -13746,13 +17064,20 @@ TEXT runtime·cchk51_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0x8383, R13
 	CMPL	R13, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xc3c383, R13
+	CMPL	R13, $0x818181
 pop:
 	POPQ	R13
 ret:
@@ -13767,13 +17092,20 @@ TEXT runtime·cchk51_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0x8383, R15
 	CMPL	R15, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xc3c383, R15
+	CMPL	R15, $0x818181
 pop:
 	POPQ	R15
 ret:
@@ -13788,13 +17120,20 @@ TEXT runtime·cchk52_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0x8080, AX
 	CMPL	AX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xc0c080, AX
+	CMPL	AX, $0x808080
 pop:
 	POPQ	AX
 ret:
@@ -13809,13 +17148,20 @@ TEXT runtime·cchk52_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0x8080, CX
 	CMPL	CX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xc0c080, CX
+	CMPL	CX, $0x808080
 pop:
 	POPQ	CX
 ret:
@@ -13830,13 +17176,20 @@ TEXT runtime·cchk52_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0x8080, DX
 	CMPL	DX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xc0c080, DX
+	CMPL	DX, $0x808080
 pop:
 	POPQ	DX
 ret:
@@ -13851,13 +17204,20 @@ TEXT runtime·cchk52_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0x8080, BX
 	CMPL	BX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xc0c080, BX
+	CMPL	BX, $0x808080
 pop:
 	POPQ	BX
 ret:
@@ -13872,13 +17232,20 @@ TEXT runtime·cchk52_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0x8080, BP
 	CMPL	BP, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xc0c080, BP
+	CMPL	BP, $0x808080
 pop:
 	POPQ	BP
 ret:
@@ -13893,13 +17260,20 @@ TEXT runtime·cchk52_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0x8080, SI
 	CMPL	SI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xc0c080, SI
+	CMPL	SI, $0x808080
 pop:
 	POPQ	SI
 ret:
@@ -13914,13 +17288,20 @@ TEXT runtime·cchk52_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0x8080, DI
 	CMPL	DI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xc0c080, DI
+	CMPL	DI, $0x808080
 pop:
 	POPQ	DI
 ret:
@@ -13935,13 +17316,20 @@ TEXT runtime·cchk52_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0x8080, R8
 	CMPL	R8, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xc0c080, R8
+	CMPL	R8, $0x808080
 pop:
 	POPQ	R8
 ret:
@@ -13956,13 +17344,20 @@ TEXT runtime·cchk52_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0x8080, R9
 	CMPL	R9, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xc0c080, R9
+	CMPL	R9, $0x808080
 pop:
 	POPQ	R9
 ret:
@@ -13977,13 +17372,20 @@ TEXT runtime·cchk52_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0x8080, R10
 	CMPL	R10, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xc0c080, R10
+	CMPL	R10, $0x808080
 pop:
 	POPQ	R10
 ret:
@@ -13998,13 +17400,20 @@ TEXT runtime·cchk52_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0x8080, R11
 	CMPL	R11, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xc0c080, R11
+	CMPL	R11, $0x808080
 pop:
 	POPQ	R11
 ret:
@@ -14019,13 +17428,20 @@ TEXT runtime·cchk52_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0x8080, R12
 	CMPL	R12, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xc0c080, R12
+	CMPL	R12, $0x808080
 pop:
 	POPQ	R12
 ret:
@@ -14040,13 +17456,20 @@ TEXT runtime·cchk52_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0x8080, R13
 	CMPL	R13, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xc0c080, R13
+	CMPL	R13, $0x808080
 pop:
 	POPQ	R13
 ret:
@@ -14061,13 +17484,20 @@ TEXT runtime·cchk52_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0x8080, R15
 	CMPL	R15, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xc0c080, R15
+	CMPL	R15, $0x808080
 pop:
 	POPQ	R15
 ret:
@@ -14082,13 +17512,20 @@ TEXT runtime·cchk53_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0xa2a2, AX
 	CMPL	AX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xe2e2a2, AX
+	CMPL	AX, $0x808080
 pop:
 	POPQ	AX
 ret:
@@ -14103,13 +17540,20 @@ TEXT runtime·cchk53_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0xa2a2, CX
 	CMPL	CX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xe2e2a2, CX
+	CMPL	CX, $0x808080
 pop:
 	POPQ	CX
 ret:
@@ -14124,13 +17568,20 @@ TEXT runtime·cchk53_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0xa2a2, DX
 	CMPL	DX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xe2e2a2, DX
+	CMPL	DX, $0x808080
 pop:
 	POPQ	DX
 ret:
@@ -14145,13 +17596,20 @@ TEXT runtime·cchk53_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0xa2a2, BX
 	CMPL	BX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xe2e2a2, BX
+	CMPL	BX, $0x808080
 pop:
 	POPQ	BX
 ret:
@@ -14166,13 +17624,20 @@ TEXT runtime·cchk53_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0xa2a2, BP
 	CMPL	BP, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xe2e2a2, BP
+	CMPL	BP, $0x808080
 pop:
 	POPQ	BP
 ret:
@@ -14187,13 +17652,20 @@ TEXT runtime·cchk53_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0xa2a2, SI
 	CMPL	SI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xe2e2a2, SI
+	CMPL	SI, $0x808080
 pop:
 	POPQ	SI
 ret:
@@ -14208,13 +17680,20 @@ TEXT runtime·cchk53_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0xa2a2, DI
 	CMPL	DI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xe2e2a2, DI
+	CMPL	DI, $0x808080
 pop:
 	POPQ	DI
 ret:
@@ -14229,13 +17708,20 @@ TEXT runtime·cchk53_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0xa2a2, R8
 	CMPL	R8, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xe2e2a2, R8
+	CMPL	R8, $0x808080
 pop:
 	POPQ	R8
 ret:
@@ -14250,13 +17736,20 @@ TEXT runtime·cchk53_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0xa2a2, R9
 	CMPL	R9, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xe2e2a2, R9
+	CMPL	R9, $0x808080
 pop:
 	POPQ	R9
 ret:
@@ -14271,13 +17764,20 @@ TEXT runtime·cchk53_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0xa2a2, R10
 	CMPL	R10, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xe2e2a2, R10
+	CMPL	R10, $0x808080
 pop:
 	POPQ	R10
 ret:
@@ -14292,13 +17792,20 @@ TEXT runtime·cchk53_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0xa2a2, R11
 	CMPL	R11, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xe2e2a2, R11
+	CMPL	R11, $0x808080
 pop:
 	POPQ	R11
 ret:
@@ -14313,13 +17820,20 @@ TEXT runtime·cchk53_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0xa2a2, R12
 	CMPL	R12, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xe2e2a2, R12
+	CMPL	R12, $0x808080
 pop:
 	POPQ	R12
 ret:
@@ -14334,13 +17848,20 @@ TEXT runtime·cchk53_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0xa2a2, R13
 	CMPL	R13, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xe2e2a2, R13
+	CMPL	R13, $0x808080
 pop:
 	POPQ	R13
 ret:
@@ -14355,13 +17876,20 @@ TEXT runtime·cchk53_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$12, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0xa2a2, R15
 	CMPL	R15, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xe2e2a2, R15
+	CMPL	R15, $0x808080
 pop:
 	POPQ	R15
 ret:
@@ -14376,13 +17904,20 @@ TEXT runtime·cchk54_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0x8383, AX
 	CMPL	AX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xc3c383, AX
+	CMPL	AX, $0x818181
 pop:
 	POPQ	AX
 ret:
@@ -14397,13 +17932,20 @@ TEXT runtime·cchk54_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0x8383, CX
 	CMPL	CX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xc3c383, CX
+	CMPL	CX, $0x818181
 pop:
 	POPQ	CX
 ret:
@@ -14418,13 +17960,20 @@ TEXT runtime·cchk54_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0x8383, DX
 	CMPL	DX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xc3c383, DX
+	CMPL	DX, $0x818181
 pop:
 	POPQ	DX
 ret:
@@ -14439,13 +17988,20 @@ TEXT runtime·cchk54_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0x8383, BX
 	CMPL	BX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xc3c383, BX
+	CMPL	BX, $0x818181
 pop:
 	POPQ	BX
 ret:
@@ -14460,13 +18016,20 @@ TEXT runtime·cchk54_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0x8383, BP
 	CMPL	BP, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xc3c383, BP
+	CMPL	BP, $0x818181
 pop:
 	POPQ	BP
 ret:
@@ -14481,13 +18044,20 @@ TEXT runtime·cchk54_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0x8383, SI
 	CMPL	SI, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xc3c383, SI
+	CMPL	SI, $0x818181
 pop:
 	POPQ	SI
 ret:
@@ -14502,13 +18072,20 @@ TEXT runtime·cchk54_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0x8383, DI
 	CMPL	DI, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xc3c383, DI
+	CMPL	DI, $0x818181
 pop:
 	POPQ	DI
 ret:
@@ -14523,13 +18100,20 @@ TEXT runtime·cchk54_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0x8383, R8
 	CMPL	R8, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xc3c383, R8
+	CMPL	R8, $0x818181
 pop:
 	POPQ	R8
 ret:
@@ -14544,13 +18128,20 @@ TEXT runtime·cchk54_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0x8383, R9
 	CMPL	R9, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xc3c383, R9
+	CMPL	R9, $0x818181
 pop:
 	POPQ	R9
 ret:
@@ -14565,13 +18156,20 @@ TEXT runtime·cchk54_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0x8383, R10
 	CMPL	R10, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xc3c383, R10
+	CMPL	R10, $0x818181
 pop:
 	POPQ	R10
 ret:
@@ -14586,13 +18184,20 @@ TEXT runtime·cchk54_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0x8383, R11
 	CMPL	R11, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xc3c383, R11
+	CMPL	R11, $0x818181
 pop:
 	POPQ	R11
 ret:
@@ -14607,13 +18212,20 @@ TEXT runtime·cchk54_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0x8383, R12
 	CMPL	R12, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xc3c383, R12
+	CMPL	R12, $0x818181
 pop:
 	POPQ	R12
 ret:
@@ -14628,13 +18240,20 @@ TEXT runtime·cchk54_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0x8383, R13
 	CMPL	R13, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xc3c383, R13
+	CMPL	R13, $0x818181
 pop:
 	POPQ	R13
 ret:
@@ -14649,13 +18268,20 @@ TEXT runtime·cchk54_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0x8383, R15
 	CMPL	R15, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xc3c383, R15
+	CMPL	R15, $0x818181
 pop:
 	POPQ	R15
 ret:
@@ -14670,13 +18296,20 @@ TEXT runtime·cchk55_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0x8080, AX
 	CMPL	AX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xc0c080, AX
+	CMPL	AX, $0x808080
 pop:
 	POPQ	AX
 ret:
@@ -14691,13 +18324,20 @@ TEXT runtime·cchk55_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0x8080, CX
 	CMPL	CX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xc0c080, CX
+	CMPL	CX, $0x808080
 pop:
 	POPQ	CX
 ret:
@@ -14712,13 +18352,20 @@ TEXT runtime·cchk55_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0x8080, DX
 	CMPL	DX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xc0c080, DX
+	CMPL	DX, $0x808080
 pop:
 	POPQ	DX
 ret:
@@ -14733,13 +18380,20 @@ TEXT runtime·cchk55_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0x8080, BX
 	CMPL	BX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xc0c080, BX
+	CMPL	BX, $0x808080
 pop:
 	POPQ	BX
 ret:
@@ -14754,13 +18408,20 @@ TEXT runtime·cchk55_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0x8080, BP
 	CMPL	BP, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xc0c080, BP
+	CMPL	BP, $0x808080
 pop:
 	POPQ	BP
 ret:
@@ -14775,13 +18436,20 @@ TEXT runtime·cchk55_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0x8080, SI
 	CMPL	SI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xc0c080, SI
+	CMPL	SI, $0x808080
 pop:
 	POPQ	SI
 ret:
@@ -14796,13 +18464,20 @@ TEXT runtime·cchk55_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0x8080, DI
 	CMPL	DI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xc0c080, DI
+	CMPL	DI, $0x808080
 pop:
 	POPQ	DI
 ret:
@@ -14817,13 +18492,20 @@ TEXT runtime·cchk55_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0x8080, R8
 	CMPL	R8, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xc0c080, R8
+	CMPL	R8, $0x808080
 pop:
 	POPQ	R8
 ret:
@@ -14838,13 +18520,20 @@ TEXT runtime·cchk55_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0x8080, R9
 	CMPL	R9, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xc0c080, R9
+	CMPL	R9, $0x808080
 pop:
 	POPQ	R9
 ret:
@@ -14859,13 +18548,20 @@ TEXT runtime·cchk55_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0x8080, R10
 	CMPL	R10, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xc0c080, R10
+	CMPL	R10, $0x808080
 pop:
 	POPQ	R10
 ret:
@@ -14880,13 +18576,20 @@ TEXT runtime·cchk55_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0x8080, R11
 	CMPL	R11, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xc0c080, R11
+	CMPL	R11, $0x808080
 pop:
 	POPQ	R11
 ret:
@@ -14901,13 +18604,20 @@ TEXT runtime·cchk55_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0x8080, R12
 	CMPL	R12, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xc0c080, R12
+	CMPL	R12, $0x808080
 pop:
 	POPQ	R12
 ret:
@@ -14922,13 +18632,20 @@ TEXT runtime·cchk55_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0x8080, R13
 	CMPL	R13, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xc0c080, R13
+	CMPL	R13, $0x808080
 pop:
 	POPQ	R13
 ret:
@@ -14943,13 +18660,20 @@ TEXT runtime·cchk55_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0x8080, R15
 	CMPL	R15, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xc0c080, R15
+	CMPL	R15, $0x808080
 pop:
 	POPQ	R15
 ret:
@@ -14964,13 +18688,20 @@ TEXT runtime·cchk56_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0xa2a2, AX
 	CMPL	AX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xe2e2a2, AX
+	CMPL	AX, $0x808080
 pop:
 	POPQ	AX
 ret:
@@ -14985,13 +18716,20 @@ TEXT runtime·cchk56_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0xa2a2, CX
 	CMPL	CX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xe2e2a2, CX
+	CMPL	CX, $0x808080
 pop:
 	POPQ	CX
 ret:
@@ -15006,13 +18744,20 @@ TEXT runtime·cchk56_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0xa2a2, DX
 	CMPL	DX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xe2e2a2, DX
+	CMPL	DX, $0x808080
 pop:
 	POPQ	DX
 ret:
@@ -15027,13 +18772,20 @@ TEXT runtime·cchk56_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0xa2a2, BX
 	CMPL	BX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xe2e2a2, BX
+	CMPL	BX, $0x808080
 pop:
 	POPQ	BX
 ret:
@@ -15048,13 +18800,20 @@ TEXT runtime·cchk56_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0xa2a2, BP
 	CMPL	BP, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xe2e2a2, BP
+	CMPL	BP, $0x808080
 pop:
 	POPQ	BP
 ret:
@@ -15069,13 +18828,20 @@ TEXT runtime·cchk56_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0xa2a2, SI
 	CMPL	SI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xe2e2a2, SI
+	CMPL	SI, $0x808080
 pop:
 	POPQ	SI
 ret:
@@ -15090,13 +18856,20 @@ TEXT runtime·cchk56_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0xa2a2, DI
 	CMPL	DI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xe2e2a2, DI
+	CMPL	DI, $0x808080
 pop:
 	POPQ	DI
 ret:
@@ -15111,13 +18884,20 @@ TEXT runtime·cchk56_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0xa2a2, R8
 	CMPL	R8, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xe2e2a2, R8
+	CMPL	R8, $0x808080
 pop:
 	POPQ	R8
 ret:
@@ -15132,13 +18912,20 @@ TEXT runtime·cchk56_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0xa2a2, R9
 	CMPL	R9, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xe2e2a2, R9
+	CMPL	R9, $0x808080
 pop:
 	POPQ	R9
 ret:
@@ -15153,13 +18940,20 @@ TEXT runtime·cchk56_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0xa2a2, R10
 	CMPL	R10, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xe2e2a2, R10
+	CMPL	R10, $0x808080
 pop:
 	POPQ	R10
 ret:
@@ -15174,13 +18968,20 @@ TEXT runtime·cchk56_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0xa2a2, R11
 	CMPL	R11, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xe2e2a2, R11
+	CMPL	R11, $0x808080
 pop:
 	POPQ	R11
 ret:
@@ -15195,13 +18996,20 @@ TEXT runtime·cchk56_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0xa2a2, R12
 	CMPL	R12, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xe2e2a2, R12
+	CMPL	R12, $0x808080
 pop:
 	POPQ	R12
 ret:
@@ -15216,13 +19024,20 @@ TEXT runtime·cchk56_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0xa2a2, R13
 	CMPL	R13, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xe2e2a2, R13
+	CMPL	R13, $0x808080
 pop:
 	POPQ	R13
 ret:
@@ -15237,13 +19052,20 @@ TEXT runtime·cchk56_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$13, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0xa2a2, R15
 	CMPL	R15, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xe2e2a2, R15
+	CMPL	R15, $0x808080
 pop:
 	POPQ	R15
 ret:
@@ -15258,13 +19080,20 @@ TEXT runtime·cchk57_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0x8383, AX
 	CMPL	AX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xc3c383, AX
+	CMPL	AX, $0x818181
 pop:
 	POPQ	AX
 ret:
@@ -15279,13 +19108,20 @@ TEXT runtime·cchk57_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0x8383, CX
 	CMPL	CX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xc3c383, CX
+	CMPL	CX, $0x818181
 pop:
 	POPQ	CX
 ret:
@@ -15300,13 +19136,20 @@ TEXT runtime·cchk57_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0x8383, DX
 	CMPL	DX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xc3c383, DX
+	CMPL	DX, $0x818181
 pop:
 	POPQ	DX
 ret:
@@ -15321,13 +19164,20 @@ TEXT runtime·cchk57_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0x8383, BX
 	CMPL	BX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xc3c383, BX
+	CMPL	BX, $0x818181
 pop:
 	POPQ	BX
 ret:
@@ -15342,13 +19192,20 @@ TEXT runtime·cchk57_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0x8383, BP
 	CMPL	BP, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xc3c383, BP
+	CMPL	BP, $0x818181
 pop:
 	POPQ	BP
 ret:
@@ -15363,13 +19220,20 @@ TEXT runtime·cchk57_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0x8383, SI
 	CMPL	SI, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xc3c383, SI
+	CMPL	SI, $0x818181
 pop:
 	POPQ	SI
 ret:
@@ -15384,13 +19248,20 @@ TEXT runtime·cchk57_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0x8383, DI
 	CMPL	DI, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xc3c383, DI
+	CMPL	DI, $0x818181
 pop:
 	POPQ	DI
 ret:
@@ -15405,13 +19276,20 @@ TEXT runtime·cchk57_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0x8383, R8
 	CMPL	R8, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xc3c383, R8
+	CMPL	R8, $0x818181
 pop:
 	POPQ	R8
 ret:
@@ -15426,13 +19304,20 @@ TEXT runtime·cchk57_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0x8383, R9
 	CMPL	R9, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xc3c383, R9
+	CMPL	R9, $0x818181
 pop:
 	POPQ	R9
 ret:
@@ -15447,13 +19332,20 @@ TEXT runtime·cchk57_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0x8383, R10
 	CMPL	R10, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xc3c383, R10
+	CMPL	R10, $0x818181
 pop:
 	POPQ	R10
 ret:
@@ -15468,13 +19360,20 @@ TEXT runtime·cchk57_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0x8383, R11
 	CMPL	R11, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xc3c383, R11
+	CMPL	R11, $0x818181
 pop:
 	POPQ	R11
 ret:
@@ -15489,13 +19388,20 @@ TEXT runtime·cchk57_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0x8383, R12
 	CMPL	R12, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xc3c383, R12
+	CMPL	R12, $0x818181
 pop:
 	POPQ	R12
 ret:
@@ -15510,13 +19416,20 @@ TEXT runtime·cchk57_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0x8383, R13
 	CMPL	R13, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xc3c383, R13
+	CMPL	R13, $0x818181
 pop:
 	POPQ	R13
 ret:
@@ -15531,13 +19444,20 @@ TEXT runtime·cchk57_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0x8383, R15
 	CMPL	R15, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xc3c383, R15
+	CMPL	R15, $0x818181
 pop:
 	POPQ	R15
 ret:
@@ -15552,13 +19472,20 @@ TEXT runtime·cchk58_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0x8080, AX
 	CMPL	AX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xc0c080, AX
+	CMPL	AX, $0x808080
 pop:
 	POPQ	AX
 ret:
@@ -15573,13 +19500,20 @@ TEXT runtime·cchk58_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0x8080, CX
 	CMPL	CX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xc0c080, CX
+	CMPL	CX, $0x808080
 pop:
 	POPQ	CX
 ret:
@@ -15594,13 +19528,20 @@ TEXT runtime·cchk58_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0x8080, DX
 	CMPL	DX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xc0c080, DX
+	CMPL	DX, $0x808080
 pop:
 	POPQ	DX
 ret:
@@ -15615,13 +19556,20 @@ TEXT runtime·cchk58_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0x8080, BX
 	CMPL	BX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xc0c080, BX
+	CMPL	BX, $0x808080
 pop:
 	POPQ	BX
 ret:
@@ -15636,13 +19584,20 @@ TEXT runtime·cchk58_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0x8080, BP
 	CMPL	BP, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xc0c080, BP
+	CMPL	BP, $0x808080
 pop:
 	POPQ	BP
 ret:
@@ -15657,13 +19612,20 @@ TEXT runtime·cchk58_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0x8080, SI
 	CMPL	SI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xc0c080, SI
+	CMPL	SI, $0x808080
 pop:
 	POPQ	SI
 ret:
@@ -15678,13 +19640,20 @@ TEXT runtime·cchk58_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0x8080, DI
 	CMPL	DI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xc0c080, DI
+	CMPL	DI, $0x808080
 pop:
 	POPQ	DI
 ret:
@@ -15699,13 +19668,20 @@ TEXT runtime·cchk58_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0x8080, R8
 	CMPL	R8, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xc0c080, R8
+	CMPL	R8, $0x808080
 pop:
 	POPQ	R8
 ret:
@@ -15720,13 +19696,20 @@ TEXT runtime·cchk58_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0x8080, R9
 	CMPL	R9, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xc0c080, R9
+	CMPL	R9, $0x808080
 pop:
 	POPQ	R9
 ret:
@@ -15741,13 +19724,20 @@ TEXT runtime·cchk58_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0x8080, R10
 	CMPL	R10, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xc0c080, R10
+	CMPL	R10, $0x808080
 pop:
 	POPQ	R10
 ret:
@@ -15762,13 +19752,20 @@ TEXT runtime·cchk58_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0x8080, R11
 	CMPL	R11, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xc0c080, R11
+	CMPL	R11, $0x808080
 pop:
 	POPQ	R11
 ret:
@@ -15783,13 +19780,20 @@ TEXT runtime·cchk58_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0x8080, R12
 	CMPL	R12, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xc0c080, R12
+	CMPL	R12, $0x808080
 pop:
 	POPQ	R12
 ret:
@@ -15804,13 +19808,20 @@ TEXT runtime·cchk58_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0x8080, R13
 	CMPL	R13, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xc0c080, R13
+	CMPL	R13, $0x808080
 pop:
 	POPQ	R13
 ret:
@@ -15825,13 +19836,20 @@ TEXT runtime·cchk58_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0x8080, R15
 	CMPL	R15, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xc0c080, R15
+	CMPL	R15, $0x808080
 pop:
 	POPQ	R15
 ret:
@@ -15846,13 +19864,20 @@ TEXT runtime·cchk59_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0xa2a2, AX
 	CMPL	AX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xe2e2a2, AX
+	CMPL	AX, $0x808080
 pop:
 	POPQ	AX
 ret:
@@ -15867,13 +19892,20 @@ TEXT runtime·cchk59_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0xa2a2, CX
 	CMPL	CX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xe2e2a2, CX
+	CMPL	CX, $0x808080
 pop:
 	POPQ	CX
 ret:
@@ -15888,13 +19920,20 @@ TEXT runtime·cchk59_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0xa2a2, DX
 	CMPL	DX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xe2e2a2, DX
+	CMPL	DX, $0x808080
 pop:
 	POPQ	DX
 ret:
@@ -15909,13 +19948,20 @@ TEXT runtime·cchk59_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0xa2a2, BX
 	CMPL	BX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xe2e2a2, BX
+	CMPL	BX, $0x808080
 pop:
 	POPQ	BX
 ret:
@@ -15930,13 +19976,20 @@ TEXT runtime·cchk59_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0xa2a2, BP
 	CMPL	BP, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xe2e2a2, BP
+	CMPL	BP, $0x808080
 pop:
 	POPQ	BP
 ret:
@@ -15951,13 +20004,20 @@ TEXT runtime·cchk59_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0xa2a2, SI
 	CMPL	SI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xe2e2a2, SI
+	CMPL	SI, $0x808080
 pop:
 	POPQ	SI
 ret:
@@ -15972,13 +20032,20 @@ TEXT runtime·cchk59_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0xa2a2, DI
 	CMPL	DI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xe2e2a2, DI
+	CMPL	DI, $0x808080
 pop:
 	POPQ	DI
 ret:
@@ -15993,13 +20060,20 @@ TEXT runtime·cchk59_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0xa2a2, R8
 	CMPL	R8, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xe2e2a2, R8
+	CMPL	R8, $0x808080
 pop:
 	POPQ	R8
 ret:
@@ -16014,13 +20088,20 @@ TEXT runtime·cchk59_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0xa2a2, R9
 	CMPL	R9, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xe2e2a2, R9
+	CMPL	R9, $0x808080
 pop:
 	POPQ	R9
 ret:
@@ -16035,13 +20116,20 @@ TEXT runtime·cchk59_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0xa2a2, R10
 	CMPL	R10, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xe2e2a2, R10
+	CMPL	R10, $0x808080
 pop:
 	POPQ	R10
 ret:
@@ -16056,13 +20144,20 @@ TEXT runtime·cchk59_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0xa2a2, R11
 	CMPL	R11, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xe2e2a2, R11
+	CMPL	R11, $0x808080
 pop:
 	POPQ	R11
 ret:
@@ -16077,13 +20172,20 @@ TEXT runtime·cchk59_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0xa2a2, R12
 	CMPL	R12, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xe2e2a2, R12
+	CMPL	R12, $0x808080
 pop:
 	POPQ	R12
 ret:
@@ -16098,13 +20200,20 @@ TEXT runtime·cchk59_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0xa2a2, R13
 	CMPL	R13, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xe2e2a2, R13
+	CMPL	R13, $0x808080
 pop:
 	POPQ	R13
 ret:
@@ -16119,13 +20228,20 @@ TEXT runtime·cchk59_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$14, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0xa2a2, R15
 	CMPL	R15, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xe2e2a2, R15
+	CMPL	R15, $0x808080
 pop:
 	POPQ	R15
 ret:
@@ -16140,13 +20256,20 @@ TEXT runtime·cchk60_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0x8383, AX
 	CMPL	AX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xc3c383, AX
+	CMPL	AX, $0x818181
 pop:
 	POPQ	AX
 ret:
@@ -16161,13 +20284,20 @@ TEXT runtime·cchk60_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0x8383, CX
 	CMPL	CX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xc3c383, CX
+	CMPL	CX, $0x818181
 pop:
 	POPQ	CX
 ret:
@@ -16182,13 +20312,20 @@ TEXT runtime·cchk60_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0x8383, DX
 	CMPL	DX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xc3c383, DX
+	CMPL	DX, $0x818181
 pop:
 	POPQ	DX
 ret:
@@ -16203,13 +20340,20 @@ TEXT runtime·cchk60_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0x8383, BX
 	CMPL	BX, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xc3c383, BX
+	CMPL	BX, $0x818181
 pop:
 	POPQ	BX
 ret:
@@ -16224,13 +20368,20 @@ TEXT runtime·cchk60_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0x8383, BP
 	CMPL	BP, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xc3c383, BP
+	CMPL	BP, $0x818181
 pop:
 	POPQ	BP
 ret:
@@ -16245,13 +20396,20 @@ TEXT runtime·cchk60_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0x8383, SI
 	CMPL	SI, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xc3c383, SI
+	CMPL	SI, $0x818181
 pop:
 	POPQ	SI
 ret:
@@ -16266,13 +20424,20 @@ TEXT runtime·cchk60_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0x8383, DI
 	CMPL	DI, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xc3c383, DI
+	CMPL	DI, $0x818181
 pop:
 	POPQ	DI
 ret:
@@ -16287,13 +20452,20 @@ TEXT runtime·cchk60_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0x8383, R8
 	CMPL	R8, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xc3c383, R8
+	CMPL	R8, $0x818181
 pop:
 	POPQ	R8
 ret:
@@ -16308,13 +20480,20 @@ TEXT runtime·cchk60_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0x8383, R9
 	CMPL	R9, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xc3c383, R9
+	CMPL	R9, $0x818181
 pop:
 	POPQ	R9
 ret:
@@ -16329,13 +20508,20 @@ TEXT runtime·cchk60_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0x8383, R10
 	CMPL	R10, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xc3c383, R10
+	CMPL	R10, $0x818181
 pop:
 	POPQ	R10
 ret:
@@ -16350,13 +20536,20 @@ TEXT runtime·cchk60_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0x8383, R11
 	CMPL	R11, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xc3c383, R11
+	CMPL	R11, $0x818181
 pop:
 	POPQ	R11
 ret:
@@ -16371,13 +20564,20 @@ TEXT runtime·cchk60_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0x8383, R12
 	CMPL	R12, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xc3c383, R12
+	CMPL	R12, $0x818181
 pop:
 	POPQ	R12
 ret:
@@ -16392,13 +20592,20 @@ TEXT runtime·cchk60_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0x8383, R13
 	CMPL	R13, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xc3c383, R13
+	CMPL	R13, $0x818181
 pop:
 	POPQ	R13
 ret:
@@ -16413,13 +20620,20 @@ TEXT runtime·cchk60_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0x8383, R15
 	CMPL	R15, $0x8181
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xc3c383, R15
+	CMPL	R15, $0x818181
 pop:
 	POPQ	R15
 ret:
@@ -16434,13 +20648,20 @@ TEXT runtime·cchk61_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0x8080, AX
 	CMPL	AX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xc0c080, AX
+	CMPL	AX, $0x808080
 pop:
 	POPQ	AX
 ret:
@@ -16455,13 +20676,20 @@ TEXT runtime·cchk61_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0x8080, CX
 	CMPL	CX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xc0c080, CX
+	CMPL	CX, $0x808080
 pop:
 	POPQ	CX
 ret:
@@ -16476,13 +20704,20 @@ TEXT runtime·cchk61_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0x8080, DX
 	CMPL	DX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xc0c080, DX
+	CMPL	DX, $0x808080
 pop:
 	POPQ	DX
 ret:
@@ -16497,13 +20732,20 @@ TEXT runtime·cchk61_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0x8080, BX
 	CMPL	BX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xc0c080, BX
+	CMPL	BX, $0x808080
 pop:
 	POPQ	BX
 ret:
@@ -16518,13 +20760,20 @@ TEXT runtime·cchk61_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0x8080, BP
 	CMPL	BP, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xc0c080, BP
+	CMPL	BP, $0x808080
 pop:
 	POPQ	BP
 ret:
@@ -16539,13 +20788,20 @@ TEXT runtime·cchk61_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0x8080, SI
 	CMPL	SI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xc0c080, SI
+	CMPL	SI, $0x808080
 pop:
 	POPQ	SI
 ret:
@@ -16560,13 +20816,20 @@ TEXT runtime·cchk61_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0x8080, DI
 	CMPL	DI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xc0c080, DI
+	CMPL	DI, $0x808080
 pop:
 	POPQ	DI
 ret:
@@ -16581,13 +20844,20 @@ TEXT runtime·cchk61_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0x8080, R8
 	CMPL	R8, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xc0c080, R8
+	CMPL	R8, $0x808080
 pop:
 	POPQ	R8
 ret:
@@ -16602,13 +20872,20 @@ TEXT runtime·cchk61_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0x8080, R9
 	CMPL	R9, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xc0c080, R9
+	CMPL	R9, $0x808080
 pop:
 	POPQ	R9
 ret:
@@ -16623,13 +20900,20 @@ TEXT runtime·cchk61_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0x8080, R10
 	CMPL	R10, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xc0c080, R10
+	CMPL	R10, $0x808080
 pop:
 	POPQ	R10
 ret:
@@ -16644,13 +20928,20 @@ TEXT runtime·cchk61_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0x8080, R11
 	CMPL	R11, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xc0c080, R11
+	CMPL	R11, $0x808080
 pop:
 	POPQ	R11
 ret:
@@ -16665,13 +20956,20 @@ TEXT runtime·cchk61_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0x8080, R12
 	CMPL	R12, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xc0c080, R12
+	CMPL	R12, $0x808080
 pop:
 	POPQ	R12
 ret:
@@ -16686,13 +20984,20 @@ TEXT runtime·cchk61_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0x8080, R13
 	CMPL	R13, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xc0c080, R13
+	CMPL	R13, $0x808080
 pop:
 	POPQ	R13
 ret:
@@ -16707,13 +21012,20 @@ TEXT runtime·cchk61_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0x8080, R15
 	CMPL	R15, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xc0c080, R15
+	CMPL	R15, $0x808080
 pop:
 	POPQ	R15
 ret:
@@ -16728,13 +21040,20 @@ TEXT runtime·cchk62_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, AX
 	SHRL	$3, AX
 	CMPL	AX, $1
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVWLZX	0(AX), AX
 	ANDL	$0xa2a2, AX
 	CMPL	AX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xe2e2a2, AX
+	CMPL	AX, $0x808080
 pop:
 	POPQ	AX
 ret:
@@ -16749,13 +21068,20 @@ TEXT runtime·cchk62_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, CX
 	SHRL	$3, CX
 	CMPL	CX, $1
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVWLZX	0(CX), CX
 	ANDL	$0xa2a2, CX
 	CMPL	CX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xe2e2a2, CX
+	CMPL	CX, $0x808080
 pop:
 	POPQ	CX
 ret:
@@ -16770,13 +21096,20 @@ TEXT runtime·cchk62_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, DX
 	SHRL	$3, DX
 	CMPL	DX, $1
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVWLZX	0(DX), DX
 	ANDL	$0xa2a2, DX
 	CMPL	DX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xe2e2a2, DX
+	CMPL	DX, $0x808080
 pop:
 	POPQ	DX
 ret:
@@ -16791,13 +21124,20 @@ TEXT runtime·cchk62_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, BX
 	SHRL	$3, BX
 	CMPL	BX, $1
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVWLZX	0(BX), BX
 	ANDL	$0xa2a2, BX
 	CMPL	BX, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xe2e2a2, BX
+	CMPL	BX, $0x808080
 pop:
 	POPQ	BX
 ret:
@@ -16812,13 +21152,20 @@ TEXT runtime·cchk62_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, BP
 	SHRL	$3, BP
 	CMPL	BP, $1
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVWLZX	0(BP), BP
 	ANDL	$0xa2a2, BP
 	CMPL	BP, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xe2e2a2, BP
+	CMPL	BP, $0x808080
 pop:
 	POPQ	BP
 ret:
@@ -16833,13 +21180,20 @@ TEXT runtime·cchk62_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, SI
 	SHRL	$3, SI
 	CMPL	SI, $1
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVWLZX	0(SI), SI
 	ANDL	$0xa2a2, SI
 	CMPL	SI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xe2e2a2, SI
+	CMPL	SI, $0x808080
 pop:
 	POPQ	SI
 ret:
@@ -16854,13 +21208,20 @@ TEXT runtime·cchk62_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, DI
 	SHRL	$3, DI
 	CMPL	DI, $1
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVWLZX	0(DI), DI
 	ANDL	$0xa2a2, DI
 	CMPL	DI, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xe2e2a2, DI
+	CMPL	DI, $0x808080
 pop:
 	POPQ	DI
 ret:
@@ -16875,13 +21236,20 @@ TEXT runtime·cchk62_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R8
 	SHRL	$3, R8
 	CMPL	R8, $1
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVWLZX	0(R8), R8
 	ANDL	$0xa2a2, R8
 	CMPL	R8, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xe2e2a2, R8
+	CMPL	R8, $0x808080
 pop:
 	POPQ	R8
 ret:
@@ -16896,13 +21264,20 @@ TEXT runtime·cchk62_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R9
 	SHRL	$3, R9
 	CMPL	R9, $1
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVWLZX	0(R9), R9
 	ANDL	$0xa2a2, R9
 	CMPL	R9, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xe2e2a2, R9
+	CMPL	R9, $0x808080
 pop:
 	POPQ	R9
 ret:
@@ -16917,13 +21292,20 @@ TEXT runtime·cchk62_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R10
 	SHRL	$3, R10
 	CMPL	R10, $1
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVWLZX	0(R10), R10
 	ANDL	$0xa2a2, R10
 	CMPL	R10, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xe2e2a2, R10
+	CMPL	R10, $0x808080
 pop:
 	POPQ	R10
 ret:
@@ -16938,13 +21320,20 @@ TEXT runtime·cchk62_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R11
 	SHRL	$3, R11
 	CMPL	R11, $1
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVWLZX	0(R11), R11
 	ANDL	$0xa2a2, R11
 	CMPL	R11, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xe2e2a2, R11
+	CMPL	R11, $0x808080
 pop:
 	POPQ	R11
 ret:
@@ -16959,13 +21348,20 @@ TEXT runtime·cchk62_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R12
 	SHRL	$3, R12
 	CMPL	R12, $1
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVWLZX	0(R12), R12
 	ANDL	$0xa2a2, R12
 	CMPL	R12, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xe2e2a2, R12
+	CMPL	R12, $0x808080
 pop:
 	POPQ	R12
 ret:
@@ -16980,13 +21376,20 @@ TEXT runtime·cchk62_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R13
 	SHRL	$3, R13
 	CMPL	R13, $1
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVWLZX	0(R13), R13
 	ANDL	$0xa2a2, R13
 	CMPL	R13, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xe2e2a2, R13
+	CMPL	R13, $0x808080
 pop:
 	POPQ	R13
 ret:
@@ -17001,13 +21404,20 @@ TEXT runtime·cchk62_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$15, R15
 	SHRL	$3, R15
 	CMPL	R15, $1
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVWLZX	0(R15), R15
 	ANDL	$0xa2a2, R15
 	CMPL	R15, $0x8080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xe2e2a2, R15
+	CMPL	R15, $0x808080
 pop:
 	POPQ	R15
 ret:
@@ -17232,13 +21642,20 @@ TEXT runtime·cchk64_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, AX
 	SHRL	$3, AX
 	CMPL	AX, $2
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVL	0(AX), AX
 	ANDL	$0x838383, AX
 	CMPL	AX, $0x818181
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xc3c3c383, AX
+	CMPL	AX, $0x81818181
 pop:
 	POPQ	AX
 ret:
@@ -17253,13 +21670,20 @@ TEXT runtime·cchk64_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, CX
 	SHRL	$3, CX
 	CMPL	CX, $2
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVL	0(CX), CX
 	ANDL	$0x838383, CX
 	CMPL	CX, $0x818181
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xc3c3c383, CX
+	CMPL	CX, $0x81818181
 pop:
 	POPQ	CX
 ret:
@@ -17274,13 +21698,20 @@ TEXT runtime·cchk64_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, DX
 	SHRL	$3, DX
 	CMPL	DX, $2
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVL	0(DX), DX
 	ANDL	$0x838383, DX
 	CMPL	DX, $0x818181
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xc3c3c383, DX
+	CMPL	DX, $0x81818181
 pop:
 	POPQ	DX
 ret:
@@ -17295,13 +21726,20 @@ TEXT runtime·cchk64_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, BX
 	SHRL	$3, BX
 	CMPL	BX, $2
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVL	0(BX), BX
 	ANDL	$0x838383, BX
 	CMPL	BX, $0x818181
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xc3c3c383, BX
+	CMPL	BX, $0x81818181
 pop:
 	POPQ	BX
 ret:
@@ -17316,13 +21754,20 @@ TEXT runtime·cchk64_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, BP
 	SHRL	$3, BP
 	CMPL	BP, $2
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVL	0(BP), BP
 	ANDL	$0x838383, BP
 	CMPL	BP, $0x818181
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xc3c3c383, BP
+	CMPL	BP, $0x81818181
 pop:
 	POPQ	BP
 ret:
@@ -17337,13 +21782,20 @@ TEXT runtime·cchk64_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, SI
 	SHRL	$3, SI
 	CMPL	SI, $2
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVL	0(SI), SI
 	ANDL	$0x838383, SI
 	CMPL	SI, $0x818181
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xc3c3c383, SI
+	CMPL	SI, $0x81818181
 pop:
 	POPQ	SI
 ret:
@@ -17358,13 +21810,20 @@ TEXT runtime·cchk64_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, DI
 	SHRL	$3, DI
 	CMPL	DI, $2
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVL	0(DI), DI
 	ANDL	$0x838383, DI
 	CMPL	DI, $0x818181
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xc3c3c383, DI
+	CMPL	DI, $0x81818181
 pop:
 	POPQ	DI
 ret:
@@ -17379,13 +21838,20 @@ TEXT runtime·cchk64_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R8
 	SHRL	$3, R8
 	CMPL	R8, $2
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVL	0(R8), R8
 	ANDL	$0x838383, R8
 	CMPL	R8, $0x818181
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xc3c3c383, R8
+	CMPL	R8, $0x81818181
 pop:
 	POPQ	R8
 ret:
@@ -17400,13 +21866,20 @@ TEXT runtime·cchk64_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R9
 	SHRL	$3, R9
 	CMPL	R9, $2
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVL	0(R9), R9
 	ANDL	$0x838383, R9
 	CMPL	R9, $0x818181
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xc3c3c383, R9
+	CMPL	R9, $0x81818181
 pop:
 	POPQ	R9
 ret:
@@ -17421,13 +21894,20 @@ TEXT runtime·cchk64_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R10
 	SHRL	$3, R10
 	CMPL	R10, $2
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVL	0(R10), R10
 	ANDL	$0x838383, R10
 	CMPL	R10, $0x818181
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xc3c3c383, R10
+	CMPL	R10, $0x81818181
 pop:
 	POPQ	R10
 ret:
@@ -17442,13 +21922,20 @@ TEXT runtime·cchk64_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R11
 	SHRL	$3, R11
 	CMPL	R11, $2
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVL	0(R11), R11
 	ANDL	$0x838383, R11
 	CMPL	R11, $0x818181
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xc3c3c383, R11
+	CMPL	R11, $0x81818181
 pop:
 	POPQ	R11
 ret:
@@ -17463,13 +21950,20 @@ TEXT runtime·cchk64_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R12
 	SHRL	$3, R12
 	CMPL	R12, $2
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVL	0(R12), R12
 	ANDL	$0x838383, R12
 	CMPL	R12, $0x818181
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xc3c3c383, R12
+	CMPL	R12, $0x81818181
 pop:
 	POPQ	R12
 ret:
@@ -17484,13 +21978,20 @@ TEXT runtime·cchk64_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R13
 	SHRL	$3, R13
 	CMPL	R13, $2
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVL	0(R13), R13
 	ANDL	$0x838383, R13
 	CMPL	R13, $0x818181
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xc3c3c383, R13
+	CMPL	R13, $0x81818181
 pop:
 	POPQ	R13
 ret:
@@ -17505,13 +22006,20 @@ TEXT runtime·cchk64_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R15
 	SHRL	$3, R15
 	CMPL	R15, $2
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVL	0(R15), R15
 	ANDL	$0x838383, R15
 	CMPL	R15, $0x818181
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xc3c3c383, R15
+	CMPL	R15, $0x81818181
 pop:
 	POPQ	R15
 ret:
@@ -17526,13 +22034,20 @@ TEXT runtime·cchk65_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, AX
 	SHRL	$3, AX
 	CMPL	AX, $2
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVL	0(AX), AX
 	ANDL	$0x808080, AX
 	CMPL	AX, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xc0c0c080, AX
+	CMPL	AX, $0x80808080
 pop:
 	POPQ	AX
 ret:
@@ -17547,13 +22062,20 @@ TEXT runtime·cchk65_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, CX
 	SHRL	$3, CX
 	CMPL	CX, $2
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVL	0(CX), CX
 	ANDL	$0x808080, CX
 	CMPL	CX, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xc0c0c080, CX
+	CMPL	CX, $0x80808080
 pop:
 	POPQ	CX
 ret:
@@ -17568,13 +22090,20 @@ TEXT runtime·cchk65_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, DX
 	SHRL	$3, DX
 	CMPL	DX, $2
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVL	0(DX), DX
 	ANDL	$0x808080, DX
 	CMPL	DX, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xc0c0c080, DX
+	CMPL	DX, $0x80808080
 pop:
 	POPQ	DX
 ret:
@@ -17589,13 +22118,20 @@ TEXT runtime·cchk65_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, BX
 	SHRL	$3, BX
 	CMPL	BX, $2
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVL	0(BX), BX
 	ANDL	$0x808080, BX
 	CMPL	BX, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xc0c0c080, BX
+	CMPL	BX, $0x80808080
 pop:
 	POPQ	BX
 ret:
@@ -17610,13 +22146,20 @@ TEXT runtime·cchk65_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, BP
 	SHRL	$3, BP
 	CMPL	BP, $2
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVL	0(BP), BP
 	ANDL	$0x808080, BP
 	CMPL	BP, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xc0c0c080, BP
+	CMPL	BP, $0x80808080
 pop:
 	POPQ	BP
 ret:
@@ -17631,13 +22174,20 @@ TEXT runtime·cchk65_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, SI
 	SHRL	$3, SI
 	CMPL	SI, $2
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVL	0(SI), SI
 	ANDL	$0x808080, SI
 	CMPL	SI, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xc0c0c080, SI
+	CMPL	SI, $0x80808080
 pop:
 	POPQ	SI
 ret:
@@ -17652,13 +22202,20 @@ TEXT runtime·cchk65_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, DI
 	SHRL	$3, DI
 	CMPL	DI, $2
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVL	0(DI), DI
 	ANDL	$0x808080, DI
 	CMPL	DI, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xc0c0c080, DI
+	CMPL	DI, $0x80808080
 pop:
 	POPQ	DI
 ret:
@@ -17673,13 +22230,20 @@ TEXT runtime·cchk65_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R8
 	SHRL	$3, R8
 	CMPL	R8, $2
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVL	0(R8), R8
 	ANDL	$0x808080, R8
 	CMPL	R8, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xc0c0c080, R8
+	CMPL	R8, $0x80808080
 pop:
 	POPQ	R8
 ret:
@@ -17694,13 +22258,20 @@ TEXT runtime·cchk65_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R9
 	SHRL	$3, R9
 	CMPL	R9, $2
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVL	0(R9), R9
 	ANDL	$0x808080, R9
 	CMPL	R9, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xc0c0c080, R9
+	CMPL	R9, $0x80808080
 pop:
 	POPQ	R9
 ret:
@@ -17715,13 +22286,20 @@ TEXT runtime·cchk65_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R10
 	SHRL	$3, R10
 	CMPL	R10, $2
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVL	0(R10), R10
 	ANDL	$0x808080, R10
 	CMPL	R10, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xc0c0c080, R10
+	CMPL	R10, $0x80808080
 pop:
 	POPQ	R10
 ret:
@@ -17736,13 +22314,20 @@ TEXT runtime·cchk65_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R11
 	SHRL	$3, R11
 	CMPL	R11, $2
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVL	0(R11), R11
 	ANDL	$0x808080, R11
 	CMPL	R11, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xc0c0c080, R11
+	CMPL	R11, $0x80808080
 pop:
 	POPQ	R11
 ret:
@@ -17757,13 +22342,20 @@ TEXT runtime·cchk65_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R12
 	SHRL	$3, R12
 	CMPL	R12, $2
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVL	0(R12), R12
 	ANDL	$0x808080, R12
 	CMPL	R12, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xc0c0c080, R12
+	CMPL	R12, $0x80808080
 pop:
 	POPQ	R12
 ret:
@@ -17778,13 +22370,20 @@ TEXT runtime·cchk65_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R13
 	SHRL	$3, R13
 	CMPL	R13, $2
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVL	0(R13), R13
 	ANDL	$0x808080, R13
 	CMPL	R13, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xc0c0c080, R13
+	CMPL	R13, $0x80808080
 pop:
 	POPQ	R13
 ret:
@@ -17799,13 +22398,20 @@ TEXT runtime·cchk65_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R15
 	SHRL	$3, R15
 	CMPL	R15, $2
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVL	0(R15), R15
 	ANDL	$0x808080, R15
 	CMPL	R15, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xc0c0c080, R15
+	CMPL	R15, $0x80808080
 pop:
 	POPQ	R15
 ret:
@@ -17820,13 +22426,20 @@ TEXT runtime·cchk66_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, AX
 	SHRL	$3, AX
 	CMPL	AX, $2
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVL	0(AX), AX
 	ANDL	$0xa2a2a2, AX
 	CMPL	AX, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVL	0(AX), AX
+	ANDL	$0xe2e2e2a2, AX
+	CMPL	AX, $0x80808080
 pop:
 	POPQ	AX
 ret:
@@ -17841,13 +22454,20 @@ TEXT runtime·cchk66_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, CX
 	SHRL	$3, CX
 	CMPL	CX, $2
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVL	0(CX), CX
 	ANDL	$0xa2a2a2, CX
 	CMPL	CX, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVL	0(CX), CX
+	ANDL	$0xe2e2e2a2, CX
+	CMPL	CX, $0x80808080
 pop:
 	POPQ	CX
 ret:
@@ -17862,13 +22482,20 @@ TEXT runtime·cchk66_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, DX
 	SHRL	$3, DX
 	CMPL	DX, $2
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVL	0(DX), DX
 	ANDL	$0xa2a2a2, DX
 	CMPL	DX, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVL	0(DX), DX
+	ANDL	$0xe2e2e2a2, DX
+	CMPL	DX, $0x80808080
 pop:
 	POPQ	DX
 ret:
@@ -17883,13 +22510,20 @@ TEXT runtime·cchk66_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, BX
 	SHRL	$3, BX
 	CMPL	BX, $2
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVL	0(BX), BX
 	ANDL	$0xa2a2a2, BX
 	CMPL	BX, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVL	0(BX), BX
+	ANDL	$0xe2e2e2a2, BX
+	CMPL	BX, $0x80808080
 pop:
 	POPQ	BX
 ret:
@@ -17904,13 +22538,20 @@ TEXT runtime·cchk66_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, BP
 	SHRL	$3, BP
 	CMPL	BP, $2
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVL	0(BP), BP
 	ANDL	$0xa2a2a2, BP
 	CMPL	BP, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVL	0(BP), BP
+	ANDL	$0xe2e2e2a2, BP
+	CMPL	BP, $0x80808080
 pop:
 	POPQ	BP
 ret:
@@ -17925,13 +22566,20 @@ TEXT runtime·cchk66_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, SI
 	SHRL	$3, SI
 	CMPL	SI, $2
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVL	0(SI), SI
 	ANDL	$0xa2a2a2, SI
 	CMPL	SI, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVL	0(SI), SI
+	ANDL	$0xe2e2e2a2, SI
+	CMPL	SI, $0x80808080
 pop:
 	POPQ	SI
 ret:
@@ -17946,13 +22594,20 @@ TEXT runtime·cchk66_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, DI
 	SHRL	$3, DI
 	CMPL	DI, $2
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVL	0(DI), DI
 	ANDL	$0xa2a2a2, DI
 	CMPL	DI, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVL	0(DI), DI
+	ANDL	$0xe2e2e2a2, DI
+	CMPL	DI, $0x80808080
 pop:
 	POPQ	DI
 ret:
@@ -17967,13 +22622,20 @@ TEXT runtime·cchk66_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R8
 	SHRL	$3, R8
 	CMPL	R8, $2
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVL	0(R8), R8
 	ANDL	$0xa2a2a2, R8
 	CMPL	R8, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVL	0(R8), R8
+	ANDL	$0xe2e2e2a2, R8
+	CMPL	R8, $0x80808080
 pop:
 	POPQ	R8
 ret:
@@ -17988,13 +22650,20 @@ TEXT runtime·cchk66_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R9
 	SHRL	$3, R9
 	CMPL	R9, $2
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVL	0(R9), R9
 	ANDL	$0xa2a2a2, R9
 	CMPL	R9, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVL	0(R9), R9
+	ANDL	$0xe2e2e2a2, R9
+	CMPL	R9, $0x80808080
 pop:
 	POPQ	R9
 ret:
@@ -18009,13 +22678,20 @@ TEXT runtime·cchk66_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R10
 	SHRL	$3, R10
 	CMPL	R10, $2
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVL	0(R10), R10
 	ANDL	$0xa2a2a2, R10
 	CMPL	R10, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVL	0(R10), R10
+	ANDL	$0xe2e2e2a2, R10
+	CMPL	R10, $0x80808080
 pop:
 	POPQ	R10
 ret:
@@ -18030,13 +22706,20 @@ TEXT runtime·cchk66_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R11
 	SHRL	$3, R11
 	CMPL	R11, $2
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVL	0(R11), R11
 	ANDL	$0xa2a2a2, R11
 	CMPL	R11, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVL	0(R11), R11
+	ANDL	$0xe2e2e2a2, R11
+	CMPL	R11, $0x80808080
 pop:
 	POPQ	R11
 ret:
@@ -18051,13 +22734,20 @@ TEXT runtime·cchk66_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R12
 	SHRL	$3, R12
 	CMPL	R12, $2
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVL	0(R12), R12
 	ANDL	$0xa2a2a2, R12
 	CMPL	R12, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVL	0(R12), R12
+	ANDL	$0xe2e2e2a2, R12
+	CMPL	R12, $0x80808080
 pop:
 	POPQ	R12
 ret:
@@ -18072,13 +22762,20 @@ TEXT runtime·cchk66_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R13
 	SHRL	$3, R13
 	CMPL	R13, $2
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVL	0(R13), R13
 	ANDL	$0xa2a2a2, R13
 	CMPL	R13, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVL	0(R13), R13
+	ANDL	$0xe2e2e2a2, R13
+	CMPL	R13, $0x80808080
 pop:
 	POPQ	R13
 ret:
@@ -18093,13 +22790,20 @@ TEXT runtime·cchk66_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$23, R15
 	SHRL	$3, R15
 	CMPL	R15, $2
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVL	0(R15), R15
 	ANDL	$0xa2a2a2, R15
 	CMPL	R15, $0x808080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVL	0(R15), R15
+	ANDL	$0xe2e2e2a2, R15
+	CMPL	R15, $0x80808080
 pop:
 	POPQ	R15
 ret:
@@ -18324,13 +23028,20 @@ TEXT runtime·cchk68_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, AX
 	SHRL	$3, AX
 	CMPL	AX, $3
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVL	0(AX), AX
 	ANDL	$0x83838383, AX
 	CMPL	AX, $0x81818181
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVQ	0(AX), AX
+	ANDQ	runtime·cchkc14(SB), AX
+	CMPQ	AX, runtime·cchkc15(SB)
 pop:
 	POPQ	AX
 ret:
@@ -18345,13 +23056,20 @@ TEXT runtime·cchk68_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, CX
 	SHRL	$3, CX
 	CMPL	CX, $3
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVL	0(CX), CX
 	ANDL	$0x83838383, CX
 	CMPL	CX, $0x81818181
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVQ	0(CX), CX
+	ANDQ	runtime·cchkc14(SB), CX
+	CMPQ	CX, runtime·cchkc15(SB)
 pop:
 	POPQ	CX
 ret:
@@ -18366,13 +23084,20 @@ TEXT runtime·cchk68_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, DX
 	SHRL	$3, DX
 	CMPL	DX, $3
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVL	0(DX), DX
 	ANDL	$0x83838383, DX
 	CMPL	DX, $0x81818181
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVQ	0(DX), DX
+	ANDQ	runtime·cchkc14(SB), DX
+	CMPQ	DX, runtime·cchkc15(SB)
 pop:
 	POPQ	DX
 ret:
@@ -18387,13 +23112,20 @@ TEXT runtime·cchk68_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, BX
 	SHRL	$3, BX
 	CMPL	BX, $3
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVL	0(BX), BX
 	ANDL	$0x83838383, BX
 	CMPL	BX, $0x81818181
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVQ	0(BX), BX
+	ANDQ	runtime·cchkc14(SB), BX
+	CMPQ	BX, runtime·cchkc15(SB)
 pop:
 	POPQ	BX
 ret:
@@ -18408,13 +23140,20 @@ TEXT runtime·cchk68_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, BP
 	SHRL	$3, BP
 	CMPL	BP, $3
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVL	0(BP), BP
 	ANDL	$0x83838383, BP
 	CMPL	BP, $0x81818181
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVQ	0(BP), BP
+	ANDQ	runtime·cchkc14(SB), BP
+	CMPQ	BP, runtime·cchkc15(SB)
 pop:
 	POPQ	BP
 ret:
@@ -18429,13 +23168,20 @@ TEXT runtime·cchk68_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, SI
 	SHRL	$3, SI
 	CMPL	SI, $3
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVL	0(SI), SI
 	ANDL	$0x83838383, SI
 	CMPL	SI, $0x81818181
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVQ	0(SI), SI
+	ANDQ	runtime·cchkc14(SB), SI
+	CMPQ	SI, runtime·cchkc15(SB)
 pop:
 	POPQ	SI
 ret:
@@ -18450,13 +23196,20 @@ TEXT runtime·cchk68_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, DI
 	SHRL	$3, DI
 	CMPL	DI, $3
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVL	0(DI), DI
 	ANDL	$0x83838383, DI
 	CMPL	DI, $0x81818181
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVQ	0(DI), DI
+	ANDQ	runtime·cchkc14(SB), DI
+	CMPQ	DI, runtime·cchkc15(SB)
 pop:
 	POPQ	DI
 ret:
@@ -18471,13 +23224,20 @@ TEXT runtime·cchk68_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R8
 	SHRL	$3, R8
 	CMPL	R8, $3
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVL	0(R8), R8
 	ANDL	$0x83838383, R8
 	CMPL	R8, $0x81818181
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVQ	0(R8), R8
+	ANDQ	runtime·cchkc14(SB), R8
+	CMPQ	R8, runtime·cchkc15(SB)
 pop:
 	POPQ	R8
 ret:
@@ -18492,13 +23252,20 @@ TEXT runtime·cchk68_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R9
 	SHRL	$3, R9
 	CMPL	R9, $3
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVL	0(R9), R9
 	ANDL	$0x83838383, R9
 	CMPL	R9, $0x81818181
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVQ	0(R9), R9
+	ANDQ	runtime·cchkc14(SB), R9
+	CMPQ	R9, runtime·cchkc15(SB)
 pop:
 	POPQ	R9
 ret:
@@ -18513,13 +23280,20 @@ TEXT runtime·cchk68_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R10
 	SHRL	$3, R10
 	CMPL	R10, $3
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVL	0(R10), R10
 	ANDL	$0x83838383, R10
 	CMPL	R10, $0x81818181
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVQ	0(R10), R10
+	ANDQ	runtime·cchkc14(SB), R10
+	CMPQ	R10, runtime·cchkc15(SB)
 pop:
 	POPQ	R10
 ret:
@@ -18534,13 +23308,20 @@ TEXT runtime·cchk68_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R11
 	SHRL	$3, R11
 	CMPL	R11, $3
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVL	0(R11), R11
 	ANDL	$0x83838383, R11
 	CMPL	R11, $0x81818181
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVQ	0(R11), R11
+	ANDQ	runtime·cchkc14(SB), R11
+	CMPQ	R11, runtime·cchkc15(SB)
 pop:
 	POPQ	R11
 ret:
@@ -18555,13 +23336,20 @@ TEXT runtime·cchk68_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R12
 	SHRL	$3, R12
 	CMPL	R12, $3
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVL	0(R12), R12
 	ANDL	$0x83838383, R12
 	CMPL	R12, $0x81818181
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVQ	0(R12), R12
+	ANDQ	runtime·cchkc14(SB), R12
+	CMPQ	R12, runtime·cchkc15(SB)
 pop:
 	POPQ	R12
 ret:
@@ -18576,13 +23364,20 @@ TEXT runtime·cchk68_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R13
 	SHRL	$3, R13
 	CMPL	R13, $3
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVL	0(R13), R13
 	ANDL	$0x83838383, R13
 	CMPL	R13, $0x81818181
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVQ	0(R13), R13
+	ANDQ	runtime·cchkc14(SB), R13
+	CMPQ	R13, runtime·cchkc15(SB)
 pop:
 	POPQ	R13
 ret:
@@ -18597,13 +23392,20 @@ TEXT runtime·cchk68_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R15
 	SHRL	$3, R15
 	CMPL	R15, $3
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVL	0(R15), R15
 	ANDL	$0x83838383, R15
 	CMPL	R15, $0x81818181
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVQ	0(R15), R15
+	ANDQ	runtime·cchkc14(SB), R15
+	CMPQ	R15, runtime·cchkc15(SB)
 pop:
 	POPQ	R15
 ret:
@@ -18618,13 +23420,20 @@ TEXT runtime·cchk69_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, AX
 	SHRL	$3, AX
 	CMPL	AX, $3
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVL	0(AX), AX
 	ANDL	$0x80808080, AX
 	CMPL	AX, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVQ	0(AX), AX
+	ANDQ	runtime·cchkc16(SB), AX
+	CMPQ	AX, runtime·cchkc17(SB)
 pop:
 	POPQ	AX
 ret:
@@ -18639,13 +23448,20 @@ TEXT runtime·cchk69_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, CX
 	SHRL	$3, CX
 	CMPL	CX, $3
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVL	0(CX), CX
 	ANDL	$0x80808080, CX
 	CMPL	CX, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVQ	0(CX), CX
+	ANDQ	runtime·cchkc16(SB), CX
+	CMPQ	CX, runtime·cchkc17(SB)
 pop:
 	POPQ	CX
 ret:
@@ -18660,13 +23476,20 @@ TEXT runtime·cchk69_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, DX
 	SHRL	$3, DX
 	CMPL	DX, $3
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVL	0(DX), DX
 	ANDL	$0x80808080, DX
 	CMPL	DX, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVQ	0(DX), DX
+	ANDQ	runtime·cchkc16(SB), DX
+	CMPQ	DX, runtime·cchkc17(SB)
 pop:
 	POPQ	DX
 ret:
@@ -18681,13 +23504,20 @@ TEXT runtime·cchk69_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, BX
 	SHRL	$3, BX
 	CMPL	BX, $3
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVL	0(BX), BX
 	ANDL	$0x80808080, BX
 	CMPL	BX, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVQ	0(BX), BX
+	ANDQ	runtime·cchkc16(SB), BX
+	CMPQ	BX, runtime·cchkc17(SB)
 pop:
 	POPQ	BX
 ret:
@@ -18702,13 +23532,20 @@ TEXT runtime·cchk69_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, BP
 	SHRL	$3, BP
 	CMPL	BP, $3
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVL	0(BP), BP
 	ANDL	$0x80808080, BP
 	CMPL	BP, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVQ	0(BP), BP
+	ANDQ	runtime·cchkc16(SB), BP
+	CMPQ	BP, runtime·cchkc17(SB)
 pop:
 	POPQ	BP
 ret:
@@ -18723,13 +23560,20 @@ TEXT runtime·cchk69_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, SI
 	SHRL	$3, SI
 	CMPL	SI, $3
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVL	0(SI), SI
 	ANDL	$0x80808080, SI
 	CMPL	SI, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVQ	0(SI), SI
+	ANDQ	runtime·cchkc16(SB), SI
+	CMPQ	SI, runtime·cchkc17(SB)
 pop:
 	POPQ	SI
 ret:
@@ -18744,13 +23588,20 @@ TEXT runtime·cchk69_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, DI
 	SHRL	$3, DI
 	CMPL	DI, $3
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVL	0(DI), DI
 	ANDL	$0x80808080, DI
 	CMPL	DI, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVQ	0(DI), DI
+	ANDQ	runtime·cchkc16(SB), DI
+	CMPQ	DI, runtime·cchkc17(SB)
 pop:
 	POPQ	DI
 ret:
@@ -18765,13 +23616,20 @@ TEXT runtime·cchk69_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R8
 	SHRL	$3, R8
 	CMPL	R8, $3
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVL	0(R8), R8
 	ANDL	$0x80808080, R8
 	CMPL	R8, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVQ	0(R8), R8
+	ANDQ	runtime·cchkc16(SB), R8
+	CMPQ	R8, runtime·cchkc17(SB)
 pop:
 	POPQ	R8
 ret:
@@ -18786,13 +23644,20 @@ TEXT runtime·cchk69_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R9
 	SHRL	$3, R9
 	CMPL	R9, $3
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVL	0(R9), R9
 	ANDL	$0x80808080, R9
 	CMPL	R9, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVQ	0(R9), R9
+	ANDQ	runtime·cchkc16(SB), R9
+	CMPQ	R9, runtime·cchkc17(SB)
 pop:
 	POPQ	R9
 ret:
@@ -18807,13 +23672,20 @@ TEXT runtime·cchk69_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R10
 	SHRL	$3, R10
 	CMPL	R10, $3
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVL	0(R10), R10
 	ANDL	$0x80808080, R10
 	CMPL	R10, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVQ	0(R10), R10
+	ANDQ	runtime·cchkc16(SB), R10
+	CMPQ	R10, runtime·cchkc17(SB)
 pop:
 	POPQ	R10
 ret:
@@ -18828,13 +23700,20 @@ TEXT runtime·cchk69_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R11
 	SHRL	$3, R11
 	CMPL	R11, $3
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVL	0(R11), R11
 	ANDL	$0x80808080, R11
 	CMPL	R11, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVQ	0(R11), R11
+	ANDQ	runtime·cchkc16(SB), R11
+	CMPQ	R11, runtime·cchkc17(SB)
 pop:
 	POPQ	R11
 ret:
@@ -18849,13 +23728,20 @@ TEXT runtime·cchk69_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R12
 	SHRL	$3, R12
 	CMPL	R12, $3
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVL	0(R12), R12
 	ANDL	$0x80808080, R12
 	CMPL	R12, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVQ	0(R12), R12
+	ANDQ	runtime·cchkc16(SB), R12
+	CMPQ	R12, runtime·cchkc17(SB)
 pop:
 	POPQ	R12
 ret:
@@ -18870,13 +23756,20 @@ TEXT runtime·cchk69_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R13
 	SHRL	$3, R13
 	CMPL	R13, $3
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVL	0(R13), R13
 	ANDL	$0x80808080, R13
 	CMPL	R13, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVQ	0(R13), R13
+	ANDQ	runtime·cchkc16(SB), R13
+	CMPQ	R13, runtime·cchkc17(SB)
 pop:
 	POPQ	R13
 ret:
@@ -18891,13 +23784,20 @@ TEXT runtime·cchk69_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R15
 	SHRL	$3, R15
 	CMPL	R15, $3
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVL	0(R15), R15
 	ANDL	$0x80808080, R15
 	CMPL	R15, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVQ	0(R15), R15
+	ANDQ	runtime·cchkc16(SB), R15
+	CMPQ	R15, runtime·cchkc17(SB)
 pop:
 	POPQ	R15
 ret:
@@ -18912,13 +23812,20 @@ TEXT runtime·cchk70_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, AX
 	SHRL	$3, AX
 	CMPL	AX, $3
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVL	0(AX), AX
 	ANDL	$0xa2a2a2a2, AX
 	CMPL	AX, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVQ	0(AX), AX
+	ANDQ	runtime·cchkc18(SB), AX
+	CMPQ	AX, runtime·cchkc17(SB)
 pop:
 	POPQ	AX
 ret:
@@ -18933,13 +23840,20 @@ TEXT runtime·cchk70_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, CX
 	SHRL	$3, CX
 	CMPL	CX, $3
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVL	0(CX), CX
 	ANDL	$0xa2a2a2a2, CX
 	CMPL	CX, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVQ	0(CX), CX
+	ANDQ	runtime·cchkc18(SB), CX
+	CMPQ	CX, runtime·cchkc17(SB)
 pop:
 	POPQ	CX
 ret:
@@ -18954,13 +23868,20 @@ TEXT runtime·cchk70_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, DX
 	SHRL	$3, DX
 	CMPL	DX, $3
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVL	0(DX), DX
 	ANDL	$0xa2a2a2a2, DX
 	CMPL	DX, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVQ	0(DX), DX
+	ANDQ	runtime·cchkc18(SB), DX
+	CMPQ	DX, runtime·cchkc17(SB)
 pop:
 	POPQ	DX
 ret:
@@ -18975,13 +23896,20 @@ TEXT runtime·cchk70_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, BX
 	SHRL	$3, BX
 	CMPL	BX, $3
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVL	0(BX), BX
 	ANDL	$0xa2a2a2a2, BX
 	CMPL	BX, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVQ	0(BX), BX
+	ANDQ	runtime·cchkc18(SB), BX
+	CMPQ	BX, runtime·cchkc17(SB)
 pop:
 	POPQ	BX
 ret:
@@ -18996,13 +23924,20 @@ TEXT runtime·cchk70_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, BP
 	SHRL	$3, BP
 	CMPL	BP, $3
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVL	0(BP), BP
 	ANDL	$0xa2a2a2a2, BP
 	CMPL	BP, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVQ	0(BP), BP
+	ANDQ	runtime·cchkc18(SB), BP
+	CMPQ	BP, runtime·cchkc17(SB)
 pop:
 	POPQ	BP
 ret:
@@ -19017,13 +23952,20 @@ TEXT runtime·cchk70_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, SI
 	SHRL	$3, SI
 	CMPL	SI, $3
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVL	0(SI), SI
 	ANDL	$0xa2a2a2a2, SI
 	CMPL	SI, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVQ	0(SI), SI
+	ANDQ	runtime·cchkc18(SB), SI
+	CMPQ	SI, runtime·cchkc17(SB)
 pop:
 	POPQ	SI
 ret:
@@ -19038,13 +23980,20 @@ TEXT runtime·cchk70_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, DI
 	SHRL	$3, DI
 	CMPL	DI, $3
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVL	0(DI), DI
 	ANDL	$0xa2a2a2a2, DI
 	CMPL	DI, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVQ	0(DI), DI
+	ANDQ	runtime·cchkc18(SB), DI
+	CMPQ	DI, runtime·cchkc17(SB)
 pop:
 	POPQ	DI
 ret:
@@ -19059,13 +24008,20 @@ TEXT runtime·cchk70_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R8
 	SHRL	$3, R8
 	CMPL	R8, $3
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVL	0(R8), R8
 	ANDL	$0xa2a2a2a2, R8
 	CMPL	R8, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVQ	0(R8), R8
+	ANDQ	runtime·cchkc18(SB), R8
+	CMPQ	R8, runtime·cchkc17(SB)
 pop:
 	POPQ	R8
 ret:
@@ -19080,13 +24036,20 @@ TEXT runtime·cchk70_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R9
 	SHRL	$3, R9
 	CMPL	R9, $3
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVL	0(R9), R9
 	ANDL	$0xa2a2a2a2, R9
 	CMPL	R9, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVQ	0(R9), R9
+	ANDQ	runtime·cchkc18(SB), R9
+	CMPQ	R9, runtime·cchkc17(SB)
 pop:
 	POPQ	R9
 ret:
@@ -19101,13 +24064,20 @@ TEXT runtime·cchk70_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R10
 	SHRL	$3, R10
 	CMPL	R10, $3
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVL	0(R10), R10
 	ANDL	$0xa2a2a2a2, R10
 	CMPL	R10, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVQ	0(R10), R10
+	ANDQ	runtime·cchkc18(SB), R10
+	CMPQ	R10, runtime·cchkc17(SB)
 pop:
 	POPQ	R10
 ret:
@@ -19122,13 +24092,20 @@ TEXT runtime·cchk70_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R11
 	SHRL	$3, R11
 	CMPL	R11, $3
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVL	0(R11), R11
 	ANDL	$0xa2a2a2a2, R11
 	CMPL	R11, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVQ	0(R11), R11
+	ANDQ	runtime·cchkc18(SB), R11
+	CMPQ	R11, runtime·cchkc17(SB)
 pop:
 	POPQ	R11
 ret:
@@ -19143,13 +24120,20 @@ TEXT runtime·cchk70_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R12
 	SHRL	$3, R12
 	CMPL	R12, $3
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVL	0(R12), R12
 	ANDL	$0xa2a2a2a2, R12
 	CMPL	R12, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVQ	0(R12), R12
+	ANDQ	runtime·cchkc18(SB), R12
+	CMPQ	R12, runtime·cchkc17(SB)
 pop:
 	POPQ	R12
 ret:
@@ -19164,13 +24148,20 @@ TEXT runtime·cchk70_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R13
 	SHRL	$3, R13
 	CMPL	R13, $3
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVL	0(R13), R13
 	ANDL	$0xa2a2a2a2, R13
 	CMPL	R13, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVQ	0(R13), R13
+	ANDQ	runtime·cchkc18(SB), R13
+	CMPQ	R13, runtime·cchkc17(SB)
 pop:
 	POPQ	R13
 ret:
@@ -19185,13 +24176,20 @@ TEXT runtime·cchk70_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$31, R15
 	SHRL	$3, R15
 	CMPL	R15, $3
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVL	0(R15), R15
 	ANDL	$0xa2a2a2a2, R15
 	CMPL	R15, $0x80808080
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVQ	0(R15), R15
+	ANDQ	runtime·cchkc18(SB), R15
+	CMPQ	R15, runtime·cchkc17(SB)
 pop:
 	POPQ	R15
 ret:
@@ -19416,13 +24414,20 @@ TEXT runtime·cchk72_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, AX
 	SHRL	$3, AX
 	CMPL	AX, $4
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVQ	0(AX), AX
-	ANDQ	runtime·cchkc14(SB), AX
+	ANDQ	runtime·cchkc19(SB), AX
 	CMPQ	AX, runtime·cchkc15(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVQ	0(AX), AX
+	ANDQ	runtime·cchkc20(SB), AX
+	CMPQ	AX, runtime·cchkc21(SB)
 pop:
 	POPQ	AX
 ret:
@@ -19437,13 +24442,20 @@ TEXT runtime·cchk72_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, CX
 	SHRL	$3, CX
 	CMPL	CX, $4
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVQ	0(CX), CX
-	ANDQ	runtime·cchkc14(SB), CX
+	ANDQ	runtime·cchkc19(SB), CX
 	CMPQ	CX, runtime·cchkc15(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVQ	0(CX), CX
+	ANDQ	runtime·cchkc20(SB), CX
+	CMPQ	CX, runtime·cchkc21(SB)
 pop:
 	POPQ	CX
 ret:
@@ -19458,13 +24470,20 @@ TEXT runtime·cchk72_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, DX
 	SHRL	$3, DX
 	CMPL	DX, $4
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVQ	0(DX), DX
-	ANDQ	runtime·cchkc14(SB), DX
+	ANDQ	runtime·cchkc19(SB), DX
 	CMPQ	DX, runtime·cchkc15(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVQ	0(DX), DX
+	ANDQ	runtime·cchkc20(SB), DX
+	CMPQ	DX, runtime·cchkc21(SB)
 pop:
 	POPQ	DX
 ret:
@@ -19479,13 +24498,20 @@ TEXT runtime·cchk72_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, BX
 	SHRL	$3, BX
 	CMPL	BX, $4
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVQ	0(BX), BX
-	ANDQ	runtime·cchkc14(SB), BX
+	ANDQ	runtime·cchkc19(SB), BX
 	CMPQ	BX, runtime·cchkc15(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVQ	0(BX), BX
+	ANDQ	runtime·cchkc20(SB), BX
+	CMPQ	BX, runtime·cchkc21(SB)
 pop:
 	POPQ	BX
 ret:
@@ -19500,13 +24526,20 @@ TEXT runtime·cchk72_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, BP
 	SHRL	$3, BP
 	CMPL	BP, $4
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVQ	0(BP), BP
-	ANDQ	runtime·cchkc14(SB), BP
+	ANDQ	runtime·cchkc19(SB), BP
 	CMPQ	BP, runtime·cchkc15(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVQ	0(BP), BP
+	ANDQ	runtime·cchkc20(SB), BP
+	CMPQ	BP, runtime·cchkc21(SB)
 pop:
 	POPQ	BP
 ret:
@@ -19521,13 +24554,20 @@ TEXT runtime·cchk72_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, SI
 	SHRL	$3, SI
 	CMPL	SI, $4
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVQ	0(SI), SI
-	ANDQ	runtime·cchkc14(SB), SI
+	ANDQ	runtime·cchkc19(SB), SI
 	CMPQ	SI, runtime·cchkc15(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVQ	0(SI), SI
+	ANDQ	runtime·cchkc20(SB), SI
+	CMPQ	SI, runtime·cchkc21(SB)
 pop:
 	POPQ	SI
 ret:
@@ -19542,13 +24582,20 @@ TEXT runtime·cchk72_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, DI
 	SHRL	$3, DI
 	CMPL	DI, $4
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVQ	0(DI), DI
-	ANDQ	runtime·cchkc14(SB), DI
+	ANDQ	runtime·cchkc19(SB), DI
 	CMPQ	DI, runtime·cchkc15(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVQ	0(DI), DI
+	ANDQ	runtime·cchkc20(SB), DI
+	CMPQ	DI, runtime·cchkc21(SB)
 pop:
 	POPQ	DI
 ret:
@@ -19563,13 +24610,20 @@ TEXT runtime·cchk72_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R8
 	SHRL	$3, R8
 	CMPL	R8, $4
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVQ	0(R8), R8
-	ANDQ	runtime·cchkc14(SB), R8
+	ANDQ	runtime·cchkc19(SB), R8
 	CMPQ	R8, runtime·cchkc15(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVQ	0(R8), R8
+	ANDQ	runtime·cchkc20(SB), R8
+	CMPQ	R8, runtime·cchkc21(SB)
 pop:
 	POPQ	R8
 ret:
@@ -19584,13 +24638,20 @@ TEXT runtime·cchk72_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R9
 	SHRL	$3, R9
 	CMPL	R9, $4
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVQ	0(R9), R9
-	ANDQ	runtime·cchkc14(SB), R9
+	ANDQ	runtime·cchkc19(SB), R9
 	CMPQ	R9, runtime·cchkc15(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVQ	0(R9), R9
+	ANDQ	runtime·cchkc20(SB), R9
+	CMPQ	R9, runtime·cchkc21(SB)
 pop:
 	POPQ	R9
 ret:
@@ -19605,13 +24666,20 @@ TEXT runtime·cchk72_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R10
 	SHRL	$3, R10
 	CMPL	R10, $4
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVQ	0(R10), R10
-	ANDQ	runtime·cchkc14(SB), R10
+	ANDQ	runtime·cchkc19(SB), R10
 	CMPQ	R10, runtime·cchkc15(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVQ	0(R10), R10
+	ANDQ	runtime·cchkc20(SB), R10
+	CMPQ	R10, runtime·cchkc21(SB)
 pop:
 	POPQ	R10
 ret:
@@ -19626,13 +24694,20 @@ TEXT runtime·cchk72_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R11
 	SHRL	$3, R11
 	CMPL	R11, $4
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVQ	0(R11), R11
-	ANDQ	runtime·cchkc14(SB), R11
+	ANDQ	runtime·cchkc19(SB), R11
 	CMPQ	R11, runtime·cchkc15(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVQ	0(R11), R11
+	ANDQ	runtime·cchkc20(SB), R11
+	CMPQ	R11, runtime·cchkc21(SB)
 pop:
 	POPQ	R11
 ret:
@@ -19647,13 +24722,20 @@ TEXT runtime·cchk72_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R12
 	SHRL	$3, R12
 	CMPL	R12, $4
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVQ	0(R12), R12
-	ANDQ	runtime·cchkc14(SB), R12
+	ANDQ	runtime·cchkc19(SB), R12
 	CMPQ	R12, runtime·cchkc15(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVQ	0(R12), R12
+	ANDQ	runtime·cchkc20(SB), R12
+	CMPQ	R12, runtime·cchkc21(SB)
 pop:
 	POPQ	R12
 ret:
@@ -19668,13 +24750,20 @@ TEXT runtime·cchk72_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R13
 	SHRL	$3, R13
 	CMPL	R13, $4
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVQ	0(R13), R13
-	ANDQ	runtime·cchkc14(SB), R13
+	ANDQ	runtime·cchkc19(SB), R13
 	CMPQ	R13, runtime·cchkc15(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVQ	0(R13), R13
+	ANDQ	runtime·cchkc20(SB), R13
+	CMPQ	R13, runtime·cchkc21(SB)
 pop:
 	POPQ	R13
 ret:
@@ -19689,13 +24778,20 @@ TEXT runtime·cchk72_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R15
 	SHRL	$3, R15
 	CMPL	R15, $4
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVQ	0(R15), R15
-	ANDQ	runtime·cchkc14(SB), R15
+	ANDQ	runtime·cchkc19(SB), R15
 	CMPQ	R15, runtime·cchkc15(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVQ	0(R15), R15
+	ANDQ	runtime·cchkc20(SB), R15
+	CMPQ	R15, runtime·cchkc21(SB)
 pop:
 	POPQ	R15
 ret:
@@ -19710,13 +24806,20 @@ TEXT runtime·cchk73_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, AX
 	SHRL	$3, AX
 	CMPL	AX, $4
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVQ	0(AX), AX
-	ANDQ	runtime·cchkc16(SB), AX
-	CMPQ	AX, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), AX
+	CMPQ	AX, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVQ	0(AX), AX
+	ANDQ	runtime·cchkc22(SB), AX
+	CMPQ	AX, runtime·cchkc23(SB)
 pop:
 	POPQ	AX
 ret:
@@ -19731,13 +24834,20 @@ TEXT runtime·cchk73_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, CX
 	SHRL	$3, CX
 	CMPL	CX, $4
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVQ	0(CX), CX
-	ANDQ	runtime·cchkc16(SB), CX
-	CMPQ	CX, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), CX
+	CMPQ	CX, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVQ	0(CX), CX
+	ANDQ	runtime·cchkc22(SB), CX
+	CMPQ	CX, runtime·cchkc23(SB)
 pop:
 	POPQ	CX
 ret:
@@ -19752,13 +24862,20 @@ TEXT runtime·cchk73_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, DX
 	SHRL	$3, DX
 	CMPL	DX, $4
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVQ	0(DX), DX
-	ANDQ	runtime·cchkc16(SB), DX
-	CMPQ	DX, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), DX
+	CMPQ	DX, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVQ	0(DX), DX
+	ANDQ	runtime·cchkc22(SB), DX
+	CMPQ	DX, runtime·cchkc23(SB)
 pop:
 	POPQ	DX
 ret:
@@ -19773,13 +24890,20 @@ TEXT runtime·cchk73_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, BX
 	SHRL	$3, BX
 	CMPL	BX, $4
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVQ	0(BX), BX
-	ANDQ	runtime·cchkc16(SB), BX
-	CMPQ	BX, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), BX
+	CMPQ	BX, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVQ	0(BX), BX
+	ANDQ	runtime·cchkc22(SB), BX
+	CMPQ	BX, runtime·cchkc23(SB)
 pop:
 	POPQ	BX
 ret:
@@ -19794,13 +24918,20 @@ TEXT runtime·cchk73_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, BP
 	SHRL	$3, BP
 	CMPL	BP, $4
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVQ	0(BP), BP
-	ANDQ	runtime·cchkc16(SB), BP
-	CMPQ	BP, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), BP
+	CMPQ	BP, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVQ	0(BP), BP
+	ANDQ	runtime·cchkc22(SB), BP
+	CMPQ	BP, runtime·cchkc23(SB)
 pop:
 	POPQ	BP
 ret:
@@ -19815,13 +24946,20 @@ TEXT runtime·cchk73_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, SI
 	SHRL	$3, SI
 	CMPL	SI, $4
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVQ	0(SI), SI
-	ANDQ	runtime·cchkc16(SB), SI
-	CMPQ	SI, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), SI
+	CMPQ	SI, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVQ	0(SI), SI
+	ANDQ	runtime·cchkc22(SB), SI
+	CMPQ	SI, runtime·cchkc23(SB)
 pop:
 	POPQ	SI
 ret:
@@ -19836,13 +24974,20 @@ TEXT runtime·cchk73_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, DI
 	SHRL	$3, DI
 	CMPL	DI, $4
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVQ	0(DI), DI
-	ANDQ	runtime·cchkc16(SB), DI
-	CMPQ	DI, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), DI
+	CMPQ	DI, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVQ	0(DI), DI
+	ANDQ	runtime·cchkc22(SB), DI
+	CMPQ	DI, runtime·cchkc23(SB)
 pop:
 	POPQ	DI
 ret:
@@ -19857,13 +25002,20 @@ TEXT runtime·cchk73_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R8
 	SHRL	$3, R8
 	CMPL	R8, $4
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVQ	0(R8), R8
-	ANDQ	runtime·cchkc16(SB), R8
-	CMPQ	R8, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), R8
+	CMPQ	R8, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVQ	0(R8), R8
+	ANDQ	runtime·cchkc22(SB), R8
+	CMPQ	R8, runtime·cchkc23(SB)
 pop:
 	POPQ	R8
 ret:
@@ -19878,13 +25030,20 @@ TEXT runtime·cchk73_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R9
 	SHRL	$3, R9
 	CMPL	R9, $4
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVQ	0(R9), R9
-	ANDQ	runtime·cchkc16(SB), R9
-	CMPQ	R9, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), R9
+	CMPQ	R9, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVQ	0(R9), R9
+	ANDQ	runtime·cchkc22(SB), R9
+	CMPQ	R9, runtime·cchkc23(SB)
 pop:
 	POPQ	R9
 ret:
@@ -19899,13 +25058,20 @@ TEXT runtime·cchk73_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R10
 	SHRL	$3, R10
 	CMPL	R10, $4
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVQ	0(R10), R10
-	ANDQ	runtime·cchkc16(SB), R10
-	CMPQ	R10, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), R10
+	CMPQ	R10, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVQ	0(R10), R10
+	ANDQ	runtime·cchkc22(SB), R10
+	CMPQ	R10, runtime·cchkc23(SB)
 pop:
 	POPQ	R10
 ret:
@@ -19920,13 +25086,20 @@ TEXT runtime·cchk73_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R11
 	SHRL	$3, R11
 	CMPL	R11, $4
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVQ	0(R11), R11
-	ANDQ	runtime·cchkc16(SB), R11
-	CMPQ	R11, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), R11
+	CMPQ	R11, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVQ	0(R11), R11
+	ANDQ	runtime·cchkc22(SB), R11
+	CMPQ	R11, runtime·cchkc23(SB)
 pop:
 	POPQ	R11
 ret:
@@ -19941,13 +25114,20 @@ TEXT runtime·cchk73_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R12
 	SHRL	$3, R12
 	CMPL	R12, $4
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVQ	0(R12), R12
-	ANDQ	runtime·cchkc16(SB), R12
-	CMPQ	R12, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), R12
+	CMPQ	R12, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVQ	0(R12), R12
+	ANDQ	runtime·cchkc22(SB), R12
+	CMPQ	R12, runtime·cchkc23(SB)
 pop:
 	POPQ	R12
 ret:
@@ -19962,13 +25142,20 @@ TEXT runtime·cchk73_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R13
 	SHRL	$3, R13
 	CMPL	R13, $4
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVQ	0(R13), R13
-	ANDQ	runtime·cchkc16(SB), R13
-	CMPQ	R13, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), R13
+	CMPQ	R13, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVQ	0(R13), R13
+	ANDQ	runtime·cchkc22(SB), R13
+	CMPQ	R13, runtime·cchkc23(SB)
 pop:
 	POPQ	R13
 ret:
@@ -19983,13 +25170,20 @@ TEXT runtime·cchk73_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R15
 	SHRL	$3, R15
 	CMPL	R15, $4
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVQ	0(R15), R15
-	ANDQ	runtime·cchkc16(SB), R15
-	CMPQ	R15, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), R15
+	CMPQ	R15, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVQ	0(R15), R15
+	ANDQ	runtime·cchkc22(SB), R15
+	CMPQ	R15, runtime·cchkc23(SB)
 pop:
 	POPQ	R15
 ret:
@@ -20004,13 +25198,20 @@ TEXT runtime·cchk74_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, AX
 	SHRL	$3, AX
 	CMPL	AX, $4
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVQ	0(AX), AX
-	ANDQ	runtime·cchkc17(SB), AX
-	CMPQ	AX, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc24(SB), AX
+	CMPQ	AX, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVQ	0(AX), AX
+	ANDQ	runtime·cchkc25(SB), AX
+	CMPQ	AX, runtime·cchkc23(SB)
 pop:
 	POPQ	AX
 ret:
@@ -20025,13 +25226,20 @@ TEXT runtime·cchk74_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, CX
 	SHRL	$3, CX
 	CMPL	CX, $4
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVQ	0(CX), CX
-	ANDQ	runtime·cchkc17(SB), CX
-	CMPQ	CX, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc24(SB), CX
+	CMPQ	CX, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVQ	0(CX), CX
+	ANDQ	runtime·cchkc25(SB), CX
+	CMPQ	CX, runtime·cchkc23(SB)
 pop:
 	POPQ	CX
 ret:
@@ -20046,13 +25254,20 @@ TEXT runtime·cchk74_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, DX
 	SHRL	$3, DX
 	CMPL	DX, $4
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVQ	0(DX), DX
-	ANDQ	runtime·cchkc17(SB), DX
-	CMPQ	DX, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc24(SB), DX
+	CMPQ	DX, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVQ	0(DX), DX
+	ANDQ	runtime·cchkc25(SB), DX
+	CMPQ	DX, runtime·cchkc23(SB)
 pop:
 	POPQ	DX
 ret:
@@ -20067,13 +25282,20 @@ TEXT runtime·cchk74_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, BX
 	SHRL	$3, BX
 	CMPL	BX, $4
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVQ	0(BX), BX
-	ANDQ	runtime·cchkc17(SB), BX
-	CMPQ	BX, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc24(SB), BX
+	CMPQ	BX, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVQ	0(BX), BX
+	ANDQ	runtime·cchkc25(SB), BX
+	CMPQ	BX, runtime·cchkc23(SB)
 pop:
 	POPQ	BX
 ret:
@@ -20088,13 +25310,20 @@ TEXT runtime·cchk74_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, BP
 	SHRL	$3, BP
 	CMPL	BP, $4
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVQ	0(BP), BP
-	ANDQ	runtime·cchkc17(SB), BP
-	CMPQ	BP, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc24(SB), BP
+	CMPQ	BP, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVQ	0(BP), BP
+	ANDQ	runtime·cchkc25(SB), BP
+	CMPQ	BP, runtime·cchkc23(SB)
 pop:
 	POPQ	BP
 ret:
@@ -20109,13 +25338,20 @@ TEXT runtime·cchk74_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, SI
 	SHRL	$3, SI
 	CMPL	SI, $4
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVQ	0(SI), SI
-	ANDQ	runtime·cchkc17(SB), SI
-	CMPQ	SI, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc24(SB), SI
+	CMPQ	SI, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVQ	0(SI), SI
+	ANDQ	runtime·cchkc25(SB), SI
+	CMPQ	SI, runtime·cchkc23(SB)
 pop:
 	POPQ	SI
 ret:
@@ -20130,13 +25366,20 @@ TEXT runtime·cchk74_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, DI
 	SHRL	$3, DI
 	CMPL	DI, $4
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVQ	0(DI), DI
-	ANDQ	runtime·cchkc17(SB), DI
-	CMPQ	DI, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc24(SB), DI
+	CMPQ	DI, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVQ	0(DI), DI
+	ANDQ	runtime·cchkc25(SB), DI
+	CMPQ	DI, runtime·cchkc23(SB)
 pop:
 	POPQ	DI
 ret:
@@ -20151,13 +25394,20 @@ TEXT runtime·cchk74_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R8
 	SHRL	$3, R8
 	CMPL	R8, $4
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVQ	0(R8), R8
-	ANDQ	runtime·cchkc17(SB), R8
-	CMPQ	R8, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc24(SB), R8
+	CMPQ	R8, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVQ	0(R8), R8
+	ANDQ	runtime·cchkc25(SB), R8
+	CMPQ	R8, runtime·cchkc23(SB)
 pop:
 	POPQ	R8
 ret:
@@ -20172,13 +25422,20 @@ TEXT runtime·cchk74_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R9
 	SHRL	$3, R9
 	CMPL	R9, $4
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVQ	0(R9), R9
-	ANDQ	runtime·cchkc17(SB), R9
-	CMPQ	R9, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc24(SB), R9
+	CMPQ	R9, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVQ	0(R9), R9
+	ANDQ	runtime·cchkc25(SB), R9
+	CMPQ	R9, runtime·cchkc23(SB)
 pop:
 	POPQ	R9
 ret:
@@ -20193,13 +25450,20 @@ TEXT runtime·cchk74_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R10
 	SHRL	$3, R10
 	CMPL	R10, $4
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVQ	0(R10), R10
-	ANDQ	runtime·cchkc17(SB), R10
-	CMPQ	R10, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc24(SB), R10
+	CMPQ	R10, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVQ	0(R10), R10
+	ANDQ	runtime·cchkc25(SB), R10
+	CMPQ	R10, runtime·cchkc23(SB)
 pop:
 	POPQ	R10
 ret:
@@ -20214,13 +25478,20 @@ TEXT runtime·cchk74_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R11
 	SHRL	$3, R11
 	CMPL	R11, $4
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVQ	0(R11), R11
-	ANDQ	runtime·cchkc17(SB), R11
-	CMPQ	R11, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc24(SB), R11
+	CMPQ	R11, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVQ	0(R11), R11
+	ANDQ	runtime·cchkc25(SB), R11
+	CMPQ	R11, runtime·cchkc23(SB)
 pop:
 	POPQ	R11
 ret:
@@ -20235,13 +25506,20 @@ TEXT runtime·cchk74_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R12
 	SHRL	$3, R12
 	CMPL	R12, $4
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVQ	0(R12), R12
-	ANDQ	runtime·cchkc17(SB), R12
-	CMPQ	R12, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc24(SB), R12
+	CMPQ	R12, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVQ	0(R12), R12
+	ANDQ	runtime·cchkc25(SB), R12
+	CMPQ	R12, runtime·cchkc23(SB)
 pop:
 	POPQ	R12
 ret:
@@ -20256,13 +25534,20 @@ TEXT runtime·cchk74_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R13
 	SHRL	$3, R13
 	CMPL	R13, $4
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVQ	0(R13), R13
-	ANDQ	runtime·cchkc17(SB), R13
-	CMPQ	R13, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc24(SB), R13
+	CMPQ	R13, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVQ	0(R13), R13
+	ANDQ	runtime·cchkc25(SB), R13
+	CMPQ	R13, runtime·cchkc23(SB)
 pop:
 	POPQ	R13
 ret:
@@ -20277,13 +25562,20 @@ TEXT runtime·cchk74_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$39, R15
 	SHRL	$3, R15
 	CMPL	R15, $4
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVQ	0(R15), R15
-	ANDQ	runtime·cchkc17(SB), R15
-	CMPQ	R15, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc24(SB), R15
+	CMPQ	R15, runtime·cchkc17(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVQ	0(R15), R15
+	ANDQ	runtime·cchkc25(SB), R15
+	CMPQ	R15, runtime·cchkc23(SB)
 pop:
 	POPQ	R15
 ret:
@@ -20297,8 +25589,8 @@ TEXT runtime·cchk75_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVQ	0(AX), AX
-	ANDQ	runtime·cchkc16(SB), AX
-	CMPQ	AX, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), AX
+	CMPQ	AX, runtime·cchkc17(SB)
 pop:
 	POPQ	AX
 ret:
@@ -20312,8 +25604,8 @@ TEXT runtime·cchk75_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVQ	0(CX), CX
-	ANDQ	runtime·cchkc16(SB), CX
-	CMPQ	CX, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), CX
+	CMPQ	CX, runtime·cchkc17(SB)
 pop:
 	POPQ	CX
 ret:
@@ -20327,8 +25619,8 @@ TEXT runtime·cchk75_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVQ	0(DX), DX
-	ANDQ	runtime·cchkc16(SB), DX
-	CMPQ	DX, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), DX
+	CMPQ	DX, runtime·cchkc17(SB)
 pop:
 	POPQ	DX
 ret:
@@ -20342,8 +25634,8 @@ TEXT runtime·cchk75_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVQ	0(BX), BX
-	ANDQ	runtime·cchkc16(SB), BX
-	CMPQ	BX, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), BX
+	CMPQ	BX, runtime·cchkc17(SB)
 pop:
 	POPQ	BX
 ret:
@@ -20357,8 +25649,8 @@ TEXT runtime·cchk75_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVQ	0(BP), BP
-	ANDQ	runtime·cchkc16(SB), BP
-	CMPQ	BP, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), BP
+	CMPQ	BP, runtime·cchkc17(SB)
 pop:
 	POPQ	BP
 ret:
@@ -20372,8 +25664,8 @@ TEXT runtime·cchk75_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVQ	0(SI), SI
-	ANDQ	runtime·cchkc16(SB), SI
-	CMPQ	SI, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), SI
+	CMPQ	SI, runtime·cchkc17(SB)
 pop:
 	POPQ	SI
 ret:
@@ -20387,8 +25679,8 @@ TEXT runtime·cchk75_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVQ	0(DI), DI
-	ANDQ	runtime·cchkc16(SB), DI
-	CMPQ	DI, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), DI
+	CMPQ	DI, runtime·cchkc17(SB)
 pop:
 	POPQ	DI
 ret:
@@ -20402,8 +25694,8 @@ TEXT runtime·cchk75_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVQ	0(R8), R8
-	ANDQ	runtime·cchkc16(SB), R8
-	CMPQ	R8, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), R8
+	CMPQ	R8, runtime·cchkc17(SB)
 pop:
 	POPQ	R8
 ret:
@@ -20417,8 +25709,8 @@ TEXT runtime·cchk75_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVQ	0(R9), R9
-	ANDQ	runtime·cchkc16(SB), R9
-	CMPQ	R9, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), R9
+	CMPQ	R9, runtime·cchkc17(SB)
 pop:
 	POPQ	R9
 ret:
@@ -20432,8 +25724,8 @@ TEXT runtime·cchk75_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVQ	0(R10), R10
-	ANDQ	runtime·cchkc16(SB), R10
-	CMPQ	R10, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), R10
+	CMPQ	R10, runtime·cchkc17(SB)
 pop:
 	POPQ	R10
 ret:
@@ -20447,8 +25739,8 @@ TEXT runtime·cchk75_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVQ	0(R11), R11
-	ANDQ	runtime·cchkc16(SB), R11
-	CMPQ	R11, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), R11
+	CMPQ	R11, runtime·cchkc17(SB)
 pop:
 	POPQ	R11
 ret:
@@ -20462,8 +25754,8 @@ TEXT runtime·cchk75_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVQ	0(R12), R12
-	ANDQ	runtime·cchkc16(SB), R12
-	CMPQ	R12, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), R12
+	CMPQ	R12, runtime·cchkc17(SB)
 pop:
 	POPQ	R12
 ret:
@@ -20477,8 +25769,8 @@ TEXT runtime·cchk75_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVQ	0(R13), R13
-	ANDQ	runtime·cchkc16(SB), R13
-	CMPQ	R13, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), R13
+	CMPQ	R13, runtime·cchkc17(SB)
 pop:
 	POPQ	R13
 ret:
@@ -20492,8 +25784,8 @@ TEXT runtime·cchk75_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVQ	0(R15), R15
-	ANDQ	runtime·cchkc16(SB), R15
-	CMPQ	R15, runtime·cchkc16(SB)
+	ANDQ	runtime·cchkc17(SB), R15
+	CMPQ	R15, runtime·cchkc17(SB)
 pop:
 	POPQ	R15
 ret:
@@ -20508,13 +25800,20 @@ TEXT runtime·cchk76_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, AX
 	SHRL	$3, AX
 	CMPL	AX, $5
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVQ	0(AX), AX
-	ANDQ	runtime·cchkc18(SB), AX
-	CMPQ	AX, runtime·cchkc19(SB)
+	ANDQ	runtime·cchkc26(SB), AX
+	CMPQ	AX, runtime·cchkc21(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVQ	0(AX), AX
+	ANDQ	runtime·cchkc27(SB), AX
+	CMPQ	AX, runtime·cchkc28(SB)
 pop:
 	POPQ	AX
 ret:
@@ -20529,13 +25828,20 @@ TEXT runtime·cchk76_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, CX
 	SHRL	$3, CX
 	CMPL	CX, $5
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVQ	0(CX), CX
-	ANDQ	runtime·cchkc18(SB), CX
-	CMPQ	CX, runtime·cchkc19(SB)
+	ANDQ	runtime·cchkc26(SB), CX
+	CMPQ	CX, runtime·cchkc21(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVQ	0(CX), CX
+	ANDQ	runtime·cchkc27(SB), CX
+	CMPQ	CX, runtime·cchkc28(SB)
 pop:
 	POPQ	CX
 ret:
@@ -20550,13 +25856,20 @@ TEXT runtime·cchk76_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, DX
 	SHRL	$3, DX
 	CMPL	DX, $5
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVQ	0(DX), DX
-	ANDQ	runtime·cchkc18(SB), DX
-	CMPQ	DX, runtime·cchkc19(SB)
+	ANDQ	runtime·cchkc26(SB), DX
+	CMPQ	DX, runtime·cchkc21(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVQ	0(DX), DX
+	ANDQ	runtime·cchkc27(SB), DX
+	CMPQ	DX, runtime·cchkc28(SB)
 pop:
 	POPQ	DX
 ret:
@@ -20571,13 +25884,20 @@ TEXT runtime·cchk76_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, BX
 	SHRL	$3, BX
 	CMPL	BX, $5
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVQ	0(BX), BX
-	ANDQ	runtime·cchkc18(SB), BX
-	CMPQ	BX, runtime·cchkc19(SB)
+	ANDQ	runtime·cchkc26(SB), BX
+	CMPQ	BX, runtime·cchkc21(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVQ	0(BX), BX
+	ANDQ	runtime·cchkc27(SB), BX
+	CMPQ	BX, runtime·cchkc28(SB)
 pop:
 	POPQ	BX
 ret:
@@ -20592,13 +25912,20 @@ TEXT runtime·cchk76_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, BP
 	SHRL	$3, BP
 	CMPL	BP, $5
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVQ	0(BP), BP
-	ANDQ	runtime·cchkc18(SB), BP
-	CMPQ	BP, runtime·cchkc19(SB)
+	ANDQ	runtime·cchkc26(SB), BP
+	CMPQ	BP, runtime·cchkc21(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVQ	0(BP), BP
+	ANDQ	runtime·cchkc27(SB), BP
+	CMPQ	BP, runtime·cchkc28(SB)
 pop:
 	POPQ	BP
 ret:
@@ -20613,13 +25940,20 @@ TEXT runtime·cchk76_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, SI
 	SHRL	$3, SI
 	CMPL	SI, $5
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVQ	0(SI), SI
-	ANDQ	runtime·cchkc18(SB), SI
-	CMPQ	SI, runtime·cchkc19(SB)
+	ANDQ	runtime·cchkc26(SB), SI
+	CMPQ	SI, runtime·cchkc21(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVQ	0(SI), SI
+	ANDQ	runtime·cchkc27(SB), SI
+	CMPQ	SI, runtime·cchkc28(SB)
 pop:
 	POPQ	SI
 ret:
@@ -20634,13 +25968,20 @@ TEXT runtime·cchk76_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, DI
 	SHRL	$3, DI
 	CMPL	DI, $5
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVQ	0(DI), DI
-	ANDQ	runtime·cchkc18(SB), DI
-	CMPQ	DI, runtime·cchkc19(SB)
+	ANDQ	runtime·cchkc26(SB), DI
+	CMPQ	DI, runtime·cchkc21(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVQ	0(DI), DI
+	ANDQ	runtime·cchkc27(SB), DI
+	CMPQ	DI, runtime·cchkc28(SB)
 pop:
 	POPQ	DI
 ret:
@@ -20655,13 +25996,20 @@ TEXT runtime·cchk76_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R8
 	SHRL	$3, R8
 	CMPL	R8, $5
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVQ	0(R8), R8
-	ANDQ	runtime·cchkc18(SB), R8
-	CMPQ	R8, runtime·cchkc19(SB)
+	ANDQ	runtime·cchkc26(SB), R8
+	CMPQ	R8, runtime·cchkc21(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVQ	0(R8), R8
+	ANDQ	runtime·cchkc27(SB), R8
+	CMPQ	R8, runtime·cchkc28(SB)
 pop:
 	POPQ	R8
 ret:
@@ -20676,13 +26024,20 @@ TEXT runtime·cchk76_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R9
 	SHRL	$3, R9
 	CMPL	R9, $5
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVQ	0(R9), R9
-	ANDQ	runtime·cchkc18(SB), R9
-	CMPQ	R9, runtime·cchkc19(SB)
+	ANDQ	runtime·cchkc26(SB), R9
+	CMPQ	R9, runtime·cchkc21(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVQ	0(R9), R9
+	ANDQ	runtime·cchkc27(SB), R9
+	CMPQ	R9, runtime·cchkc28(SB)
 pop:
 	POPQ	R9
 ret:
@@ -20697,13 +26052,20 @@ TEXT runtime·cchk76_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R10
 	SHRL	$3, R10
 	CMPL	R10, $5
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVQ	0(R10), R10
-	ANDQ	runtime·cchkc18(SB), R10
-	CMPQ	R10, runtime·cchkc19(SB)
+	ANDQ	runtime·cchkc26(SB), R10
+	CMPQ	R10, runtime·cchkc21(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVQ	0(R10), R10
+	ANDQ	runtime·cchkc27(SB), R10
+	CMPQ	R10, runtime·cchkc28(SB)
 pop:
 	POPQ	R10
 ret:
@@ -20718,13 +26080,20 @@ TEXT runtime·cchk76_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R11
 	SHRL	$3, R11
 	CMPL	R11, $5
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVQ	0(R11), R11
-	ANDQ	runtime·cchkc18(SB), R11
-	CMPQ	R11, runtime·cchkc19(SB)
+	ANDQ	runtime·cchkc26(SB), R11
+	CMPQ	R11, runtime·cchkc21(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVQ	0(R11), R11
+	ANDQ	runtime·cchkc27(SB), R11
+	CMPQ	R11, runtime·cchkc28(SB)
 pop:
 	POPQ	R11
 ret:
@@ -20739,13 +26108,20 @@ TEXT runtime·cchk76_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R12
 	SHRL	$3, R12
 	CMPL	R12, $5
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVQ	0(R12), R12
-	ANDQ	runtime·cchkc18(SB), R12
-	CMPQ	R12, runtime·cchkc19(SB)
+	ANDQ	runtime·cchkc26(SB), R12
+	CMPQ	R12, runtime·cchkc21(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVQ	0(R12), R12
+	ANDQ	runtime·cchkc27(SB), R12
+	CMPQ	R12, runtime·cchkc28(SB)
 pop:
 	POPQ	R12
 ret:
@@ -20760,13 +26136,20 @@ TEXT runtime·cchk76_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R13
 	SHRL	$3, R13
 	CMPL	R13, $5
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVQ	0(R13), R13
-	ANDQ	runtime·cchkc18(SB), R13
-	CMPQ	R13, runtime·cchkc19(SB)
+	ANDQ	runtime·cchkc26(SB), R13
+	CMPQ	R13, runtime·cchkc21(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVQ	0(R13), R13
+	ANDQ	runtime·cchkc27(SB), R13
+	CMPQ	R13, runtime·cchkc28(SB)
 pop:
 	POPQ	R13
 ret:
@@ -20781,13 +26164,20 @@ TEXT runtime·cchk76_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R15
 	SHRL	$3, R15
 	CMPL	R15, $5
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVQ	0(R15), R15
-	ANDQ	runtime·cchkc18(SB), R15
-	CMPQ	R15, runtime·cchkc19(SB)
+	ANDQ	runtime·cchkc26(SB), R15
+	CMPQ	R15, runtime·cchkc21(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVQ	0(R15), R15
+	ANDQ	runtime·cchkc27(SB), R15
+	CMPQ	R15, runtime·cchkc28(SB)
 pop:
 	POPQ	R15
 ret:
@@ -20802,13 +26192,20 @@ TEXT runtime·cchk77_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, AX
 	SHRL	$3, AX
 	CMPL	AX, $5
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVQ	0(AX), AX
-	ANDQ	runtime·cchkc20(SB), AX
-	CMPQ	AX, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), AX
+	CMPQ	AX, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVQ	0(AX), AX
+	ANDQ	runtime·cchkc29(SB), AX
+	CMPQ	AX, runtime·cchkc30(SB)
 pop:
 	POPQ	AX
 ret:
@@ -20823,13 +26220,20 @@ TEXT runtime·cchk77_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, CX
 	SHRL	$3, CX
 	CMPL	CX, $5
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVQ	0(CX), CX
-	ANDQ	runtime·cchkc20(SB), CX
-	CMPQ	CX, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), CX
+	CMPQ	CX, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVQ	0(CX), CX
+	ANDQ	runtime·cchkc29(SB), CX
+	CMPQ	CX, runtime·cchkc30(SB)
 pop:
 	POPQ	CX
 ret:
@@ -20844,13 +26248,20 @@ TEXT runtime·cchk77_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, DX
 	SHRL	$3, DX
 	CMPL	DX, $5
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVQ	0(DX), DX
-	ANDQ	runtime·cchkc20(SB), DX
-	CMPQ	DX, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), DX
+	CMPQ	DX, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVQ	0(DX), DX
+	ANDQ	runtime·cchkc29(SB), DX
+	CMPQ	DX, runtime·cchkc30(SB)
 pop:
 	POPQ	DX
 ret:
@@ -20865,13 +26276,20 @@ TEXT runtime·cchk77_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, BX
 	SHRL	$3, BX
 	CMPL	BX, $5
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVQ	0(BX), BX
-	ANDQ	runtime·cchkc20(SB), BX
-	CMPQ	BX, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), BX
+	CMPQ	BX, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVQ	0(BX), BX
+	ANDQ	runtime·cchkc29(SB), BX
+	CMPQ	BX, runtime·cchkc30(SB)
 pop:
 	POPQ	BX
 ret:
@@ -20886,13 +26304,20 @@ TEXT runtime·cchk77_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, BP
 	SHRL	$3, BP
 	CMPL	BP, $5
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVQ	0(BP), BP
-	ANDQ	runtime·cchkc20(SB), BP
-	CMPQ	BP, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), BP
+	CMPQ	BP, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVQ	0(BP), BP
+	ANDQ	runtime·cchkc29(SB), BP
+	CMPQ	BP, runtime·cchkc30(SB)
 pop:
 	POPQ	BP
 ret:
@@ -20907,13 +26332,20 @@ TEXT runtime·cchk77_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, SI
 	SHRL	$3, SI
 	CMPL	SI, $5
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVQ	0(SI), SI
-	ANDQ	runtime·cchkc20(SB), SI
-	CMPQ	SI, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), SI
+	CMPQ	SI, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVQ	0(SI), SI
+	ANDQ	runtime·cchkc29(SB), SI
+	CMPQ	SI, runtime·cchkc30(SB)
 pop:
 	POPQ	SI
 ret:
@@ -20928,13 +26360,20 @@ TEXT runtime·cchk77_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, DI
 	SHRL	$3, DI
 	CMPL	DI, $5
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVQ	0(DI), DI
-	ANDQ	runtime·cchkc20(SB), DI
-	CMPQ	DI, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), DI
+	CMPQ	DI, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVQ	0(DI), DI
+	ANDQ	runtime·cchkc29(SB), DI
+	CMPQ	DI, runtime·cchkc30(SB)
 pop:
 	POPQ	DI
 ret:
@@ -20949,13 +26388,20 @@ TEXT runtime·cchk77_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R8
 	SHRL	$3, R8
 	CMPL	R8, $5
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVQ	0(R8), R8
-	ANDQ	runtime·cchkc20(SB), R8
-	CMPQ	R8, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), R8
+	CMPQ	R8, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVQ	0(R8), R8
+	ANDQ	runtime·cchkc29(SB), R8
+	CMPQ	R8, runtime·cchkc30(SB)
 pop:
 	POPQ	R8
 ret:
@@ -20970,13 +26416,20 @@ TEXT runtime·cchk77_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R9
 	SHRL	$3, R9
 	CMPL	R9, $5
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVQ	0(R9), R9
-	ANDQ	runtime·cchkc20(SB), R9
-	CMPQ	R9, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), R9
+	CMPQ	R9, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVQ	0(R9), R9
+	ANDQ	runtime·cchkc29(SB), R9
+	CMPQ	R9, runtime·cchkc30(SB)
 pop:
 	POPQ	R9
 ret:
@@ -20991,13 +26444,20 @@ TEXT runtime·cchk77_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R10
 	SHRL	$3, R10
 	CMPL	R10, $5
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVQ	0(R10), R10
-	ANDQ	runtime·cchkc20(SB), R10
-	CMPQ	R10, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), R10
+	CMPQ	R10, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVQ	0(R10), R10
+	ANDQ	runtime·cchkc29(SB), R10
+	CMPQ	R10, runtime·cchkc30(SB)
 pop:
 	POPQ	R10
 ret:
@@ -21012,13 +26472,20 @@ TEXT runtime·cchk77_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R11
 	SHRL	$3, R11
 	CMPL	R11, $5
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVQ	0(R11), R11
-	ANDQ	runtime·cchkc20(SB), R11
-	CMPQ	R11, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), R11
+	CMPQ	R11, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVQ	0(R11), R11
+	ANDQ	runtime·cchkc29(SB), R11
+	CMPQ	R11, runtime·cchkc30(SB)
 pop:
 	POPQ	R11
 ret:
@@ -21033,13 +26500,20 @@ TEXT runtime·cchk77_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R12
 	SHRL	$3, R12
 	CMPL	R12, $5
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVQ	0(R12), R12
-	ANDQ	runtime·cchkc20(SB), R12
-	CMPQ	R12, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), R12
+	CMPQ	R12, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVQ	0(R12), R12
+	ANDQ	runtime·cchkc29(SB), R12
+	CMPQ	R12, runtime·cchkc30(SB)
 pop:
 	POPQ	R12
 ret:
@@ -21054,13 +26528,20 @@ TEXT runtime·cchk77_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R13
 	SHRL	$3, R13
 	CMPL	R13, $5
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVQ	0(R13), R13
-	ANDQ	runtime·cchkc20(SB), R13
-	CMPQ	R13, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), R13
+	CMPQ	R13, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVQ	0(R13), R13
+	ANDQ	runtime·cchkc29(SB), R13
+	CMPQ	R13, runtime·cchkc30(SB)
 pop:
 	POPQ	R13
 ret:
@@ -21075,13 +26556,20 @@ TEXT runtime·cchk77_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R15
 	SHRL	$3, R15
 	CMPL	R15, $5
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVQ	0(R15), R15
-	ANDQ	runtime·cchkc20(SB), R15
-	CMPQ	R15, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), R15
+	CMPQ	R15, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVQ	0(R15), R15
+	ANDQ	runtime·cchkc29(SB), R15
+	CMPQ	R15, runtime·cchkc30(SB)
 pop:
 	POPQ	R15
 ret:
@@ -21096,13 +26584,20 @@ TEXT runtime·cchk78_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, AX
 	SHRL	$3, AX
 	CMPL	AX, $5
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVQ	0(AX), AX
-	ANDQ	runtime·cchkc21(SB), AX
-	CMPQ	AX, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc31(SB), AX
+	CMPQ	AX, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVQ	0(AX), AX
+	ANDQ	runtime·cchkc32(SB), AX
+	CMPQ	AX, runtime·cchkc30(SB)
 pop:
 	POPQ	AX
 ret:
@@ -21117,13 +26612,20 @@ TEXT runtime·cchk78_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, CX
 	SHRL	$3, CX
 	CMPL	CX, $5
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVQ	0(CX), CX
-	ANDQ	runtime·cchkc21(SB), CX
-	CMPQ	CX, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc31(SB), CX
+	CMPQ	CX, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVQ	0(CX), CX
+	ANDQ	runtime·cchkc32(SB), CX
+	CMPQ	CX, runtime·cchkc30(SB)
 pop:
 	POPQ	CX
 ret:
@@ -21138,13 +26640,20 @@ TEXT runtime·cchk78_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, DX
 	SHRL	$3, DX
 	CMPL	DX, $5
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVQ	0(DX), DX
-	ANDQ	runtime·cchkc21(SB), DX
-	CMPQ	DX, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc31(SB), DX
+	CMPQ	DX, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVQ	0(DX), DX
+	ANDQ	runtime·cchkc32(SB), DX
+	CMPQ	DX, runtime·cchkc30(SB)
 pop:
 	POPQ	DX
 ret:
@@ -21159,13 +26668,20 @@ TEXT runtime·cchk78_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, BX
 	SHRL	$3, BX
 	CMPL	BX, $5
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVQ	0(BX), BX
-	ANDQ	runtime·cchkc21(SB), BX
-	CMPQ	BX, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc31(SB), BX
+	CMPQ	BX, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVQ	0(BX), BX
+	ANDQ	runtime·cchkc32(SB), BX
+	CMPQ	BX, runtime·cchkc30(SB)
 pop:
 	POPQ	BX
 ret:
@@ -21180,13 +26696,20 @@ TEXT runtime·cchk78_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, BP
 	SHRL	$3, BP
 	CMPL	BP, $5
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVQ	0(BP), BP
-	ANDQ	runtime·cchkc21(SB), BP
-	CMPQ	BP, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc31(SB), BP
+	CMPQ	BP, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVQ	0(BP), BP
+	ANDQ	runtime·cchkc32(SB), BP
+	CMPQ	BP, runtime·cchkc30(SB)
 pop:
 	POPQ	BP
 ret:
@@ -21201,13 +26724,20 @@ TEXT runtime·cchk78_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, SI
 	SHRL	$3, SI
 	CMPL	SI, $5
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVQ	0(SI), SI
-	ANDQ	runtime·cchkc21(SB), SI
-	CMPQ	SI, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc31(SB), SI
+	CMPQ	SI, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVQ	0(SI), SI
+	ANDQ	runtime·cchkc32(SB), SI
+	CMPQ	SI, runtime·cchkc30(SB)
 pop:
 	POPQ	SI
 ret:
@@ -21222,13 +26752,20 @@ TEXT runtime·cchk78_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, DI
 	SHRL	$3, DI
 	CMPL	DI, $5
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVQ	0(DI), DI
-	ANDQ	runtime·cchkc21(SB), DI
-	CMPQ	DI, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc31(SB), DI
+	CMPQ	DI, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVQ	0(DI), DI
+	ANDQ	runtime·cchkc32(SB), DI
+	CMPQ	DI, runtime·cchkc30(SB)
 pop:
 	POPQ	DI
 ret:
@@ -21243,13 +26780,20 @@ TEXT runtime·cchk78_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R8
 	SHRL	$3, R8
 	CMPL	R8, $5
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVQ	0(R8), R8
-	ANDQ	runtime·cchkc21(SB), R8
-	CMPQ	R8, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc31(SB), R8
+	CMPQ	R8, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVQ	0(R8), R8
+	ANDQ	runtime·cchkc32(SB), R8
+	CMPQ	R8, runtime·cchkc30(SB)
 pop:
 	POPQ	R8
 ret:
@@ -21264,13 +26808,20 @@ TEXT runtime·cchk78_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R9
 	SHRL	$3, R9
 	CMPL	R9, $5
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVQ	0(R9), R9
-	ANDQ	runtime·cchkc21(SB), R9
-	CMPQ	R9, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc31(SB), R9
+	CMPQ	R9, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVQ	0(R9), R9
+	ANDQ	runtime·cchkc32(SB), R9
+	CMPQ	R9, runtime·cchkc30(SB)
 pop:
 	POPQ	R9
 ret:
@@ -21285,13 +26836,20 @@ TEXT runtime·cchk78_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R10
 	SHRL	$3, R10
 	CMPL	R10, $5
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVQ	0(R10), R10
-	ANDQ	runtime·cchkc21(SB), R10
-	CMPQ	R10, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc31(SB), R10
+	CMPQ	R10, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVQ	0(R10), R10
+	ANDQ	runtime·cchkc32(SB), R10
+	CMPQ	R10, runtime·cchkc30(SB)
 pop:
 	POPQ	R10
 ret:
@@ -21306,13 +26864,20 @@ TEXT runtime·cchk78_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R11
 	SHRL	$3, R11
 	CMPL	R11, $5
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVQ	0(R11), R11
-	ANDQ	runtime·cchkc21(SB), R11
-	CMPQ	R11, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc31(SB), R11
+	CMPQ	R11, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVQ	0(R11), R11
+	ANDQ	runtime·cchkc32(SB), R11
+	CMPQ	R11, runtime·cchkc30(SB)
 pop:
 	POPQ	R11
 ret:
@@ -21327,13 +26892,20 @@ TEXT runtime·cchk78_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R12
 	SHRL	$3, R12
 	CMPL	R12, $5
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVQ	0(R12), R12
-	ANDQ	runtime·cchkc21(SB), R12
-	CMPQ	R12, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc31(SB), R12
+	CMPQ	R12, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVQ	0(R12), R12
+	ANDQ	runtime·cchkc32(SB), R12
+	CMPQ	R12, runtime·cchkc30(SB)
 pop:
 	POPQ	R12
 ret:
@@ -21348,13 +26920,20 @@ TEXT runtime·cchk78_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R13
 	SHRL	$3, R13
 	CMPL	R13, $5
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVQ	0(R13), R13
-	ANDQ	runtime·cchkc21(SB), R13
-	CMPQ	R13, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc31(SB), R13
+	CMPQ	R13, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVQ	0(R13), R13
+	ANDQ	runtime·cchkc32(SB), R13
+	CMPQ	R13, runtime·cchkc30(SB)
 pop:
 	POPQ	R13
 ret:
@@ -21369,13 +26948,20 @@ TEXT runtime·cchk78_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$47, R15
 	SHRL	$3, R15
 	CMPL	R15, $5
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVQ	0(R15), R15
-	ANDQ	runtime·cchkc21(SB), R15
-	CMPQ	R15, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc31(SB), R15
+	CMPQ	R15, runtime·cchkc23(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVQ	0(R15), R15
+	ANDQ	runtime·cchkc32(SB), R15
+	CMPQ	R15, runtime·cchkc30(SB)
 pop:
 	POPQ	R15
 ret:
@@ -21389,8 +26975,8 @@ TEXT runtime·cchk79_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVQ	0(AX), AX
-	ANDQ	runtime·cchkc20(SB), AX
-	CMPQ	AX, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), AX
+	CMPQ	AX, runtime·cchkc23(SB)
 pop:
 	POPQ	AX
 ret:
@@ -21404,8 +26990,8 @@ TEXT runtime·cchk79_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVQ	0(CX), CX
-	ANDQ	runtime·cchkc20(SB), CX
-	CMPQ	CX, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), CX
+	CMPQ	CX, runtime·cchkc23(SB)
 pop:
 	POPQ	CX
 ret:
@@ -21419,8 +27005,8 @@ TEXT runtime·cchk79_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVQ	0(DX), DX
-	ANDQ	runtime·cchkc20(SB), DX
-	CMPQ	DX, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), DX
+	CMPQ	DX, runtime·cchkc23(SB)
 pop:
 	POPQ	DX
 ret:
@@ -21434,8 +27020,8 @@ TEXT runtime·cchk79_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVQ	0(BX), BX
-	ANDQ	runtime·cchkc20(SB), BX
-	CMPQ	BX, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), BX
+	CMPQ	BX, runtime·cchkc23(SB)
 pop:
 	POPQ	BX
 ret:
@@ -21449,8 +27035,8 @@ TEXT runtime·cchk79_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVQ	0(BP), BP
-	ANDQ	runtime·cchkc20(SB), BP
-	CMPQ	BP, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), BP
+	CMPQ	BP, runtime·cchkc23(SB)
 pop:
 	POPQ	BP
 ret:
@@ -21464,8 +27050,8 @@ TEXT runtime·cchk79_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVQ	0(SI), SI
-	ANDQ	runtime·cchkc20(SB), SI
-	CMPQ	SI, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), SI
+	CMPQ	SI, runtime·cchkc23(SB)
 pop:
 	POPQ	SI
 ret:
@@ -21479,8 +27065,8 @@ TEXT runtime·cchk79_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVQ	0(DI), DI
-	ANDQ	runtime·cchkc20(SB), DI
-	CMPQ	DI, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), DI
+	CMPQ	DI, runtime·cchkc23(SB)
 pop:
 	POPQ	DI
 ret:
@@ -21494,8 +27080,8 @@ TEXT runtime·cchk79_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVQ	0(R8), R8
-	ANDQ	runtime·cchkc20(SB), R8
-	CMPQ	R8, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), R8
+	CMPQ	R8, runtime·cchkc23(SB)
 pop:
 	POPQ	R8
 ret:
@@ -21509,8 +27095,8 @@ TEXT runtime·cchk79_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVQ	0(R9), R9
-	ANDQ	runtime·cchkc20(SB), R9
-	CMPQ	R9, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), R9
+	CMPQ	R9, runtime·cchkc23(SB)
 pop:
 	POPQ	R9
 ret:
@@ -21524,8 +27110,8 @@ TEXT runtime·cchk79_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVQ	0(R10), R10
-	ANDQ	runtime·cchkc20(SB), R10
-	CMPQ	R10, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), R10
+	CMPQ	R10, runtime·cchkc23(SB)
 pop:
 	POPQ	R10
 ret:
@@ -21539,8 +27125,8 @@ TEXT runtime·cchk79_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVQ	0(R11), R11
-	ANDQ	runtime·cchkc20(SB), R11
-	CMPQ	R11, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), R11
+	CMPQ	R11, runtime·cchkc23(SB)
 pop:
 	POPQ	R11
 ret:
@@ -21554,8 +27140,8 @@ TEXT runtime·cchk79_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVQ	0(R12), R12
-	ANDQ	runtime·cchkc20(SB), R12
-	CMPQ	R12, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), R12
+	CMPQ	R12, runtime·cchkc23(SB)
 pop:
 	POPQ	R12
 ret:
@@ -21569,8 +27155,8 @@ TEXT runtime·cchk79_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVQ	0(R13), R13
-	ANDQ	runtime·cchkc20(SB), R13
-	CMPQ	R13, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), R13
+	CMPQ	R13, runtime·cchkc23(SB)
 pop:
 	POPQ	R13
 ret:
@@ -21584,8 +27170,8 @@ TEXT runtime·cchk79_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVQ	0(R15), R15
-	ANDQ	runtime·cchkc20(SB), R15
-	CMPQ	R15, runtime·cchkc20(SB)
+	ANDQ	runtime·cchkc23(SB), R15
+	CMPQ	R15, runtime·cchkc23(SB)
 pop:
 	POPQ	R15
 ret:
@@ -21600,13 +27186,20 @@ TEXT runtime·cchk80_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, AX
 	SHRL	$3, AX
 	CMPL	AX, $6
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVQ	0(AX), AX
-	ANDQ	runtime·cchkc22(SB), AX
-	CMPQ	AX, runtime·cchkc23(SB)
+	ANDQ	runtime·cchkc33(SB), AX
+	CMPQ	AX, runtime·cchkc28(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVQ	0(AX), AX
+	ANDQ	runtime·cchkc34(SB), AX
+	CMPQ	AX, runtime·cchkc35(SB)
 pop:
 	POPQ	AX
 ret:
@@ -21621,13 +27214,20 @@ TEXT runtime·cchk80_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, CX
 	SHRL	$3, CX
 	CMPL	CX, $6
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVQ	0(CX), CX
-	ANDQ	runtime·cchkc22(SB), CX
-	CMPQ	CX, runtime·cchkc23(SB)
+	ANDQ	runtime·cchkc33(SB), CX
+	CMPQ	CX, runtime·cchkc28(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVQ	0(CX), CX
+	ANDQ	runtime·cchkc34(SB), CX
+	CMPQ	CX, runtime·cchkc35(SB)
 pop:
 	POPQ	CX
 ret:
@@ -21642,13 +27242,20 @@ TEXT runtime·cchk80_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, DX
 	SHRL	$3, DX
 	CMPL	DX, $6
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVQ	0(DX), DX
-	ANDQ	runtime·cchkc22(SB), DX
-	CMPQ	DX, runtime·cchkc23(SB)
+	ANDQ	runtime·cchkc33(SB), DX
+	CMPQ	DX, runtime·cchkc28(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVQ	0(DX), DX
+	ANDQ	runtime·cchkc34(SB), DX
+	CMPQ	DX, runtime·cchkc35(SB)
 pop:
 	POPQ	DX
 ret:
@@ -21663,13 +27270,20 @@ TEXT runtime·cchk80_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, BX
 	SHRL	$3, BX
 	CMPL	BX, $6
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVQ	0(BX), BX
-	ANDQ	runtime·cchkc22(SB), BX
-	CMPQ	BX, runtime·cchkc23(SB)
+	ANDQ	runtime·cchkc33(SB), BX
+	CMPQ	BX, runtime·cchkc28(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVQ	0(BX), BX
+	ANDQ	runtime·cchkc34(SB), BX
+	CMPQ	BX, runtime·cchkc35(SB)
 pop:
 	POPQ	BX
 ret:
@@ -21684,13 +27298,20 @@ TEXT runtime·cchk80_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, BP
 	SHRL	$3, BP
 	CMPL	BP, $6
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVQ	0(BP), BP
-	ANDQ	runtime·cchkc22(SB), BP
-	CMPQ	BP, runtime·cchkc23(SB)
+	ANDQ	runtime·cchkc33(SB), BP
+	CMPQ	BP, runtime·cchkc28(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVQ	0(BP), BP
+	ANDQ	runtime·cchkc34(SB), BP
+	CMPQ	BP, runtime·cchkc35(SB)
 pop:
 	POPQ	BP
 ret:
@@ -21705,13 +27326,20 @@ TEXT runtime·cchk80_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, SI
 	SHRL	$3, SI
 	CMPL	SI, $6
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVQ	0(SI), SI
-	ANDQ	runtime·cchkc22(SB), SI
-	CMPQ	SI, runtime·cchkc23(SB)
+	ANDQ	runtime·cchkc33(SB), SI
+	CMPQ	SI, runtime·cchkc28(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVQ	0(SI), SI
+	ANDQ	runtime·cchkc34(SB), SI
+	CMPQ	SI, runtime·cchkc35(SB)
 pop:
 	POPQ	SI
 ret:
@@ -21726,13 +27354,20 @@ TEXT runtime·cchk80_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, DI
 	SHRL	$3, DI
 	CMPL	DI, $6
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVQ	0(DI), DI
-	ANDQ	runtime·cchkc22(SB), DI
-	CMPQ	DI, runtime·cchkc23(SB)
+	ANDQ	runtime·cchkc33(SB), DI
+	CMPQ	DI, runtime·cchkc28(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVQ	0(DI), DI
+	ANDQ	runtime·cchkc34(SB), DI
+	CMPQ	DI, runtime·cchkc35(SB)
 pop:
 	POPQ	DI
 ret:
@@ -21747,13 +27382,20 @@ TEXT runtime·cchk80_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R8
 	SHRL	$3, R8
 	CMPL	R8, $6
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVQ	0(R8), R8
-	ANDQ	runtime·cchkc22(SB), R8
-	CMPQ	R8, runtime·cchkc23(SB)
+	ANDQ	runtime·cchkc33(SB), R8
+	CMPQ	R8, runtime·cchkc28(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVQ	0(R8), R8
+	ANDQ	runtime·cchkc34(SB), R8
+	CMPQ	R8, runtime·cchkc35(SB)
 pop:
 	POPQ	R8
 ret:
@@ -21768,13 +27410,20 @@ TEXT runtime·cchk80_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R9
 	SHRL	$3, R9
 	CMPL	R9, $6
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVQ	0(R9), R9
-	ANDQ	runtime·cchkc22(SB), R9
-	CMPQ	R9, runtime·cchkc23(SB)
+	ANDQ	runtime·cchkc33(SB), R9
+	CMPQ	R9, runtime·cchkc28(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVQ	0(R9), R9
+	ANDQ	runtime·cchkc34(SB), R9
+	CMPQ	R9, runtime·cchkc35(SB)
 pop:
 	POPQ	R9
 ret:
@@ -21789,13 +27438,20 @@ TEXT runtime·cchk80_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R10
 	SHRL	$3, R10
 	CMPL	R10, $6
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVQ	0(R10), R10
-	ANDQ	runtime·cchkc22(SB), R10
-	CMPQ	R10, runtime·cchkc23(SB)
+	ANDQ	runtime·cchkc33(SB), R10
+	CMPQ	R10, runtime·cchkc28(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVQ	0(R10), R10
+	ANDQ	runtime·cchkc34(SB), R10
+	CMPQ	R10, runtime·cchkc35(SB)
 pop:
 	POPQ	R10
 ret:
@@ -21810,13 +27466,20 @@ TEXT runtime·cchk80_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R11
 	SHRL	$3, R11
 	CMPL	R11, $6
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVQ	0(R11), R11
-	ANDQ	runtime·cchkc22(SB), R11
-	CMPQ	R11, runtime·cchkc23(SB)
+	ANDQ	runtime·cchkc33(SB), R11
+	CMPQ	R11, runtime·cchkc28(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVQ	0(R11), R11
+	ANDQ	runtime·cchkc34(SB), R11
+	CMPQ	R11, runtime·cchkc35(SB)
 pop:
 	POPQ	R11
 ret:
@@ -21831,13 +27494,20 @@ TEXT runtime·cchk80_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R12
 	SHRL	$3, R12
 	CMPL	R12, $6
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVQ	0(R12), R12
-	ANDQ	runtime·cchkc22(SB), R12
-	CMPQ	R12, runtime·cchkc23(SB)
+	ANDQ	runtime·cchkc33(SB), R12
+	CMPQ	R12, runtime·cchkc28(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVQ	0(R12), R12
+	ANDQ	runtime·cchkc34(SB), R12
+	CMPQ	R12, runtime·cchkc35(SB)
 pop:
 	POPQ	R12
 ret:
@@ -21852,13 +27522,20 @@ TEXT runtime·cchk80_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R13
 	SHRL	$3, R13
 	CMPL	R13, $6
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVQ	0(R13), R13
-	ANDQ	runtime·cchkc22(SB), R13
-	CMPQ	R13, runtime·cchkc23(SB)
+	ANDQ	runtime·cchkc33(SB), R13
+	CMPQ	R13, runtime·cchkc28(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVQ	0(R13), R13
+	ANDQ	runtime·cchkc34(SB), R13
+	CMPQ	R13, runtime·cchkc35(SB)
 pop:
 	POPQ	R13
 ret:
@@ -21873,13 +27550,20 @@ TEXT runtime·cchk80_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R15
 	SHRL	$3, R15
 	CMPL	R15, $6
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVQ	0(R15), R15
-	ANDQ	runtime·cchkc22(SB), R15
-	CMPQ	R15, runtime·cchkc23(SB)
+	ANDQ	runtime·cchkc33(SB), R15
+	CMPQ	R15, runtime·cchkc28(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVQ	0(R15), R15
+	ANDQ	runtime·cchkc34(SB), R15
+	CMPQ	R15, runtime·cchkc35(SB)
 pop:
 	POPQ	R15
 ret:
@@ -21894,13 +27578,20 @@ TEXT runtime·cchk81_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, AX
 	SHRL	$3, AX
 	CMPL	AX, $6
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVQ	0(AX), AX
-	ANDQ	runtime·cchkc24(SB), AX
-	CMPQ	AX, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), AX
+	CMPQ	AX, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVQ	0(AX), AX
+	ANDQ	runtime·cchkc36(SB), AX
+	CMPQ	AX, runtime·cchkc37(SB)
 pop:
 	POPQ	AX
 ret:
@@ -21915,13 +27606,20 @@ TEXT runtime·cchk81_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, CX
 	SHRL	$3, CX
 	CMPL	CX, $6
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVQ	0(CX), CX
-	ANDQ	runtime·cchkc24(SB), CX
-	CMPQ	CX, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), CX
+	CMPQ	CX, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVQ	0(CX), CX
+	ANDQ	runtime·cchkc36(SB), CX
+	CMPQ	CX, runtime·cchkc37(SB)
 pop:
 	POPQ	CX
 ret:
@@ -21936,13 +27634,20 @@ TEXT runtime·cchk81_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, DX
 	SHRL	$3, DX
 	CMPL	DX, $6
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVQ	0(DX), DX
-	ANDQ	runtime·cchkc24(SB), DX
-	CMPQ	DX, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), DX
+	CMPQ	DX, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVQ	0(DX), DX
+	ANDQ	runtime·cchkc36(SB), DX
+	CMPQ	DX, runtime·cchkc37(SB)
 pop:
 	POPQ	DX
 ret:
@@ -21957,13 +27662,20 @@ TEXT runtime·cchk81_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, BX
 	SHRL	$3, BX
 	CMPL	BX, $6
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVQ	0(BX), BX
-	ANDQ	runtime·cchkc24(SB), BX
-	CMPQ	BX, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), BX
+	CMPQ	BX, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVQ	0(BX), BX
+	ANDQ	runtime·cchkc36(SB), BX
+	CMPQ	BX, runtime·cchkc37(SB)
 pop:
 	POPQ	BX
 ret:
@@ -21978,13 +27690,20 @@ TEXT runtime·cchk81_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, BP
 	SHRL	$3, BP
 	CMPL	BP, $6
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVQ	0(BP), BP
-	ANDQ	runtime·cchkc24(SB), BP
-	CMPQ	BP, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), BP
+	CMPQ	BP, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVQ	0(BP), BP
+	ANDQ	runtime·cchkc36(SB), BP
+	CMPQ	BP, runtime·cchkc37(SB)
 pop:
 	POPQ	BP
 ret:
@@ -21999,13 +27718,20 @@ TEXT runtime·cchk81_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, SI
 	SHRL	$3, SI
 	CMPL	SI, $6
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVQ	0(SI), SI
-	ANDQ	runtime·cchkc24(SB), SI
-	CMPQ	SI, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), SI
+	CMPQ	SI, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVQ	0(SI), SI
+	ANDQ	runtime·cchkc36(SB), SI
+	CMPQ	SI, runtime·cchkc37(SB)
 pop:
 	POPQ	SI
 ret:
@@ -22020,13 +27746,20 @@ TEXT runtime·cchk81_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, DI
 	SHRL	$3, DI
 	CMPL	DI, $6
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVQ	0(DI), DI
-	ANDQ	runtime·cchkc24(SB), DI
-	CMPQ	DI, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), DI
+	CMPQ	DI, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVQ	0(DI), DI
+	ANDQ	runtime·cchkc36(SB), DI
+	CMPQ	DI, runtime·cchkc37(SB)
 pop:
 	POPQ	DI
 ret:
@@ -22041,13 +27774,20 @@ TEXT runtime·cchk81_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R8
 	SHRL	$3, R8
 	CMPL	R8, $6
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVQ	0(R8), R8
-	ANDQ	runtime·cchkc24(SB), R8
-	CMPQ	R8, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), R8
+	CMPQ	R8, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVQ	0(R8), R8
+	ANDQ	runtime·cchkc36(SB), R8
+	CMPQ	R8, runtime·cchkc37(SB)
 pop:
 	POPQ	R8
 ret:
@@ -22062,13 +27802,20 @@ TEXT runtime·cchk81_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R9
 	SHRL	$3, R9
 	CMPL	R9, $6
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVQ	0(R9), R9
-	ANDQ	runtime·cchkc24(SB), R9
-	CMPQ	R9, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), R9
+	CMPQ	R9, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVQ	0(R9), R9
+	ANDQ	runtime·cchkc36(SB), R9
+	CMPQ	R9, runtime·cchkc37(SB)
 pop:
 	POPQ	R9
 ret:
@@ -22083,13 +27830,20 @@ TEXT runtime·cchk81_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R10
 	SHRL	$3, R10
 	CMPL	R10, $6
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVQ	0(R10), R10
-	ANDQ	runtime·cchkc24(SB), R10
-	CMPQ	R10, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), R10
+	CMPQ	R10, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVQ	0(R10), R10
+	ANDQ	runtime·cchkc36(SB), R10
+	CMPQ	R10, runtime·cchkc37(SB)
 pop:
 	POPQ	R10
 ret:
@@ -22104,13 +27858,20 @@ TEXT runtime·cchk81_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R11
 	SHRL	$3, R11
 	CMPL	R11, $6
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVQ	0(R11), R11
-	ANDQ	runtime·cchkc24(SB), R11
-	CMPQ	R11, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), R11
+	CMPQ	R11, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVQ	0(R11), R11
+	ANDQ	runtime·cchkc36(SB), R11
+	CMPQ	R11, runtime·cchkc37(SB)
 pop:
 	POPQ	R11
 ret:
@@ -22125,13 +27886,20 @@ TEXT runtime·cchk81_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R12
 	SHRL	$3, R12
 	CMPL	R12, $6
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVQ	0(R12), R12
-	ANDQ	runtime·cchkc24(SB), R12
-	CMPQ	R12, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), R12
+	CMPQ	R12, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVQ	0(R12), R12
+	ANDQ	runtime·cchkc36(SB), R12
+	CMPQ	R12, runtime·cchkc37(SB)
 pop:
 	POPQ	R12
 ret:
@@ -22146,13 +27914,20 @@ TEXT runtime·cchk81_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R13
 	SHRL	$3, R13
 	CMPL	R13, $6
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVQ	0(R13), R13
-	ANDQ	runtime·cchkc24(SB), R13
-	CMPQ	R13, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), R13
+	CMPQ	R13, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVQ	0(R13), R13
+	ANDQ	runtime·cchkc36(SB), R13
+	CMPQ	R13, runtime·cchkc37(SB)
 pop:
 	POPQ	R13
 ret:
@@ -22167,13 +27942,20 @@ TEXT runtime·cchk81_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R15
 	SHRL	$3, R15
 	CMPL	R15, $6
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVQ	0(R15), R15
-	ANDQ	runtime·cchkc24(SB), R15
-	CMPQ	R15, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), R15
+	CMPQ	R15, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVQ	0(R15), R15
+	ANDQ	runtime·cchkc36(SB), R15
+	CMPQ	R15, runtime·cchkc37(SB)
 pop:
 	POPQ	R15
 ret:
@@ -22188,13 +27970,20 @@ TEXT runtime·cchk82_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, AX
 	SHRL	$3, AX
 	CMPL	AX, $6
-	JNE	pop
 	MOVQ	(SP), AX
+	JNE	wide
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVQ	0(AX), AX
-	ANDQ	runtime·cchkc25(SB), AX
-	CMPQ	AX, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc38(SB), AX
+	CMPQ	AX, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, AX
+	BTSQ	$46, AX
+	MOVQ	0(AX), AX
+	ANDQ	runtime·cchkc39(SB), AX
+	CMPQ	AX, runtime·cchkc37(SB)
 pop:
 	POPQ	AX
 ret:
@@ -22209,13 +27998,20 @@ TEXT runtime·cchk82_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, CX
 	SHRL	$3, CX
 	CMPL	CX, $6
-	JNE	pop
 	MOVQ	(SP), CX
+	JNE	wide
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVQ	0(CX), CX
-	ANDQ	runtime·cchkc25(SB), CX
-	CMPQ	CX, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc38(SB), CX
+	CMPQ	CX, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, CX
+	BTSQ	$46, CX
+	MOVQ	0(CX), CX
+	ANDQ	runtime·cchkc39(SB), CX
+	CMPQ	CX, runtime·cchkc37(SB)
 pop:
 	POPQ	CX
 ret:
@@ -22230,13 +28026,20 @@ TEXT runtime·cchk82_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, DX
 	SHRL	$3, DX
 	CMPL	DX, $6
-	JNE	pop
 	MOVQ	(SP), DX
+	JNE	wide
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVQ	0(DX), DX
-	ANDQ	runtime·cchkc25(SB), DX
-	CMPQ	DX, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc38(SB), DX
+	CMPQ	DX, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, DX
+	BTSQ	$46, DX
+	MOVQ	0(DX), DX
+	ANDQ	runtime·cchkc39(SB), DX
+	CMPQ	DX, runtime·cchkc37(SB)
 pop:
 	POPQ	DX
 ret:
@@ -22251,13 +28054,20 @@ TEXT runtime·cchk82_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, BX
 	SHRL	$3, BX
 	CMPL	BX, $6
-	JNE	pop
 	MOVQ	(SP), BX
+	JNE	wide
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVQ	0(BX), BX
-	ANDQ	runtime·cchkc25(SB), BX
-	CMPQ	BX, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc38(SB), BX
+	CMPQ	BX, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, BX
+	BTSQ	$46, BX
+	MOVQ	0(BX), BX
+	ANDQ	runtime·cchkc39(SB), BX
+	CMPQ	BX, runtime·cchkc37(SB)
 pop:
 	POPQ	BX
 ret:
@@ -22272,13 +28082,20 @@ TEXT runtime·cchk82_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, BP
 	SHRL	$3, BP
 	CMPL	BP, $6
-	JNE	pop
 	MOVQ	(SP), BP
+	JNE	wide
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVQ	0(BP), BP
-	ANDQ	runtime·cchkc25(SB), BP
-	CMPQ	BP, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc38(SB), BP
+	CMPQ	BP, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, BP
+	BTSQ	$46, BP
+	MOVQ	0(BP), BP
+	ANDQ	runtime·cchkc39(SB), BP
+	CMPQ	BP, runtime·cchkc37(SB)
 pop:
 	POPQ	BP
 ret:
@@ -22293,13 +28110,20 @@ TEXT runtime·cchk82_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, SI
 	SHRL	$3, SI
 	CMPL	SI, $6
-	JNE	pop
 	MOVQ	(SP), SI
+	JNE	wide
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVQ	0(SI), SI
-	ANDQ	runtime·cchkc25(SB), SI
-	CMPQ	SI, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc38(SB), SI
+	CMPQ	SI, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, SI
+	BTSQ	$46, SI
+	MOVQ	0(SI), SI
+	ANDQ	runtime·cchkc39(SB), SI
+	CMPQ	SI, runtime·cchkc37(SB)
 pop:
 	POPQ	SI
 ret:
@@ -22314,13 +28138,20 @@ TEXT runtime·cchk82_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, DI
 	SHRL	$3, DI
 	CMPL	DI, $6
-	JNE	pop
 	MOVQ	(SP), DI
+	JNE	wide
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVQ	0(DI), DI
-	ANDQ	runtime·cchkc25(SB), DI
-	CMPQ	DI, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc38(SB), DI
+	CMPQ	DI, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, DI
+	BTSQ	$46, DI
+	MOVQ	0(DI), DI
+	ANDQ	runtime·cchkc39(SB), DI
+	CMPQ	DI, runtime·cchkc37(SB)
 pop:
 	POPQ	DI
 ret:
@@ -22335,13 +28166,20 @@ TEXT runtime·cchk82_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R8
 	SHRL	$3, R8
 	CMPL	R8, $6
-	JNE	pop
 	MOVQ	(SP), R8
+	JNE	wide
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVQ	0(R8), R8
-	ANDQ	runtime·cchkc25(SB), R8
-	CMPQ	R8, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc38(SB), R8
+	CMPQ	R8, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R8
+	BTSQ	$46, R8
+	MOVQ	0(R8), R8
+	ANDQ	runtime·cchkc39(SB), R8
+	CMPQ	R8, runtime·cchkc37(SB)
 pop:
 	POPQ	R8
 ret:
@@ -22356,13 +28194,20 @@ TEXT runtime·cchk82_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R9
 	SHRL	$3, R9
 	CMPL	R9, $6
-	JNE	pop
 	MOVQ	(SP), R9
+	JNE	wide
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVQ	0(R9), R9
-	ANDQ	runtime·cchkc25(SB), R9
-	CMPQ	R9, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc38(SB), R9
+	CMPQ	R9, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R9
+	BTSQ	$46, R9
+	MOVQ	0(R9), R9
+	ANDQ	runtime·cchkc39(SB), R9
+	CMPQ	R9, runtime·cchkc37(SB)
 pop:
 	POPQ	R9
 ret:
@@ -22377,13 +28222,20 @@ TEXT runtime·cchk82_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R10
 	SHRL	$3, R10
 	CMPL	R10, $6
-	JNE	pop
 	MOVQ	(SP), R10
+	JNE	wide
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVQ	0(R10), R10
-	ANDQ	runtime·cchkc25(SB), R10
-	CMPQ	R10, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc38(SB), R10
+	CMPQ	R10, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R10
+	BTSQ	$46, R10
+	MOVQ	0(R10), R10
+	ANDQ	runtime·cchkc39(SB), R10
+	CMPQ	R10, runtime·cchkc37(SB)
 pop:
 	POPQ	R10
 ret:
@@ -22398,13 +28250,20 @@ TEXT runtime·cchk82_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R11
 	SHRL	$3, R11
 	CMPL	R11, $6
-	JNE	pop
 	MOVQ	(SP), R11
+	JNE	wide
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVQ	0(R11), R11
-	ANDQ	runtime·cchkc25(SB), R11
-	CMPQ	R11, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc38(SB), R11
+	CMPQ	R11, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R11
+	BTSQ	$46, R11
+	MOVQ	0(R11), R11
+	ANDQ	runtime·cchkc39(SB), R11
+	CMPQ	R11, runtime·cchkc37(SB)
 pop:
 	POPQ	R11
 ret:
@@ -22419,13 +28278,20 @@ TEXT runtime·cchk82_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R12
 	SHRL	$3, R12
 	CMPL	R12, $6
-	JNE	pop
 	MOVQ	(SP), R12
+	JNE	wide
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVQ	0(R12), R12
-	ANDQ	runtime·cchkc25(SB), R12
-	CMPQ	R12, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc38(SB), R12
+	CMPQ	R12, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R12
+	BTSQ	$46, R12
+	MOVQ	0(R12), R12
+	ANDQ	runtime·cchkc39(SB), R12
+	CMPQ	R12, runtime·cchkc37(SB)
 pop:
 	POPQ	R12
 ret:
@@ -22440,13 +28306,20 @@ TEXT runtime·cchk82_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R13
 	SHRL	$3, R13
 	CMPL	R13, $6
-	JNE	pop
 	MOVQ	(SP), R13
+	JNE	wide
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVQ	0(R13), R13
-	ANDQ	runtime·cchkc25(SB), R13
-	CMPQ	R13, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc38(SB), R13
+	CMPQ	R13, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R13
+	BTSQ	$46, R13
+	MOVQ	0(R13), R13
+	ANDQ	runtime·cchkc39(SB), R13
+	CMPQ	R13, runtime·cchkc37(SB)
 pop:
 	POPQ	R13
 ret:
@@ -22461,13 +28334,20 @@ TEXT runtime·cchk82_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	ADDL	$55, R15
 	SHRL	$3, R15
 	CMPL	R15, $6
-	JNE	pop
 	MOVQ	(SP), R15
+	JNE	wide
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVQ	0(R15), R15
-	ANDQ	runtime·cchkc25(SB), R15
-	CMPQ	R15, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc38(SB), R15
+	CMPQ	R15, runtime·cchkc30(SB)
+	JMP	pop
+wide:
+	SHRQ	$3, R15
+	BTSQ	$46, R15
+	MOVQ	0(R15), R15
+	ANDQ	runtime·cchkc39(SB), R15
+	CMPQ	R15, runtime·cchkc37(SB)
 pop:
 	POPQ	R15
 ret:
@@ -22481,8 +28361,8 @@ TEXT runtime·cchk83_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVQ	0(AX), AX
-	ANDQ	runtime·cchkc24(SB), AX
-	CMPQ	AX, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), AX
+	CMPQ	AX, runtime·cchkc30(SB)
 pop:
 	POPQ	AX
 ret:
@@ -22496,8 +28376,8 @@ TEXT runtime·cchk83_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVQ	0(CX), CX
-	ANDQ	runtime·cchkc24(SB), CX
-	CMPQ	CX, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), CX
+	CMPQ	CX, runtime·cchkc30(SB)
 pop:
 	POPQ	CX
 ret:
@@ -22511,8 +28391,8 @@ TEXT runtime·cchk83_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVQ	0(DX), DX
-	ANDQ	runtime·cchkc24(SB), DX
-	CMPQ	DX, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), DX
+	CMPQ	DX, runtime·cchkc30(SB)
 pop:
 	POPQ	DX
 ret:
@@ -22526,8 +28406,8 @@ TEXT runtime·cchk83_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVQ	0(BX), BX
-	ANDQ	runtime·cchkc24(SB), BX
-	CMPQ	BX, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), BX
+	CMPQ	BX, runtime·cchkc30(SB)
 pop:
 	POPQ	BX
 ret:
@@ -22541,8 +28421,8 @@ TEXT runtime·cchk83_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVQ	0(BP), BP
-	ANDQ	runtime·cchkc24(SB), BP
-	CMPQ	BP, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), BP
+	CMPQ	BP, runtime·cchkc30(SB)
 pop:
 	POPQ	BP
 ret:
@@ -22556,8 +28436,8 @@ TEXT runtime·cchk83_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVQ	0(SI), SI
-	ANDQ	runtime·cchkc24(SB), SI
-	CMPQ	SI, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), SI
+	CMPQ	SI, runtime·cchkc30(SB)
 pop:
 	POPQ	SI
 ret:
@@ -22571,8 +28451,8 @@ TEXT runtime·cchk83_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVQ	0(DI), DI
-	ANDQ	runtime·cchkc24(SB), DI
-	CMPQ	DI, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), DI
+	CMPQ	DI, runtime·cchkc30(SB)
 pop:
 	POPQ	DI
 ret:
@@ -22586,8 +28466,8 @@ TEXT runtime·cchk83_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVQ	0(R8), R8
-	ANDQ	runtime·cchkc24(SB), R8
-	CMPQ	R8, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), R8
+	CMPQ	R8, runtime·cchkc30(SB)
 pop:
 	POPQ	R8
 ret:
@@ -22601,8 +28481,8 @@ TEXT runtime·cchk83_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVQ	0(R9), R9
-	ANDQ	runtime·cchkc24(SB), R9
-	CMPQ	R9, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), R9
+	CMPQ	R9, runtime·cchkc30(SB)
 pop:
 	POPQ	R9
 ret:
@@ -22616,8 +28496,8 @@ TEXT runtime·cchk83_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVQ	0(R10), R10
-	ANDQ	runtime·cchkc24(SB), R10
-	CMPQ	R10, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), R10
+	CMPQ	R10, runtime·cchkc30(SB)
 pop:
 	POPQ	R10
 ret:
@@ -22631,8 +28511,8 @@ TEXT runtime·cchk83_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVQ	0(R11), R11
-	ANDQ	runtime·cchkc24(SB), R11
-	CMPQ	R11, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), R11
+	CMPQ	R11, runtime·cchkc30(SB)
 pop:
 	POPQ	R11
 ret:
@@ -22646,8 +28526,8 @@ TEXT runtime·cchk83_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVQ	0(R12), R12
-	ANDQ	runtime·cchkc24(SB), R12
-	CMPQ	R12, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), R12
+	CMPQ	R12, runtime·cchkc30(SB)
 pop:
 	POPQ	R12
 ret:
@@ -22661,8 +28541,8 @@ TEXT runtime·cchk83_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVQ	0(R13), R13
-	ANDQ	runtime·cchkc24(SB), R13
-	CMPQ	R13, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), R13
+	CMPQ	R13, runtime·cchkc30(SB)
 pop:
 	POPQ	R13
 ret:
@@ -22676,8 +28556,8 @@ TEXT runtime·cchk83_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVQ	0(R15), R15
-	ANDQ	runtime·cchkc24(SB), R15
-	CMPQ	R15, runtime·cchkc24(SB)
+	ANDQ	runtime·cchkc30(SB), R15
+	CMPQ	R15, runtime·cchkc30(SB)
 pop:
 	POPQ	R15
 ret:
@@ -22697,8 +28577,8 @@ TEXT runtime·cchk84_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVQ	0(AX), AX
-	ANDQ	runtime·cchkc26(SB), AX
-	CMPQ	AX, runtime·cchkc27(SB)
+	ANDQ	runtime·cchkc40(SB), AX
+	CMPQ	AX, runtime·cchkc35(SB)
 pop:
 	POPQ	AX
 ret:
@@ -22718,8 +28598,8 @@ TEXT runtime·cchk84_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVQ	0(CX), CX
-	ANDQ	runtime·cchkc26(SB), CX
-	CMPQ	CX, runtime·cchkc27(SB)
+	ANDQ	runtime·cchkc40(SB), CX
+	CMPQ	CX, runtime·cchkc35(SB)
 pop:
 	POPQ	CX
 ret:
@@ -22739,8 +28619,8 @@ TEXT runtime·cchk84_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVQ	0(DX), DX
-	ANDQ	runtime·cchkc26(SB), DX
-	CMPQ	DX, runtime·cchkc27(SB)
+	ANDQ	runtime·cchkc40(SB), DX
+	CMPQ	DX, runtime·cchkc35(SB)
 pop:
 	POPQ	DX
 ret:
@@ -22760,8 +28640,8 @@ TEXT runtime·cchk84_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVQ	0(BX), BX
-	ANDQ	runtime·cchkc26(SB), BX
-	CMPQ	BX, runtime·cchkc27(SB)
+	ANDQ	runtime·cchkc40(SB), BX
+	CMPQ	BX, runtime·cchkc35(SB)
 pop:
 	POPQ	BX
 ret:
@@ -22781,8 +28661,8 @@ TEXT runtime·cchk84_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVQ	0(BP), BP
-	ANDQ	runtime·cchkc26(SB), BP
-	CMPQ	BP, runtime·cchkc27(SB)
+	ANDQ	runtime·cchkc40(SB), BP
+	CMPQ	BP, runtime·cchkc35(SB)
 pop:
 	POPQ	BP
 ret:
@@ -22802,8 +28682,8 @@ TEXT runtime·cchk84_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVQ	0(SI), SI
-	ANDQ	runtime·cchkc26(SB), SI
-	CMPQ	SI, runtime·cchkc27(SB)
+	ANDQ	runtime·cchkc40(SB), SI
+	CMPQ	SI, runtime·cchkc35(SB)
 pop:
 	POPQ	SI
 ret:
@@ -22823,8 +28703,8 @@ TEXT runtime·cchk84_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVQ	0(DI), DI
-	ANDQ	runtime·cchkc26(SB), DI
-	CMPQ	DI, runtime·cchkc27(SB)
+	ANDQ	runtime·cchkc40(SB), DI
+	CMPQ	DI, runtime·cchkc35(SB)
 pop:
 	POPQ	DI
 ret:
@@ -22844,8 +28724,8 @@ TEXT runtime·cchk84_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVQ	0(R8), R8
-	ANDQ	runtime·cchkc26(SB), R8
-	CMPQ	R8, runtime·cchkc27(SB)
+	ANDQ	runtime·cchkc40(SB), R8
+	CMPQ	R8, runtime·cchkc35(SB)
 pop:
 	POPQ	R8
 ret:
@@ -22865,8 +28745,8 @@ TEXT runtime·cchk84_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVQ	0(R9), R9
-	ANDQ	runtime·cchkc26(SB), R9
-	CMPQ	R9, runtime·cchkc27(SB)
+	ANDQ	runtime·cchkc40(SB), R9
+	CMPQ	R9, runtime·cchkc35(SB)
 pop:
 	POPQ	R9
 ret:
@@ -22886,8 +28766,8 @@ TEXT runtime·cchk84_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVQ	0(R10), R10
-	ANDQ	runtime·cchkc26(SB), R10
-	CMPQ	R10, runtime·cchkc27(SB)
+	ANDQ	runtime·cchkc40(SB), R10
+	CMPQ	R10, runtime·cchkc35(SB)
 pop:
 	POPQ	R10
 ret:
@@ -22907,8 +28787,8 @@ TEXT runtime·cchk84_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVQ	0(R11), R11
-	ANDQ	runtime·cchkc26(SB), R11
-	CMPQ	R11, runtime·cchkc27(SB)
+	ANDQ	runtime·cchkc40(SB), R11
+	CMPQ	R11, runtime·cchkc35(SB)
 pop:
 	POPQ	R11
 ret:
@@ -22928,8 +28808,8 @@ TEXT runtime·cchk84_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVQ	0(R12), R12
-	ANDQ	runtime·cchkc26(SB), R12
-	CMPQ	R12, runtime·cchkc27(SB)
+	ANDQ	runtime·cchkc40(SB), R12
+	CMPQ	R12, runtime·cchkc35(SB)
 pop:
 	POPQ	R12
 ret:
@@ -22949,8 +28829,8 @@ TEXT runtime·cchk84_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVQ	0(R13), R13
-	ANDQ	runtime·cchkc26(SB), R13
-	CMPQ	R13, runtime·cchkc27(SB)
+	ANDQ	runtime·cchkc40(SB), R13
+	CMPQ	R13, runtime·cchkc35(SB)
 pop:
 	POPQ	R13
 ret:
@@ -22970,8 +28850,8 @@ TEXT runtime·cchk84_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVQ	0(R15), R15
-	ANDQ	runtime·cchkc26(SB), R15
-	CMPQ	R15, runtime·cchkc27(SB)
+	ANDQ	runtime·cchkc40(SB), R15
+	CMPQ	R15, runtime·cchkc35(SB)
 pop:
 	POPQ	R15
 ret:
@@ -22991,8 +28871,8 @@ TEXT runtime·cchk85_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVQ	0(AX), AX
-	ANDQ	runtime·cchkc28(SB), AX
-	CMPQ	AX, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), AX
+	CMPQ	AX, runtime·cchkc37(SB)
 pop:
 	POPQ	AX
 ret:
@@ -23012,8 +28892,8 @@ TEXT runtime·cchk85_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVQ	0(CX), CX
-	ANDQ	runtime·cchkc28(SB), CX
-	CMPQ	CX, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), CX
+	CMPQ	CX, runtime·cchkc37(SB)
 pop:
 	POPQ	CX
 ret:
@@ -23033,8 +28913,8 @@ TEXT runtime·cchk85_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVQ	0(DX), DX
-	ANDQ	runtime·cchkc28(SB), DX
-	CMPQ	DX, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), DX
+	CMPQ	DX, runtime·cchkc37(SB)
 pop:
 	POPQ	DX
 ret:
@@ -23054,8 +28934,8 @@ TEXT runtime·cchk85_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVQ	0(BX), BX
-	ANDQ	runtime·cchkc28(SB), BX
-	CMPQ	BX, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), BX
+	CMPQ	BX, runtime·cchkc37(SB)
 pop:
 	POPQ	BX
 ret:
@@ -23075,8 +28955,8 @@ TEXT runtime·cchk85_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVQ	0(BP), BP
-	ANDQ	runtime·cchkc28(SB), BP
-	CMPQ	BP, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), BP
+	CMPQ	BP, runtime·cchkc37(SB)
 pop:
 	POPQ	BP
 ret:
@@ -23096,8 +28976,8 @@ TEXT runtime·cchk85_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVQ	0(SI), SI
-	ANDQ	runtime·cchkc28(SB), SI
-	CMPQ	SI, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), SI
+	CMPQ	SI, runtime·cchkc37(SB)
 pop:
 	POPQ	SI
 ret:
@@ -23117,8 +28997,8 @@ TEXT runtime·cchk85_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVQ	0(DI), DI
-	ANDQ	runtime·cchkc28(SB), DI
-	CMPQ	DI, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), DI
+	CMPQ	DI, runtime·cchkc37(SB)
 pop:
 	POPQ	DI
 ret:
@@ -23138,8 +29018,8 @@ TEXT runtime·cchk85_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVQ	0(R8), R8
-	ANDQ	runtime·cchkc28(SB), R8
-	CMPQ	R8, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), R8
+	CMPQ	R8, runtime·cchkc37(SB)
 pop:
 	POPQ	R8
 ret:
@@ -23159,8 +29039,8 @@ TEXT runtime·cchk85_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVQ	0(R9), R9
-	ANDQ	runtime·cchkc28(SB), R9
-	CMPQ	R9, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), R9
+	CMPQ	R9, runtime·cchkc37(SB)
 pop:
 	POPQ	R9
 ret:
@@ -23180,8 +29060,8 @@ TEXT runtime·cchk85_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVQ	0(R10), R10
-	ANDQ	runtime·cchkc28(SB), R10
-	CMPQ	R10, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), R10
+	CMPQ	R10, runtime·cchkc37(SB)
 pop:
 	POPQ	R10
 ret:
@@ -23201,8 +29081,8 @@ TEXT runtime·cchk85_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVQ	0(R11), R11
-	ANDQ	runtime·cchkc28(SB), R11
-	CMPQ	R11, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), R11
+	CMPQ	R11, runtime·cchkc37(SB)
 pop:
 	POPQ	R11
 ret:
@@ -23222,8 +29102,8 @@ TEXT runtime·cchk85_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVQ	0(R12), R12
-	ANDQ	runtime·cchkc28(SB), R12
-	CMPQ	R12, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), R12
+	CMPQ	R12, runtime·cchkc37(SB)
 pop:
 	POPQ	R12
 ret:
@@ -23243,8 +29123,8 @@ TEXT runtime·cchk85_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVQ	0(R13), R13
-	ANDQ	runtime·cchkc28(SB), R13
-	CMPQ	R13, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), R13
+	CMPQ	R13, runtime·cchkc37(SB)
 pop:
 	POPQ	R13
 ret:
@@ -23264,8 +29144,8 @@ TEXT runtime·cchk85_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVQ	0(R15), R15
-	ANDQ	runtime·cchkc28(SB), R15
-	CMPQ	R15, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), R15
+	CMPQ	R15, runtime·cchkc37(SB)
 pop:
 	POPQ	R15
 ret:
@@ -23285,8 +29165,8 @@ TEXT runtime·cchk86_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVQ	0(AX), AX
-	ANDQ	runtime·cchkc29(SB), AX
-	CMPQ	AX, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc41(SB), AX
+	CMPQ	AX, runtime·cchkc37(SB)
 pop:
 	POPQ	AX
 ret:
@@ -23306,8 +29186,8 @@ TEXT runtime·cchk86_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVQ	0(CX), CX
-	ANDQ	runtime·cchkc29(SB), CX
-	CMPQ	CX, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc41(SB), CX
+	CMPQ	CX, runtime·cchkc37(SB)
 pop:
 	POPQ	CX
 ret:
@@ -23327,8 +29207,8 @@ TEXT runtime·cchk86_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVQ	0(DX), DX
-	ANDQ	runtime·cchkc29(SB), DX
-	CMPQ	DX, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc41(SB), DX
+	CMPQ	DX, runtime·cchkc37(SB)
 pop:
 	POPQ	DX
 ret:
@@ -23348,8 +29228,8 @@ TEXT runtime·cchk86_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVQ	0(BX), BX
-	ANDQ	runtime·cchkc29(SB), BX
-	CMPQ	BX, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc41(SB), BX
+	CMPQ	BX, runtime·cchkc37(SB)
 pop:
 	POPQ	BX
 ret:
@@ -23369,8 +29249,8 @@ TEXT runtime·cchk86_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVQ	0(BP), BP
-	ANDQ	runtime·cchkc29(SB), BP
-	CMPQ	BP, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc41(SB), BP
+	CMPQ	BP, runtime·cchkc37(SB)
 pop:
 	POPQ	BP
 ret:
@@ -23390,8 +29270,8 @@ TEXT runtime·cchk86_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVQ	0(SI), SI
-	ANDQ	runtime·cchkc29(SB), SI
-	CMPQ	SI, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc41(SB), SI
+	CMPQ	SI, runtime·cchkc37(SB)
 pop:
 	POPQ	SI
 ret:
@@ -23411,8 +29291,8 @@ TEXT runtime·cchk86_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVQ	0(DI), DI
-	ANDQ	runtime·cchkc29(SB), DI
-	CMPQ	DI, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc41(SB), DI
+	CMPQ	DI, runtime·cchkc37(SB)
 pop:
 	POPQ	DI
 ret:
@@ -23432,8 +29312,8 @@ TEXT runtime·cchk86_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVQ	0(R8), R8
-	ANDQ	runtime·cchkc29(SB), R8
-	CMPQ	R8, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc41(SB), R8
+	CMPQ	R8, runtime·cchkc37(SB)
 pop:
 	POPQ	R8
 ret:
@@ -23453,8 +29333,8 @@ TEXT runtime·cchk86_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVQ	0(R9), R9
-	ANDQ	runtime·cchkc29(SB), R9
-	CMPQ	R9, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc41(SB), R9
+	CMPQ	R9, runtime·cchkc37(SB)
 pop:
 	POPQ	R9
 ret:
@@ -23474,8 +29354,8 @@ TEXT runtime·cchk86_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVQ	0(R10), R10
-	ANDQ	runtime·cchkc29(SB), R10
-	CMPQ	R10, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc41(SB), R10
+	CMPQ	R10, runtime·cchkc37(SB)
 pop:
 	POPQ	R10
 ret:
@@ -23495,8 +29375,8 @@ TEXT runtime·cchk86_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVQ	0(R11), R11
-	ANDQ	runtime·cchkc29(SB), R11
-	CMPQ	R11, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc41(SB), R11
+	CMPQ	R11, runtime·cchkc37(SB)
 pop:
 	POPQ	R11
 ret:
@@ -23516,8 +29396,8 @@ TEXT runtime·cchk86_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVQ	0(R12), R12
-	ANDQ	runtime·cchkc29(SB), R12
-	CMPQ	R12, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc41(SB), R12
+	CMPQ	R12, runtime·cchkc37(SB)
 pop:
 	POPQ	R12
 ret:
@@ -23537,8 +29417,8 @@ TEXT runtime·cchk86_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVQ	0(R13), R13
-	ANDQ	runtime·cchkc29(SB), R13
-	CMPQ	R13, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc41(SB), R13
+	CMPQ	R13, runtime·cchkc37(SB)
 pop:
 	POPQ	R13
 ret:
@@ -23558,8 +29438,8 @@ TEXT runtime·cchk86_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVQ	0(R15), R15
-	ANDQ	runtime·cchkc29(SB), R15
-	CMPQ	R15, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc41(SB), R15
+	CMPQ	R15, runtime·cchkc37(SB)
 pop:
 	POPQ	R15
 ret:
@@ -23573,8 +29453,8 @@ TEXT runtime·cchk87_AX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, AX
 	BTSQ	$46, AX
 	MOVQ	0(AX), AX
-	ANDQ	runtime·cchkc28(SB), AX
-	CMPQ	AX, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), AX
+	CMPQ	AX, runtime·cchkc37(SB)
 pop:
 	POPQ	AX
 ret:
@@ -23588,8 +29468,8 @@ TEXT runtime·cchk87_CX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, CX
 	BTSQ	$46, CX
 	MOVQ	0(CX), CX
-	ANDQ	runtime·cchkc28(SB), CX
-	CMPQ	CX, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), CX
+	CMPQ	CX, runtime·cchkc37(SB)
 pop:
 	POPQ	CX
 ret:
@@ -23603,8 +29483,8 @@ TEXT runtime·cchk87_DX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, DX
 	BTSQ	$46, DX
 	MOVQ	0(DX), DX
-	ANDQ	runtime·cchkc28(SB), DX
-	CMPQ	DX, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), DX
+	CMPQ	DX, runtime·cchkc37(SB)
 pop:
 	POPQ	DX
 ret:
@@ -23618,8 +29498,8 @@ TEXT runtime·cchk87_BX<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, BX
 	BTSQ	$46, BX
 	MOVQ	0(BX), BX
-	ANDQ	runtime·cchkc28(SB), BX
-	CMPQ	BX, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), BX
+	CMPQ	BX, runtime·cchkc37(SB)
 pop:
 	POPQ	BX
 ret:
@@ -23633,8 +29513,8 @@ TEXT runtime·cchk87_BP<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, BP
 	BTSQ	$46, BP
 	MOVQ	0(BP), BP
-	ANDQ	runtime·cchkc28(SB), BP
-	CMPQ	BP, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), BP
+	CMPQ	BP, runtime·cchkc37(SB)
 pop:
 	POPQ	BP
 ret:
@@ -23648,8 +29528,8 @@ TEXT runtime·cchk87_SI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, SI
 	BTSQ	$46, SI
 	MOVQ	0(SI), SI
-	ANDQ	runtime·cchkc28(SB), SI
-	CMPQ	SI, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), SI
+	CMPQ	SI, runtime·cchkc37(SB)
 pop:
 	POPQ	SI
 ret:
@@ -23663,8 +29543,8 @@ TEXT runtime·cchk87_DI<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, DI
 	BTSQ	$46, DI
 	MOVQ	0(DI), DI
-	ANDQ	runtime·cchkc28(SB), DI
-	CMPQ	DI, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), DI
+	CMPQ	DI, runtime·cchkc37(SB)
 pop:
 	POPQ	DI
 ret:
@@ -23678,8 +29558,8 @@ TEXT runtime·cchk87_R8<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R8
 	BTSQ	$46, R8
 	MOVQ	0(R8), R8
-	ANDQ	runtime·cchkc28(SB), R8
-	CMPQ	R8, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), R8
+	CMPQ	R8, runtime·cchkc37(SB)
 pop:
 	POPQ	R8
 ret:
@@ -23693,8 +29573,8 @@ TEXT runtime·cchk87_R9<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R9
 	BTSQ	$46, R9
 	MOVQ	0(R9), R9
-	ANDQ	runtime·cchkc28(SB), R9
-	CMPQ	R9, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), R9
+	CMPQ	R9, runtime·cchkc37(SB)
 pop:
 	POPQ	R9
 ret:
@@ -23708,8 +29588,8 @@ TEXT runtime·cchk87_R10<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R10
 	BTSQ	$46, R10
 	MOVQ	0(R10), R10
-	ANDQ	runtime·cchkc28(SB), R10
-	CMPQ	R10, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), R10
+	CMPQ	R10, runtime·cchkc37(SB)
 pop:
 	POPQ	R10
 ret:
@@ -23723,8 +29603,8 @@ TEXT runtime·cchk87_R11<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R11
 	BTSQ	$46, R11
 	MOVQ	0(R11), R11
-	ANDQ	runtime·cchkc28(SB), R11
-	CMPQ	R11, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), R11
+	CMPQ	R11, runtime·cchkc37(SB)
 pop:
 	POPQ	R11
 ret:
@@ -23738,8 +29618,8 @@ TEXT runtime·cchk87_R12<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R12
 	BTSQ	$46, R12
 	MOVQ	0(R12), R12
-	ANDQ	runtime·cchkc28(SB), R12
-	CMPQ	R12, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), R12
+	CMPQ	R12, runtime·cchkc37(SB)
 pop:
 	POPQ	R12
 ret:
@@ -23753,8 +29633,8 @@ TEXT runtime·cchk87_R13<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R13
 	BTSQ	$46, R13
 	MOVQ	0(R13), R13
-	ANDQ	runtime·cchkc28(SB), R13
-	CMPQ	R13, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), R13
+	CMPQ	R13, runtime·cchkc37(SB)
 pop:
 	POPQ	R13
 ret:
@@ -23768,8 +29648,8 @@ TEXT runtime·cchk87_R15<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
 	SHRQ	$3, R15
 	BTSQ	$46, R15
 	MOVQ	0(R15), R15
-	ANDQ	runtime·cchkc28(SB), R15
-	CMPQ	R15, runtime·cchkc28(SB)
+	ANDQ	runtime·cchkc37(SB), R15
+	CMPQ	R15, runtime·cchkc37(SB)
 pop:
 	POPQ	R15
 ret:
@@ -24223,35 +30103,59 @@ DATA runtime·cchkc12+0(SB)/8, $0x8000000000000000
 GLOBL runtime·cchkc12(SB), RODATA|NOPTR, $8
 DATA runtime·cchkc13+0(SB)/8, $0xffff800000000007
 GLOBL runtime·cchkc13(SB), RODATA|NOPTR, $8
-DATA runtime·cchkc14+0(SB)/8, $0x8383838383
+DATA runtime·cchkc14+0(SB)/8, $0xc3c3c3c383
 GLOBL runtime·cchkc14(SB), RODATA|NOPTR, $8
 DATA runtime·cchkc15+0(SB)/8, $0x8181818181
 GLOBL runtime·cchkc15(SB), RODATA|NOPTR, $8
-DATA runtime·cchkc16+0(SB)/8, $0x8080808080
+DATA runtime·cchkc16+0(SB)/8, $0xc0c0c0c080
 GLOBL runtime·cchkc16(SB), RODATA|NOPTR, $8
-DATA runtime·cchkc17+0(SB)/8, $0xa2a2a2a2a2
+DATA runtime·cchkc17+0(SB)/8, $0x8080808080
 GLOBL runtime·cchkc17(SB), RODATA|NOPTR, $8
-DATA runtime·cchkc18+0(SB)/8, $0x838383838383
+DATA runtime·cchkc18+0(SB)/8, $0xe2e2e2e2a2
 GLOBL runtime·cchkc18(SB), RODATA|NOPTR, $8
-DATA runtime·cchkc19+0(SB)/8, $0x818181818181
+DATA runtime·cchkc19+0(SB)/8, $0x8383838383
 GLOBL runtime·cchkc19(SB), RODATA|NOPTR, $8
-DATA runtime·cchkc20+0(SB)/8, $0x808080808080
+DATA runtime·cchkc20+0(SB)/8, $0xc3c3c3c3c383
 GLOBL runtime·cchkc20(SB), RODATA|NOPTR, $8
-DATA runtime·cchkc21+0(SB)/8, $0xa2a2a2a2a2a2
+DATA runtime·cchkc21+0(SB)/8, $0x818181818181
 GLOBL runtime·cchkc21(SB), RODATA|NOPTR, $8
-DATA runtime·cchkc22+0(SB)/8, $0x83838383838383
+DATA runtime·cchkc22+0(SB)/8, $0xc0c0c0c0c080
 GLOBL runtime·cchkc22(SB), RODATA|NOPTR, $8
-DATA runtime·cchkc23+0(SB)/8, $0x81818181818181
+DATA runtime·cchkc23+0(SB)/8, $0x808080808080
 GLOBL runtime·cchkc23(SB), RODATA|NOPTR, $8
-DATA runtime·cchkc24+0(SB)/8, $0x80808080808080
+DATA runtime·cchkc24+0(SB)/8, $0xa2a2a2a2a2
 GLOBL runtime·cchkc24(SB), RODATA|NOPTR, $8
-DATA runtime·cchkc25+0(SB)/8, $0xa2a2a2a2a2a2a2
+DATA runtime·cchkc25+0(SB)/8, $0xe2e2e2e2e2a2
 GLOBL runtime·cchkc25(SB), RODATA|NOPTR, $8
-DATA runtime·cchkc26+0(SB)/8, $0x8383838383838383
+DATA runtime·cchkc26+0(SB)/8, $0x838383838383
 GLOBL runtime·cchkc26(SB), RODATA|NOPTR, $8
-DATA runtime·cchkc27+0(SB)/8, $0x8181818181818181
+DATA runtime·cchkc27+0(SB)/8, $0xc3c3c3c3c3c383
 GLOBL runtime·cchkc27(SB), RODATA|NOPTR, $8
-DATA runtime·cchkc28+0(SB)/8, $0x8080808080808080
+DATA runtime·cchkc28+0(SB)/8, $0x81818181818181
 GLOBL runtime·cchkc28(SB), RODATA|NOPTR, $8
-DATA runtime·cchkc29+0(SB)/8, $0xa2a2a2a2a2a2a2a2
+DATA runtime·cchkc29+0(SB)/8, $0xc0c0c0c0c0c080
 GLOBL runtime·cchkc29(SB), RODATA|NOPTR, $8
+DATA runtime·cchkc30+0(SB)/8, $0x80808080808080
+GLOBL runtime·cchkc30(SB), RODATA|NOPTR, $8
+DATA runtime·cchkc31+0(SB)/8, $0xa2a2a2a2a2a2
+GLOBL runtime·cchkc31(SB), RODATA|NOPTR, $8
+DATA runtime·cchkc32+0(SB)/8, $0xe2e2e2e2e2e2a2
+GLOBL runtime·cchkc32(SB), RODATA|NOPTR, $8
+DATA runtime·cchkc33+0(SB)/8, $0x83838383838383
+GLOBL runtime·cchkc33(SB), RODATA|NOPTR, $8
+DATA runtime·cchkc34+0(SB)/8, $0xc3c3c3c3c3c3c383
+GLOBL runtime·cchkc34(SB), RODATA|NOPTR, $8
+DATA runtime·cchkc35+0(SB)/8, $0x8181818181818181
+GLOBL runtime·cchkc35(SB), RODATA|NOPTR, $8
+DATA runtime·cchkc36+0(SB)/8, $0xc0c0c0c0c0c0c080
+GLOBL runtime·cchkc36(SB), RODATA|NOPTR, $8
+DATA runtime·cchkc37+0(SB)/8, $0x8080808080808080
+GLOBL runtime·cchkc37(SB), RODATA|NOPTR, $8
+DATA runtime·cchkc38+0(SB)/8, $0xa2a2a2a2a2a2a2
+GLOBL runtime·cchkc38(SB), RODATA|NOPTR, $8
+DATA runtime·cchkc39+0(SB)/8, $0xe2e2e2e2e2e2e2a2
+GLOBL runtime·cchkc39(SB), RODATA|NOPTR, $8
+DATA runtime·cchkc40+0(SB)/8, $0x8383838383838383
+GLOBL runtime·cchkc40(SB), RODATA|NOPTR, $8
+DATA runtime·cchkc41+0(SB)/8, $0xa2a2a2a2a2a2a2a2
+GLOBL runtime·cchkc41(SB), RODATA|NOPTR, $8

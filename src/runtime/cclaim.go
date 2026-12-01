@@ -1302,6 +1302,60 @@ func c23Malloc(size uintptr, typ *_type, scalar bool) unsafe.Pointer {
 	return x
 }
 
+// c23NewScalars allocates a variable of C's, of a type of size bytes
+// with no pointers, that is moved to the heap, zeroed. Its words are
+// claimed for no pointer, unless it is bytes: those may be memory for
+// something else.
+func c23NewScalars(size uintptr, bytes bool) unsafe.Pointer {
+	return c23Malloc(size, nil, !bytes)
+}
+
+// c23NewValue allocates a variable of C's of type t, which has pointers,
+// that is moved to the heap, zeroed: its words are claimed for what t has
+// there.
+func c23NewValue(t *_type) unsafe.Pointer {
+	plan := cPlanOf(t, true)
+	if plan == nil {
+		return c23Malloc(t.Size_, t, false)
+	}
+	x := mallocC(t.Size_)
+	if x == nil {
+		throw("runtime: a variable of C's is larger than memory")
+	}
+	// The object is not reached yet by anything that looks at claims,
+	// and its words hold nothing that the collector would be shown.
+	s := spanOfUnchecked(uintptr(x))
+	b := s.cBitsOf()
+	w := (uintptr(x) - s.base()) / goarch.PtrSize
+	if plan.nids != 0 {
+		ids := s.cIDsOf()
+		if ids == nil {
+			ids = s.newCIDs()
+		}
+		for n := uintptr(0); n < plan.nids; n++ {
+			e := (*cPlanID)(add(unsafe.Pointer(plan.ids), n*unsafe.Sizeof(cPlanID{})))
+			atomic.Store(ids.word(w+uintptr(e.word)), e.id)
+		}
+	}
+	// (plan.classes has cClassPer words in each, from its first word.)
+	for i := uintptr(0); i < plan.nwords; i += cClassPer {
+		val := plan.classes(i / cClassPer)
+		for n := min(plan.nwords-i, cClassPer); n != 0 && val != 0; {
+			at := w + i + (min(plan.nwords-i, cClassPer) - n)
+			c := min(n, cClassPer-at%cClassPer)
+			shift := at % cClassPer * 8
+			atomic.Or64(b.group(at/cClassPer), val<<shift)
+			if c == cClassPer {
+				break
+			}
+			val >>= c * 8
+			n -= c
+		}
+	}
+	publicationBarrier()
+	return x
+}
+
 // cClaimValues claims the words from the w'th of s, in an object that
 // is not reached yet by anything that looks at claims, for the whole
 // values of typ that fit in size bytes: what typ has there. (For what is

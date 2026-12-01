@@ -157,40 +157,58 @@ func main() {
 		p := sh.plan()
 		fmt.Fprintf(&t, "\t%d: %d,\n", sh.key(), id)
 		hi := constant(p.high)
-		var load, op string
-		switch {
-		case p.n > 4:
-			load, op = "MOVQ", "Q"
-		case p.n > 2:
-			load, op = "MOVL", "L"
-		case p.n > 1:
-			load, op = "MOVWLZX", "L"
-		default:
-			load, op = "MOVBLZX", "L"
+		// compare loads n shadow bytes from back words before r's and
+		// compares them, under m, with w.
+		compare := func(r string, back, n int64, m, w uint64) {
+			var load, op string
+			switch {
+			case n > 4:
+				load, op = "MOVQ", "Q"
+			case n > 2:
+				load, op = "MOVL", "L"
+			case n > 1:
+				load, op = "MOVWLZX", "L"
+			default:
+				load, op = "MOVBLZX", "L"
+			}
+			fmt.Fprintf(&s, "\tSHRQ\t$3, %s\n\tBTSQ\t$%d, %s\n\t%s\t%d(%s), %s\n", r, shBase, r, load, -back, r, r)
+			if op == "L" {
+				fmt.Fprintf(&s, "\tANDL\t$0x%x, %s\n\tCMPL\t%s, $0x%x\n", uint32(m), r, r, uint32(w))
+				return
+			}
+			if m < 1<<31 {
+				fmt.Fprintf(&s, "\tANDQ\t$0x%x, %s\n", m, r)
+			} else {
+				fmt.Fprintf(&s, "\tANDQ\t%s(SB), %s\n", constant(m), r)
+			}
+			if w < 1<<31 {
+				fmt.Fprintf(&s, "\tCMPQ\t%s, $0x%x\n", r, w)
+			} else {
+				fmt.Fprintf(&s, "\tCMPQ\t%s, %s(SB)\n", r, constant(w))
+			}
 		}
 		for _, r := range regs {
 			name := fmt.Sprintf("cchk%d_%s", id, r)
 			fmt.Fprintf(&g, "func %s()\n", name)
 			fmt.Fprintf(&s, "\n// %+v\nTEXT runtime·%s<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0\n", sh, name)
 			fmt.Fprintf(&s, "\tTESTQ\t%s, %s(SB)\n\tJNE\tret\n\tPUSHQ\t%s\n", r, hi, r)
+			// What begins so far in its word that it ends in one
+			// more than its size has: that word is looked at too,
+			// and that no word but the first begins an object.
+			wide := p.last && p.words < 8
 			if p.last {
-				fmt.Fprintf(&s, "\tANDL\t$7, %s\n\tADDL\t$%d, %s\n\tSHRL\t$3, %s\n\tCMPL\t%s, $%d\n\tJNE\tpop\n\tMOVQ\t(SP), %s\n",
-					r, sh.size-1, r, r, r, p.words-1, r)
+				fmt.Fprintf(&s, "\tANDL\t$7, %s\n\tADDL\t$%d, %s\n\tSHRL\t$3, %s\n\tCMPL\t%s, $%d\n", r, sh.size-1, r, r, r, p.words-1)
+				if wide {
+					fmt.Fprintf(&s, "\tMOVQ\t(SP), %s\n\tJNE\twide\n", r)
+				} else {
+					fmt.Fprintf(&s, "\tJNE\tpop\n\tMOVQ\t(SP), %s\n", r)
+				}
 			}
-			fmt.Fprintf(&s, "\tSHRQ\t$3, %s\n\tBTSQ\t$%d, %s\n\t%s\t%d(%s), %s\n", r, shBase, r, load, -p.back, r, r)
-			if op == "L" {
-				fmt.Fprintf(&s, "\tANDL\t$0x%x, %s\n\tCMPL\t%s, $0x%x\n", uint32(p.m), r, r, uint32(p.w))
-			} else {
-				if p.m < 1<<31 {
-					fmt.Fprintf(&s, "\tANDQ\t$0x%x, %s\n", p.m, r)
-				} else {
-					fmt.Fprintf(&s, "\tANDQ\t%s(SB), %s\n", constant(p.m), r)
-				}
-				if p.w < 1<<31 {
-					fmt.Fprintf(&s, "\tCMPQ\t%s, $0x%x\n", r, p.w)
-				} else {
-					fmt.Fprintf(&s, "\tCMPQ\t%s, %s(SB)\n", r, constant(p.w))
-				}
+			compare(r, p.back, p.n, p.m, p.w)
+			if wide {
+				s.WriteString("\tJMP\tpop\nwide:\n")
+				n := p.words + 1
+				compare(r, 0, n, each(p.m&0xff, n)|each(shStart, n-1)<<8, each(p.w&0xff, n))
 			}
 			s.WriteString("pop:\n\tPOPQ\t" + r + "\nret:\n\tRET\n")
 		}

@@ -808,7 +808,7 @@ func (p *parser) callResult(c *call, ft *funcType, at pos) expr {
 
 // cxxCall types a call of x in C++, after its "(".
 func (p *parser) cxxCall(x expr, at pos) expr {
-	return p.cxxCallArgs(x, p.callArgs(), at)
+	return p.simdMem(p.cxxCallArgs(x, p.callArgs(), at))
 }
 
 // cxxCallArgs is the call of x with the arguments args.

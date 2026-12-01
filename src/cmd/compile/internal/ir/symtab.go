@@ -43,6 +43,8 @@ type SymsStruct struct {
 	CheckPtrArithmeticC       *obj.LSym
 	CheckPtrArithmeticC1      *obj.LSym
 	CheckPtrConvCLoad         *obj.LSym
+	C23NewScalars             *obj.LSym
+	C23NewValue               *obj.LSym
 	CKeepArith                *obj.LSym
 	CKeepConvLoad             *obj.LSym
 	C23ByteStore              *obj.LSym

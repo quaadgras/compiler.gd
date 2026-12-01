@@ -1191,7 +1191,7 @@ func (p *parser) recordSpec(union bool, kw token) *ctype {
 				}
 			}
 			fa.merge(p.attributes())
-			f.t = withMode(f.t, max(fa.mode, s.attrs.mode))
+			f.t = p.withVector(withMode(f.t, max(fa.mode, s.attrs.mode)), max(fa.vector, s.attrs.vector), p.here())
 			al := max(s.align, fa.aligned, s.attrs.aligned)
 			if al > 0 {
 				c := *f.t
@@ -2256,15 +2256,12 @@ func (p *parser) declarator2C(name string, t *ctype, s specs, a attrs, at pos) *
 	if p.externSpec && p.fn == nil && p.sc.kind == skNamespace && s.storage == sAuto {
 		s.storage = sExtern // extern "C" int x;
 	}
-	t = withMode(t, a.mode)
+	t = p.withVector(withMode(t, a.mode), a.vector, at)
 	if s.storage == sTypedef {
 		if s.align > 0 || a.aligned > 0 {
 			c := *t
 			c.align = max(s.align, a.aligned)
 			t = &c
-		}
-		if a.vector > 0 {
-			p.errorAt(at, "vector types are not supported")
 		}
 		if p.cxx && t.kind == kStruct && t.rec.tag == "" && t.q == 0 {
 			// C++: an unnamed class has, for linkage, the name of the

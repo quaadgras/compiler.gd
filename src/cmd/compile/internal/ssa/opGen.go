@@ -1226,6 +1226,23 @@ const (
 	OpAMD64VMOVMSKPS256
 	OpAMD64VMOVMSKPD128
 	OpAMD64VMOVMSKPD256
+	OpAMD64VPHMINPOSUW128
+	OpAMD64VCVTPS2DQ128
+	OpAMD64VCVTPD2DQ128
+	OpAMD64VCVTPS2PD128
+	OpAMD64VCVTDQ2PD128
+	OpAMD64VPACKSSWB128
+	OpAMD64VPACKUSWB128
+	OpAMD64VPUNPCKLBW128
+	OpAMD64VPUNPCKHBW128
+	OpAMD64VPMULHRSW128
+	OpAMD64VBLENDPS128
+	OpAMD64VBLENDPD128
+	OpAMD64VPBLENDW128
+	OpAMD64VINSERTPS128
+	OpAMD64VDPPS128
+	OpAMD64VDPPD128
+	OpAMD64VMPSADBW128
 	OpAMD64Zero128
 	OpAMD64Zero256
 	OpAMD64Zero512
@@ -22507,6 +22524,246 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
+		name:   "VPHMINPOSUW128",
+		argLen: 1,
+		asm:    x86.AVPHMINPOSUW,
+		reg: regInfo{
+			inputs: []inputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+			outputs: []outputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+		},
+	},
+	{
+		name:   "VCVTPS2DQ128",
+		argLen: 1,
+		asm:    x86.AVCVTPS2DQ,
+		reg: regInfo{
+			inputs: []inputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+			outputs: []outputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+		},
+	},
+	{
+		name:   "VCVTPD2DQ128",
+		argLen: 1,
+		asm:    x86.AVCVTPD2DQX,
+		reg: regInfo{
+			inputs: []inputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+			outputs: []outputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+		},
+	},
+	{
+		name:   "VCVTPS2PD128",
+		argLen: 1,
+		asm:    x86.AVCVTPS2PD,
+		reg: regInfo{
+			inputs: []inputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+			outputs: []outputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+		},
+	},
+	{
+		name:   "VCVTDQ2PD128",
+		argLen: 1,
+		asm:    x86.AVCVTDQ2PD,
+		reg: regInfo{
+			inputs: []inputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+			outputs: []outputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+		},
+	},
+	{
+		name:   "VPACKSSWB128",
+		argLen: 2,
+		asm:    x86.AVPACKSSWB,
+		reg: regInfo{
+			inputs: []inputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+				{1, regMask{v1: 4294901760, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15
+			},
+			outputs: []outputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+		},
+	},
+	{
+		name:   "VPACKUSWB128",
+		argLen: 2,
+		asm:    x86.AVPACKUSWB,
+		reg: regInfo{
+			inputs: []inputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+				{1, regMask{v1: 4294901760, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15
+			},
+			outputs: []outputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+		},
+	},
+	{
+		name:   "VPUNPCKLBW128",
+		argLen: 2,
+		asm:    x86.AVPUNPCKLBW,
+		reg: regInfo{
+			inputs: []inputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+				{1, regMask{v1: 4294901760, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15
+			},
+			outputs: []outputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+		},
+	},
+	{
+		name:   "VPUNPCKHBW128",
+		argLen: 2,
+		asm:    x86.AVPUNPCKHBW,
+		reg: regInfo{
+			inputs: []inputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+				{1, regMask{v1: 4294901760, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15
+			},
+			outputs: []outputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+		},
+	},
+	{
+		name:   "VPMULHRSW128",
+		argLen: 2,
+		asm:    x86.AVPMULHRSW,
+		reg: regInfo{
+			inputs: []inputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+				{1, regMask{v1: 4294901760, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15
+			},
+			outputs: []outputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+		},
+	},
+	{
+		name:    "VBLENDPS128",
+		auxType: auxUInt8,
+		argLen:  2,
+		asm:     x86.AVBLENDPS,
+		reg: regInfo{
+			inputs: []inputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+				{1, regMask{v1: 4294901760, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15
+			},
+			outputs: []outputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+		},
+	},
+	{
+		name:    "VBLENDPD128",
+		auxType: auxUInt8,
+		argLen:  2,
+		asm:     x86.AVBLENDPD,
+		reg: regInfo{
+			inputs: []inputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+				{1, regMask{v1: 4294901760, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15
+			},
+			outputs: []outputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+		},
+	},
+	{
+		name:    "VPBLENDW128",
+		auxType: auxUInt8,
+		argLen:  2,
+		asm:     x86.AVPBLENDW,
+		reg: regInfo{
+			inputs: []inputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+				{1, regMask{v1: 4294901760, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15
+			},
+			outputs: []outputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+		},
+	},
+	{
+		name:    "VINSERTPS128",
+		auxType: auxUInt8,
+		argLen:  2,
+		asm:     x86.AVINSERTPS,
+		reg: regInfo{
+			inputs: []inputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+				{1, regMask{v1: 4294901760, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15
+			},
+			outputs: []outputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+		},
+	},
+	{
+		name:    "VDPPS128",
+		auxType: auxUInt8,
+		argLen:  2,
+		asm:     x86.AVDPPS,
+		reg: regInfo{
+			inputs: []inputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+				{1, regMask{v1: 4294901760, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15
+			},
+			outputs: []outputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+		},
+	},
+	{
+		name:    "VDPPD128",
+		auxType: auxUInt8,
+		argLen:  2,
+		asm:     x86.AVDPPD,
+		reg: regInfo{
+			inputs: []inputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+				{1, regMask{v1: 4294901760, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15
+			},
+			outputs: []outputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+		},
+	},
+	{
+		name:    "VMPSADBW128",
+		auxType: auxUInt8,
+		argLen:  2,
+		asm:     x86.AVMPSADBW,
+		reg: regInfo{
+			inputs: []inputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+				{1, regMask{v1: 4294901760, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15
+			},
+			outputs: []outputInfo{
+				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
+			},
+		},
+	},
+	{
 		name:      "Zero128",
 		argLen:    0,
 		zeroWidth: true,
@@ -26261,10 +26518,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMAXPD128",
-		argLen:      2,
-		commutative: true,
-		asm:         x86.AVMAXPD,
+		name:   "VMAXPD128",
+		argLen: 2,
+		asm:    x86.AVMAXPD,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
@@ -26276,10 +26532,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMAXPD256",
-		argLen:      2,
-		commutative: true,
-		asm:         x86.AVMAXPD,
+		name:   "VMAXPD256",
+		argLen: 2,
+		asm:    x86.AVMAXPD,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
@@ -26291,10 +26546,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMAXPD512",
-		argLen:      2,
-		commutative: true,
-		asm:         x86.AVMAXPD,
+		name:   "VMAXPD512",
+		argLen: 2,
+		asm:    x86.AVMAXPD,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{0, regMask{v1: 281474976645120, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15 X16 X17 X18 X19 X20 X21 X22 X23 X24 X25 X26 X27 X28 X29 X30 X31
@@ -26306,10 +26560,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMAXPDMasked128",
-		argLen:      3,
-		commutative: true,
-		asm:         x86.AVMAXPD,
+		name:   "VMAXPDMasked128",
+		argLen: 3,
+		asm:    x86.AVMAXPD,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{2, regMask{v1: 71494644084506624, v2: 0}}, // K1 K2 K3 K4 K5 K6 K7
@@ -26322,10 +26575,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMAXPDMasked256",
-		argLen:      3,
-		commutative: true,
-		asm:         x86.AVMAXPD,
+		name:   "VMAXPDMasked256",
+		argLen: 3,
+		asm:    x86.AVMAXPD,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{2, regMask{v1: 71494644084506624, v2: 0}}, // K1 K2 K3 K4 K5 K6 K7
@@ -26338,10 +26590,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMAXPDMasked512",
-		argLen:      3,
-		commutative: true,
-		asm:         x86.AVMAXPD,
+		name:   "VMAXPDMasked512",
+		argLen: 3,
+		asm:    x86.AVMAXPD,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{2, regMask{v1: 71494644084506624, v2: 0}}, // K1 K2 K3 K4 K5 K6 K7
@@ -26354,10 +26605,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMAXPS128",
-		argLen:      2,
-		commutative: true,
-		asm:         x86.AVMAXPS,
+		name:   "VMAXPS128",
+		argLen: 2,
+		asm:    x86.AVMAXPS,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
@@ -26369,10 +26619,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMAXPS256",
-		argLen:      2,
-		commutative: true,
-		asm:         x86.AVMAXPS,
+		name:   "VMAXPS256",
+		argLen: 2,
+		asm:    x86.AVMAXPS,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
@@ -26384,10 +26633,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMAXPS512",
-		argLen:      2,
-		commutative: true,
-		asm:         x86.AVMAXPS,
+		name:   "VMAXPS512",
+		argLen: 2,
+		asm:    x86.AVMAXPS,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{0, regMask{v1: 281474976645120, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15 X16 X17 X18 X19 X20 X21 X22 X23 X24 X25 X26 X27 X28 X29 X30 X31
@@ -26399,10 +26647,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMAXPSMasked128",
-		argLen:      3,
-		commutative: true,
-		asm:         x86.AVMAXPS,
+		name:   "VMAXPSMasked128",
+		argLen: 3,
+		asm:    x86.AVMAXPS,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{2, regMask{v1: 71494644084506624, v2: 0}}, // K1 K2 K3 K4 K5 K6 K7
@@ -26415,10 +26662,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMAXPSMasked256",
-		argLen:      3,
-		commutative: true,
-		asm:         x86.AVMAXPS,
+		name:   "VMAXPSMasked256",
+		argLen: 3,
+		asm:    x86.AVMAXPS,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{2, regMask{v1: 71494644084506624, v2: 0}}, // K1 K2 K3 K4 K5 K6 K7
@@ -26431,10 +26677,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMAXPSMasked512",
-		argLen:      3,
-		commutative: true,
-		asm:         x86.AVMAXPS,
+		name:   "VMAXPSMasked512",
+		argLen: 3,
+		asm:    x86.AVMAXPS,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{2, regMask{v1: 71494644084506624, v2: 0}}, // K1 K2 K3 K4 K5 K6 K7
@@ -26447,10 +26692,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMINPD128",
-		argLen:      2,
-		commutative: true,
-		asm:         x86.AVMINPD,
+		name:   "VMINPD128",
+		argLen: 2,
+		asm:    x86.AVMINPD,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
@@ -26462,10 +26706,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMINPD256",
-		argLen:      2,
-		commutative: true,
-		asm:         x86.AVMINPD,
+		name:   "VMINPD256",
+		argLen: 2,
+		asm:    x86.AVMINPD,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
@@ -26477,10 +26720,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMINPD512",
-		argLen:      2,
-		commutative: true,
-		asm:         x86.AVMINPD,
+		name:   "VMINPD512",
+		argLen: 2,
+		asm:    x86.AVMINPD,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{0, regMask{v1: 281474976645120, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15 X16 X17 X18 X19 X20 X21 X22 X23 X24 X25 X26 X27 X28 X29 X30 X31
@@ -26492,10 +26734,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMINPDMasked128",
-		argLen:      3,
-		commutative: true,
-		asm:         x86.AVMINPD,
+		name:   "VMINPDMasked128",
+		argLen: 3,
+		asm:    x86.AVMINPD,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{2, regMask{v1: 71494644084506624, v2: 0}}, // K1 K2 K3 K4 K5 K6 K7
@@ -26508,10 +26749,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMINPDMasked256",
-		argLen:      3,
-		commutative: true,
-		asm:         x86.AVMINPD,
+		name:   "VMINPDMasked256",
+		argLen: 3,
+		asm:    x86.AVMINPD,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{2, regMask{v1: 71494644084506624, v2: 0}}, // K1 K2 K3 K4 K5 K6 K7
@@ -26524,10 +26764,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMINPDMasked512",
-		argLen:      3,
-		commutative: true,
-		asm:         x86.AVMINPD,
+		name:   "VMINPDMasked512",
+		argLen: 3,
+		asm:    x86.AVMINPD,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{2, regMask{v1: 71494644084506624, v2: 0}}, // K1 K2 K3 K4 K5 K6 K7
@@ -26540,10 +26779,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMINPS128",
-		argLen:      2,
-		commutative: true,
-		asm:         x86.AVMINPS,
+		name:   "VMINPS128",
+		argLen: 2,
+		asm:    x86.AVMINPS,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
@@ -26555,10 +26793,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMINPS256",
-		argLen:      2,
-		commutative: true,
-		asm:         x86.AVMINPS,
+		name:   "VMINPS256",
+		argLen: 2,
+		asm:    x86.AVMINPS,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{0, regMask{v1: 2147418112, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14
@@ -26570,10 +26807,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMINPS512",
-		argLen:      2,
-		commutative: true,
-		asm:         x86.AVMINPS,
+		name:   "VMINPS512",
+		argLen: 2,
+		asm:    x86.AVMINPS,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{0, regMask{v1: 281474976645120, v2: 0}}, // X0 X1 X2 X3 X4 X5 X6 X7 X8 X9 X10 X11 X12 X13 X14 X15 X16 X17 X18 X19 X20 X21 X22 X23 X24 X25 X26 X27 X28 X29 X30 X31
@@ -26585,10 +26821,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMINPSMasked128",
-		argLen:      3,
-		commutative: true,
-		asm:         x86.AVMINPS,
+		name:   "VMINPSMasked128",
+		argLen: 3,
+		asm:    x86.AVMINPS,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{2, regMask{v1: 71494644084506624, v2: 0}}, // K1 K2 K3 K4 K5 K6 K7
@@ -26601,10 +26836,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMINPSMasked256",
-		argLen:      3,
-		commutative: true,
-		asm:         x86.AVMINPS,
+		name:   "VMINPSMasked256",
+		argLen: 3,
+		asm:    x86.AVMINPS,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{2, regMask{v1: 71494644084506624, v2: 0}}, // K1 K2 K3 K4 K5 K6 K7
@@ -26617,10 +26851,9 @@ var opcodeTable = [...]opInfo{
 		},
 	},
 	{
-		name:        "VMINPSMasked512",
-		argLen:      3,
-		commutative: true,
-		asm:         x86.AVMINPS,
+		name:   "VMINPSMasked512",
+		argLen: 3,
+		asm:    x86.AVMINPS,
 		reg: regInfo{
 			inputs: []inputInfo{
 				{2, regMask{v1: 71494644084506624, v2: 0}}, // K1 K2 K3 K4 K5 K6 K7
@@ -111483,40 +111716,34 @@ var opcodeTable = [...]opInfo{
 		generic: true,
 	},
 	{
-		name:        "MaxFloat32x4",
-		argLen:      2,
-		commutative: true,
-		generic:     true,
+		name:    "MaxFloat32x4",
+		argLen:  2,
+		generic: true,
 	},
 	{
-		name:        "MaxFloat32x8",
-		argLen:      2,
-		commutative: true,
-		generic:     true,
+		name:    "MaxFloat32x8",
+		argLen:  2,
+		generic: true,
 	},
 	{
-		name:        "MaxFloat32x16",
-		argLen:      2,
-		commutative: true,
-		generic:     true,
+		name:    "MaxFloat32x16",
+		argLen:  2,
+		generic: true,
 	},
 	{
-		name:        "MaxFloat64x2",
-		argLen:      2,
-		commutative: true,
-		generic:     true,
+		name:    "MaxFloat64x2",
+		argLen:  2,
+		generic: true,
 	},
 	{
-		name:        "MaxFloat64x4",
-		argLen:      2,
-		commutative: true,
-		generic:     true,
+		name:    "MaxFloat64x4",
+		argLen:  2,
+		generic: true,
 	},
 	{
-		name:        "MaxFloat64x8",
-		argLen:      2,
-		commutative: true,
-		generic:     true,
+		name:    "MaxFloat64x8",
+		argLen:  2,
+		generic: true,
 	},
 	{
 		name:        "MaxInt8x16",
@@ -111663,40 +111890,34 @@ var opcodeTable = [...]opInfo{
 		generic:     true,
 	},
 	{
-		name:        "MinFloat32x4",
-		argLen:      2,
-		commutative: true,
-		generic:     true,
+		name:    "MinFloat32x4",
+		argLen:  2,
+		generic: true,
 	},
 	{
-		name:        "MinFloat32x8",
-		argLen:      2,
-		commutative: true,
-		generic:     true,
+		name:    "MinFloat32x8",
+		argLen:  2,
+		generic: true,
 	},
 	{
-		name:        "MinFloat32x16",
-		argLen:      2,
-		commutative: true,
-		generic:     true,
+		name:    "MinFloat32x16",
+		argLen:  2,
+		generic: true,
 	},
 	{
-		name:        "MinFloat64x2",
-		argLen:      2,
-		commutative: true,
-		generic:     true,
+		name:    "MinFloat64x2",
+		argLen:  2,
+		generic: true,
 	},
 	{
-		name:        "MinFloat64x4",
-		argLen:      2,
-		commutative: true,
-		generic:     true,
+		name:    "MinFloat64x4",
+		argLen:  2,
+		generic: true,
 	},
 	{
-		name:        "MinFloat64x8",
-		argLen:      2,
-		commutative: true,
-		generic:     true,
+		name:    "MinFloat64x8",
+		argLen:  2,
+		generic: true,
 	},
 	{
 		name:        "MinInt8x16",

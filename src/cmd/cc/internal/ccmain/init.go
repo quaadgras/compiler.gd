@@ -153,6 +153,10 @@ func (ip *initParser) addString(t *ctype, off int64, s *strLit) {
 func (ip *initParser) braced(t *ctype, off int64) {
 	p := ip.p
 	p.expect("{")
+	if t.isVector() {
+		ip.add(initItem{off: off, t: t, x: p.vecBraced(t, p.here())})
+		return
+	}
 	if t.isScalar() {
 		if p.accept("}") {
 			ip.add(initItem{off: off, t: t, x: p.convert(&intConst{node{tInt, p.here()}, 0}, t)})

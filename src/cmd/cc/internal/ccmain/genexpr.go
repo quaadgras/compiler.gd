@@ -379,6 +379,9 @@ func (g *gen) effect(e expr) {
 		g.effect(e.y)
 		g.p("}")
 	case *call:
+		if g.smallCopy(e) {
+			return
+		}
 		v := g.fenvCall(e, g.callCode(e))
 		if strings.HasPrefix(v, "t") && isSimple(v) || g.u.callInto[e] != nil {
 			return
@@ -627,6 +630,9 @@ func (g *gen) binary(e *binary) string {
 	}
 	xt := e.x.ty()
 	if xt.isPtr() {
+		if p, ok := g.telem(e); ok {
+			return p
+		}
 		p := g.rv(e.x)
 		if e.y.ty().isPtr() {
 			q := g.rv(e.y)
@@ -733,6 +739,9 @@ func (g *gen) castCode(e *cast) string {
 var constConv = regexp.MustCompile(`^(c23\.(?:Bool|Char|SChar|UChar|Short|UShort|Int|UInt|Long|ULong|LongLong|ULongLong|Wchar|Char16|Char32)|u?int(?:8|16|32|64))\((-?[0-9]+)\)$`)
 
 func convertCode(x string, from, to *ctype) string {
+	if to.isVector() && from.isVector() {
+		return x // of one Go type: vecConvert
+	}
 	if is128(to) && from.isCap() {
 		x, from = fmt.Sprintf("%s(%s)", goType(capInt(from)), capValue(x, from)), capInt(from)
 	}
@@ -869,6 +878,8 @@ func (g *gen) assign(e *assign, value bool) string {
 				y = "c23.Val(" + y + ")"
 			}
 			switch r := fenvArith(op, x, y, e.ct, s); {
+			case e.ct.isVector():
+				v = fmt.Sprintf("%s.%s%s(%s, %s)", libcAlias(simdPkg), vecName(e.ct), vecOps[op], x, y)
 			case is128(e.ct):
 				v = convertCode(arith128(op, x, y), e.ct, t.unqual())
 			case e.ct.isCap():
@@ -1397,6 +1408,9 @@ func (g *gen) builtinCode(e *builtinCall) string {
 	case "assert":
 		return fmt.Sprintf("c23.AssertC(%s, %s, %s, %s)", g.cond(e.args[0]), g.orv(e.args[1]), g.orv(e.args[2]), g.orv(e.args[3]))
 	}
+	if name, ok := strings.CutPrefix(e.name, "vec:"); ok {
+		return g.vecCode(name, e)
+	}
 	if strings.HasPrefix(e.name, "bits:") {
 		return fmt.Sprintf("c23.%s(%s)", e.name[5:], g.orv(e.args[0]))
 	}
@@ -1431,7 +1445,7 @@ func directScalar(t *ctype) bool {
 	switch {
 	case t.isInteger():
 		return !is128(t) && !t.isCap() // an intcap's memory is an Intcap
-	case t.kind == kFloat || t.kind == kDouble:
+	case t.kind == kFloat || t.kind == kDouble || t.isVector():
 		return true
 	}
 	return false

@@ -222,7 +222,7 @@ func (m *mangler) typ(t *ctype, raw bool) {
 		return
 	}
 	switch t.kind {
-	case kPtr, kArray, kFunc, kStruct, kComplex:
+	case kPtr, kArray, kFunc, kStruct, kComplex, kVector:
 	case kTParam:
 		m.b.WriteString("T" + itoa(t.n) + "_")
 		return
@@ -262,6 +262,9 @@ func (m *mangler) typ(t *ctype, raw bool) {
 		default:
 			m.b.WriteString("O")
 		}
+		m.typ(t.elem, raw)
+	case kVector:
+		m.b.WriteString("Dv" + itoa(t.n) + "_")
 		m.typ(t.elem, raw)
 	case kComplex:
 		m.b.WriteString("C")

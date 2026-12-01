@@ -46,6 +46,7 @@ const (
 	kStruct // and union: rec.union
 	kFunc
 	kVaList // __builtin_va_list
+	kVector // GCC's vector_size: n elements of elem (vector.go)
 
 	// C++, in a template's pattern only (cxxtmpl.go).
 	kTParam    // a template parameter: n is its index
@@ -254,7 +255,9 @@ func (t *ctype) isFloat() bool  { return t.kind >= kFloat && t.kind <= kLDouble 
 func (t *ctype) isArith() bool  { return t.isInteger() || t.isFloat() || t.kind == kComplex }
 func complexOf(t *ctype) *ctype { return &ctype{kind: kComplex, elem: t} }
 func (t *ctype) isPtr() bool    { return t.kind == kPtr }
-func (t *ctype) isScalar() bool { return t.isArith() || t.isPtr() || t.kind == kNullptr }
+func (t *ctype) isScalar() bool {
+	return t.isArith() || t.isPtr() || t.kind == kNullptr || t.kind == kVector
+}
 func (t *ctype) isAggregate() bool {
 	return t.kind == kArray || t.kind == kStruct
 }
@@ -345,6 +348,8 @@ func (t *ctype) sizeof() int64 {
 		return 2 * t.elem.sizeof()
 	case kInt128, kUInt128:
 		return 16
+	case kVector:
+		return t.n * t.elem.sizeof()
 	case kBitInt, kUBitInt:
 		switch {
 		case t.n <= 8:
@@ -541,6 +546,8 @@ func compat(a, b *ctype, seen map[[2]*record]bool) bool {
 	switch a.kind {
 	case kBitInt, kUBitInt:
 		return a.n == b.n
+	case kVector:
+		return a.n == b.n && compat(a.elem, b.elem, seen)
 	case kComplex:
 		return a.elem.kind == b.elem.kind
 	case kPtr:
@@ -716,6 +723,9 @@ func (t *ctype) String() string {
 	}
 	if t.enum != nil {
 		return q + "enum " + t.enum.tag
+	}
+	if t.kind == kVector {
+		return fmt.Sprintf("%s%s __attribute__((vector_size(%d)))", q, t.elem, t.sizeof())
 	}
 	if t.kind == kComplex {
 		return q + "_Complex " + t.elem.String()

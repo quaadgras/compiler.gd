@@ -1745,6 +1745,7 @@ func initIntrinsicsBody(gd *base.Invocation, cfg *intrinsicBuildConfig) {
 	if buildcfg.Experiment.SIMD {
 		// Only enable intrinsics, if SIMD experiment.
 		simdAMD64Intrinsics(addF)
+		ccAMD64Intrinsics(addF)
 		simdARM64Intrinsics(addF)
 		initWasmSIMD()
 

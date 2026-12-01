@@ -225,6 +225,7 @@ type symbol struct {
 	goName    string
 	p         pos
 	used      bool
+	uses      []*symbol // what a function of a header of intrinsics uses (useFunc)
 	isParam   bool
 	weak      bool    // __attribute__((weak)): null if not defined
 	cleanup   *symbol // __attribute__((cleanup(f))): f(&it) when its block is left

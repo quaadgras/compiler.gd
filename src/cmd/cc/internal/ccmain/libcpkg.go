@@ -74,7 +74,8 @@ func isLibcGo(fn string) bool {
 		// The C++ library's: generic, with the types that C++ has.
 		return false
 	}
-	return strings.HasPrefix(fn, "c23.") || strings.HasPrefix(fn, "c23_")
+	// (c23_f, with no package, is a static function of the 24th file.)
+	return strings.HasPrefix(fn, "c23.") || strings.HasPrefix(fn, "c23_") && strings.Contains(fn, ".")
 }
 
 // libcTyped is the functions of the library, by their names in C, whose

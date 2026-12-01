@@ -93,6 +93,10 @@ func (p *parser) makeAssign(at pos, op string, x, y expr) expr {
 		p.checkPtrArith(xt, at)
 		return &assign{node{xt.unqual(), at}, op, x, p.convert(y, tLong), xt}
 	}
+	if xt.isVector() {
+		y = p.vecBinop(at, bop, x, y).(*builtinCall).args[1]
+		return &assign{node{xt.unqual(), at}, op, x, y, xt.unqual()}
+	}
 	if !xt.isArith() || !y.ty().isArith() {
 		p.errorAt(at, "invalid operands to %s (have %s and %s)", op, xt, y.ty())
 	}
@@ -294,6 +298,8 @@ func (p *parser) condType(x, y expr, at pos) *ctype {
 	switch {
 	case p.cxx && xt.enum != nil && xt.enum == yt.enum:
 		return xt.unqual()
+	case xt.isVector() && yt.isVector() && compatible(xt.unqual(), yt.unqual()):
+		return xt.unqual()
 	case xt.isArith() && yt.isArith():
 		return usual(xt, yt)
 	case xt.kind == kStruct && yt.kind == kStruct && compatible(xt.unqual(), yt.unqual()):
@@ -450,6 +456,9 @@ func (p *parser) binop(at pos, op string, x, y expr) expr {
 			}
 			return &binary{node{tInt, at}, op, p.toPtrish(x), p.toPtrish(y)}
 		}
+	}
+	if (xt.isVector() || yt.isVector()) && !xt.isPtr() && !yt.isPtr() {
+		return p.vecBinop(at, op, x, y)
 	}
 	if !xt.isArith() || !yt.isArith() {
 		p.errorAt(at, "invalid operands to binary %s (have %s and %s)", op, xt, yt)
@@ -740,7 +749,7 @@ func (p *parser) scalarCond(e expr, at pos) expr {
 	if p.cxx && e.ty().kind == kStruct {
 		return p.boolOf(e, at)
 	}
-	if !e.ty().isScalar() {
+	if !e.ty().isScalar() || e.ty().isVector() {
 		p.errorAt(at, "used %s where a scalar is required", e.ty())
 	}
 	return e
@@ -776,6 +785,10 @@ func (p *parser) castExpr() expr {
 		p.next()
 		t := p.typeName()
 		p.expect(")")
+		if p.cxx && p.is("{") {
+			// GNU's compound literal in C++: T{...}.
+			return p.postfix(p.functionalCast(t, at))
+		}
 		if p.is("{") {
 			// A compound literal: its type parsed again, which
 			// evaluates its lengths first.
@@ -855,6 +868,15 @@ func (p *parser) unaryExpr() expr {
 			}
 			if p.cxx && t.text == "+" && x.ty().isPtr() {
 				return x // C++: a pointer's value (an array's first element's address)
+			}
+			if vt := x.ty(); vt.isVector() && !(t.text == "~" && vt.elem.isFloat()) {
+				switch t.text {
+				case "-":
+					return vecCall(vt, at, vecName(vt)+"Neg", x)
+				case "~":
+					return vecCall(vt, at, vecName(vt)+"Not", x)
+				}
+				return x
 			}
 			if !x.ty().isArith() || t.text == "~" && !x.ty().isInteger() {
 				p.errorAt(at, "wrong type argument to unary %s", t.text)
@@ -1284,6 +1306,10 @@ func (p *parser) postfix(x expr) expr {
 					continue
 				}
 			}
+			if x.ty().isVector() || x.ty().isRef() && x.ty().elem.isVector() {
+				x = p.vecIndex(x, i, at)
+				continue
+			}
 			b := p.rvalue(x)
 			if !b.ty().isPtr() && i.ty().isPtr() {
 				b, i = i, b
@@ -1352,7 +1378,7 @@ func (p *parser) callOf(x expr, at pos) expr {
 		return p.cxxCall(x, at)
 	}
 	if v, ok := x.(*varRef); ok && v.sym.kind == symFunc {
-		v.sym.used = true
+		p.useFunc(v.sym)
 	}
 	fx := p.rvalue(x)
 	ft := fx.ty()
@@ -1391,7 +1417,7 @@ func (p *parser) callOf(x expr, at pos) expr {
 	if p.fn != nil && f.ret.kind == kStruct {
 		// The result lives in a temporary.
 	}
-	return p.fenvMark(&call{node{f.ret.unqual(), at}, fx, f, args})
+	return p.simdMem(p.fenvMark(&call{node{f.ret.unqual(), at}, fx, f, args}))
 }
 
 func (p *parser) intc(v int64, t *ctype, at pos) expr {
@@ -1572,7 +1598,7 @@ func (p *parser) primary() expr {
 			// still an object's.
 			return &varRef{node{s.t, at}, s}
 		}
-		s.used = true
+		p.useFunc(s)
 		return &varRef{node{s.t, at}, s}
 	}
 	p.pos--
@@ -1744,6 +1770,9 @@ func (p *parser) convertAt(e expr, t *ctype, at pos) expr {
 		}
 		return e
 	}
+	if t.isVector() || et.isVector() {
+		return p.vecConvert(e, t, at)
+	}
 	if t.kind == kStruct || et.kind == kStruct {
 		if compatible(et.unqual(), t.unqual()) {
 			return e
@@ -1816,6 +1845,7 @@ func (p *parser) assignConvert(e expr, t *ctype, at pos, what string) expr {
 	tu := t.unqual()
 	switch {
 	case tu.isArith() && et.isArith():
+	case tu.isVector() && et.isVector() && tu.elem.isFloat() == et.elem.isFloat():
 	case tu.kind == kBool && (et.isPtr() || et.kind == kNullptr):
 	case tu.kind == kStruct && et.kind == kStruct:
 		if !compatible(tu, et.unqual()) {

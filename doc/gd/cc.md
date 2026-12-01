@@ -1190,6 +1190,63 @@ What is not C's:
   `union semun`, which the program declares, where it is now.
 - With 4-byte words (wasm) a union is its words, as before.
 
+## SIMD
+
+With `GOEXPERIMENT=simd`, on amd64, cc has GCC's vectors
+(`__attribute__((vector_size(16)))`) and x86's intrinsics from SSE to
+SSE4.2 (`xmmintrin.h` to `nmmintrin.h`; `immintrin.h` and `x86intrin.h`
+are those). It predefines `__SSE__` to `__SSE4_2__` and `__POPCNT__`, not
+`__x86_64__`: a library that asks for that has inline assembly next.
+Without the experiment the headers are not there, and a vector type is an
+error.
+
+A vector is a value of one of `simd/archsimd`'s types, in a Go variable, a
+field or an element. The operators and the intrinsics are functions of
+`internal/c23/simd`, each an instruction or a few when inlined: cc's
+headers declare `_mm_add_epi32` and the Go calls `simd.Mm_add_epi32`. An
+immediate that is no constant is a jump table. What archsimd had no
+operation for (packs, blends, unpacks of bytes, sign masks, conversions
+that round) it has in `cc_amd64.go`, as instructions of their own
+(`ssagen/ccAMD64intrinsics.go`). Its minimum and maximum of floats were
+commutative in the compiler, and x86's are not: `_mm_min_ps(a, b)` is b
+where either is a NaN.
+
+The instructions are AVX's forms, of 128 bits: a program with vectors
+stops as it starts on a processor without AVX. AVX's own intrinsics
+(`__m256`), those of MMX (`__m64`), and AES's are not there; `_mm_crc32_*`
+is a loop; `_mm_setcsr` does nothing.
+
+The intrinsics that load and store whole vectors are the load or the
+store at the pointer that the program cast (`simdMem`), so that the check
+is of that, and `_mm_loadl_epi64` is checked for the 8 bytes it loads.
+Other changes that came with this are of all C's:
+
+- the stubs of the shadow look at one word more for what is not aligned
+  (an unaligned load of 16 bytes was always the runtime's);
+- a variable that moves to the heap is allocated in C's memory, which the
+  shadow is of (ssagen's `newVariable`; its claims are its type's
+  `cPlan`). Not if it has a union or an `intptr_t` in it, nor if a pointer
+  to the end of an array in it, converted to the array's elements, would
+  claim what is after the array for something else (`keepsType`): such a
+  variable is an object of Go's type still, which no conversion changes
+  (FreeType's `AF_GlyphHintsRec` is one);
+- `memcpy` of a whole integer, float or vector variable is a load or a
+  store (`smallCopy`);
+- the address of an array's element (`&a[i]`, `a[i]` of an array of
+  arrays) is Go's where i is in the array (`c23.At`): the runtime was
+  asked about all of the element's words each time;
+- a variable that the program aligns to 16 bytes is a variable
+  (`c23.Slot16`, `c23.A16`), and not allocated each time its declaration
+  is reached;
+- a call through a constant pointer to a function is a call of the
+  function (`constFunc`).
+
+libwebp, encoding a picture of 1024 by 768 lossily, takes 0.4 s, where it
+took 14 s, and 1.0 s without SIMD (native: 0.04 s, and 0.10 s without).
+astcenc, 256 by 256 at its medium setting, takes 1.4 s, where it took 25 s,
+and 3.8 s without SIMD (native 0.10 s and 0.45 s). Jolt's test takes 0.5 s
+and 0.6 s. The output of each is the same, byte for byte, as g++'s.
+
 ## What the tests show (`go test cmd/cc`)
 
 `testdata/basic.c` (structs, typedefs, enums, switch, static locals,

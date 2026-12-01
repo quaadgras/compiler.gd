@@ -162,6 +162,10 @@ func InitConfig(gd *base.Invocation) {
 	ir.Syms(gd).
 		CheckPtrConvCLoad = typecheck.LookupRuntimeFunc(gd, "checkptrConvCLoad")
 	ir.Syms(gd).
+		C23NewScalars = typecheck.LookupRuntimeFunc(gd, "c23NewScalars")
+	ir.Syms(gd).
+		C23NewValue = typecheck.LookupRuntimeFunc(gd, "c23NewValue")
+	ir.Syms(gd).
 		CKeepArith = typecheck.LookupRuntimeFunc(gd, "cKeepArith")
 	ir.Syms(gd).
 		CKeepConvLoad = typecheck.LookupRuntimeFunc(gd, "cKeepConvLoad")
@@ -904,7 +908,7 @@ func (s *state) newHeapaddr(n *ir.Name) {
 	}
 	if !aggregate {
 		// (With GOWASM=gc every variable is an object of its own.)
-		s.setHeapaddr(n.Pos(), n, s.newObject(n.Type()))
+		s.setHeapaddr(n.Pos(), n, s.newVariable(n.Type()))
 		return
 	}
 
@@ -1102,6 +1106,104 @@ func (s *state) maybeInPlaceAlloc(n *ir.Name) *ssa.Value {
 		[]*types.Type{types.NewPtr(n.Type())},
 		outBuf, rtype)[0]
 	return ret
+}
+
+// newVariable is newObject for a variable that is moved to the heap. One
+// of C's is in C's memory, which the shadow is of: the checks of a
+// pointer to it are made in the compiled code. (Not those of C's library
+// that have pointers: it may ask what Go allocated them as. And not one
+// that a program may make of another type by a pointer to the end of an
+// array in it, as C's memory is of the type that it is converted to:
+// keepsType.)
+func (s *state) newVariable(typ *types.Type) *ssa.Value {
+	if !s.gd.CObjects || typ.NotInHeap() || typ.Size() == 0 || !s.cHeaders() {
+		return s.newObject(typ)
+	}
+	res := []*types.Type{types.NewPtr(typ)}
+	if !typ.HasPointers() {
+		return s.rtcall(ir.Syms(s.gd).C23NewScalars, true, res, s.constInt(types.Types[types.TUINTPTR], typ.Size()), s.constBool(typ.Alignment() == 1))[0]
+	}
+	if s.gd.Flag.Std || !typ.IsStruct() && !typ.IsArray() || hasC23Pointer(typ) || !keepsType(typ, typ, 0) {
+		return s.newObject(typ)
+	}
+	return s.rtcall(ir.Syms(s.gd).C23NewValue, true, res, s.reflectType(typ))[0]
+}
+
+// hasC23Pointer reports whether t has in it a type of C's library that
+// has pointers, which the library knows by the type of the object: a
+// union's, an intptr_t.
+func hasC23Pointer(t *types.Type) bool {
+	if !t.HasPointers() {
+		return false
+	}
+	if sym := t.Sym(); sym != nil && sym.Pkg.Path == "internal/c23" {
+		return true
+	}
+	switch {
+	case t.IsArray():
+		return hasC23Pointer(t.Elem())
+	case t.IsStruct():
+		for _, f := range t.Fields() {
+			if hasC23Pointer(f.Type) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// keepsType reports whether no pointer that C makes in a t to the end of
+// an array, converted to a pointer to the array's elements, claims a word
+// of t for something else than it has: the arrays in u, at off in t,
+// are of bytes, which claim nothing, or have elements without pointers and as much without pointers after
+// them, or end where t does.
+func keepsType(t, u *types.Type, off int64) bool {
+	switch {
+	case u.IsStruct():
+		for _, f := range u.Fields() {
+			if !keepsType(t, f.Type, off+f.Offset) {
+				return false
+			}
+		}
+	case u.IsArray() && u.NumElem() > 0:
+		e, end := u.Elem(), off+u.Size()
+		if e.IsArray() {
+			// (The address of a row that is none is cc's c23.At,
+			// which claims nothing.)
+		} else if bytes := e.Alignment() == 1; !bytes && end != t.Size() && (e.HasPointers() || pointerIn(t, 0, end, end+e.Size())) {
+			return false
+		}
+		// (What follows an array in an element is that of the next
+		// element, or of the last what follows the array.)
+		return keepsType(t, e, off) && keepsType(t, e, end-e.Size())
+	}
+	return true
+}
+
+// pointerIn reports whether u, at off, has a pointer in the bytes from lo
+// to hi.
+func pointerIn(u *types.Type, off, lo, hi int64) bool {
+	if !u.HasPointers() || off >= hi || off+u.Size() <= lo {
+		return false
+	}
+	switch {
+	case u.IsStruct():
+		for _, f := range u.Fields() {
+			if pointerIn(f.Type, off+f.Offset, lo, hi) {
+				return true
+			}
+		}
+		return false
+	case u.IsArray():
+		e := u.Elem()
+		for i := max(0, (lo-off)/e.Size()); i < u.NumElem() && off+i*e.Size() < hi; i++ {
+			if pointerIn(e, off+i*e.Size(), lo, hi) {
+				return true
+			}
+		}
+		return false
+	}
+	return true
 }
 
 // newObject returns an SSA value denoting new(typ).

@@ -486,7 +486,7 @@ func (p *parser) classMember(ct *ctype, fields *[]*field) {
 				}
 			}
 			fa.merge(p.attributes())
-			f.t = withMode(f.t, max(fa.mode, s.attrs.mode))
+			f.t = p.withVector(withMode(f.t, max(fa.mode, s.attrs.mode)), max(fa.vector, s.attrs.vector), p.here())
 			if al := max(s.align, fa.aligned, s.attrs.aligned); al > 0 {
 				c := *f.t
 				c.align = max(c.align, al)

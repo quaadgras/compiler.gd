@@ -134,6 +134,9 @@ func predefinedMacros() string {
 	if fenvHardware() {
 		m += fenvMacros
 	}
+	if hasVectors() {
+		m += simdMacros
+	}
 	return m
 }
 

@@ -698,6 +698,8 @@ func sameType(a, b *ctype) bool {
 	switch a.kind {
 	case kBitInt, kUBitInt, kTParam:
 		return a.n == b.n
+	case kVector:
+		return a.n == b.n && sameType(a.elem, b.elem)
 	case kPtr, kComplex:
 		return sameType(a.elem, b.elem)
 	case kArray:
@@ -873,6 +875,10 @@ func (p *parser) castTo(e expr, t *ctype, at pos, how string) expr {
 // conversion, or a temporary's construction.
 func (p *parser) functionalCast(t *ctype, at pos) expr {
 	brace := p.is("{")
+	if brace && t.isVector() {
+		p.next()
+		return p.vecBraced(t, at)
+	}
 	if brace && t.kind == kStruct {
 		p.complete(t) // a template's instance: its members, before they are initialized
 	}
@@ -2092,6 +2098,9 @@ func (p *parser) classOperand(x, y expr, at pos) expr {
 // boolResult is e, the result of a comparison or a logical operator,
 // which C types int, as C++'s bool.
 func (p *parser) boolResult(e expr) expr {
+	if e.ty().isVector() {
+		return e // a comparison of vectors
+	}
 	switch x := e.(type) {
 	case *binary:
 		if x.op == "," {

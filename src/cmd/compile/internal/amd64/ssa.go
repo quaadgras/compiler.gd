@@ -1959,6 +1959,27 @@ func ssaGenValue(gd *base.Invocation, s *ssagen.State, v *ssa.Value) {
 		p.To.Type = obj.TYPE_REG
 		p.To.Reg = v.Reg()
 
+	case ssa.OpAMD64VPHMINPOSUW128,
+		ssa.OpAMD64VCVTPS2DQ128,
+		ssa.OpAMD64VCVTPD2DQ128,
+		ssa.OpAMD64VCVTPS2PD128,
+		ssa.OpAMD64VCVTDQ2PD128:
+		simdV11(gd, s, v)
+	case ssa.OpAMD64VPACKSSWB128,
+		ssa.OpAMD64VPACKUSWB128,
+		ssa.OpAMD64VPUNPCKLBW128,
+		ssa.OpAMD64VPUNPCKHBW128,
+		ssa.OpAMD64VPMULHRSW128:
+		simdV21(gd, s, v)
+	case ssa.OpAMD64VBLENDPS128,
+		ssa.OpAMD64VBLENDPD128,
+		ssa.OpAMD64VPBLENDW128,
+		ssa.OpAMD64VINSERTPS128,
+		ssa.OpAMD64VDPPS128,
+		ssa.OpAMD64VDPPD128,
+		ssa.OpAMD64VMPSADBW128:
+		simdV21Imm8(gd, s, v)
+
 	case ssa.OpAMD64KMOVQk, ssa.OpAMD64KMOVDk, ssa.OpAMD64KMOVWk, ssa.OpAMD64KMOVBk,
 		ssa.OpAMD64KMOVQi, ssa.OpAMD64KMOVDi, ssa.OpAMD64KMOVWi, ssa.OpAMD64KMOVBi:
 		// See also ssa.OpAMD64KMOVQload

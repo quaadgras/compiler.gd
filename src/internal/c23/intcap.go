@@ -87,7 +87,17 @@ func PtrToCap(p *Void) *Void {
 		// What was made of an integer is the integer again.
 		return FromInt(a &^ (poisonTag | intTag))
 	}
-	return FromInt(Addr(p)&^ptrTags | intTag)
+	return carry(p, Addr(p)&^ptrTags|intTag)
+}
+
+// carry is v, an address in the object that p points into, with bits or
+// without them, as a pointer that escape analysis knows to be one into
+// what p points into: a variable whose address goes through an integer
+// to the heap is of the heap.
+//
+//go:nocheckptr
+func carry(p *Void, v uintptr) *Void {
+	return (*Void)(unsafe.Add(unsafe.Pointer(p), v-Addr(p)))
 }
 
 // ptrTags are the bits that a pointer may have and no address has: the
@@ -98,7 +108,7 @@ const ptrTags = uintptr(3) << (8*unsafe.Sizeof(uintptr(0)) - 2)
 // that it was made of, or the integer as a pointer (IntPtr).
 func CapToPtr(x *Void) *Void {
 	if v := Addr(x); v&intTag != 0 {
-		return FromInt(v &^ intTag)
+		return carry(x, v&^intTag)
 	}
 	return IntPtr(Addr(x))
 }
@@ -124,15 +134,15 @@ func capOf(r uintptr, x, y *Void) *Void {
 		// Of two pointers: a distance, a comparison.
 		return FromInt(r &^ intTag)
 	}
-	p := a
+	p, q := a, x
 	if b&intTag != 0 {
-		p = b
+		p, q = b, y
 	}
 	switch inObject(p&^intTag, r) {
 	case 1:
-		return FromInt(r | intTag)
+		return carry(q, r|intTag)
 	case 2:
-		return FromInt(r | intTag | endTag)
+		return carry(q, r|intTag|endTag)
 	}
 	return FromInt(r &^ intTag)
 }

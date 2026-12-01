@@ -184,7 +184,7 @@ func (g *gen) tlv1(e expr, forAddr bool) lval {
 			// The Go variable is the pointer to its object.
 			return lval{x: g.held(g.localName(s), s.t), t: s.t}
 		}
-		return lval{x: g.localName(s), t: s.t}
+		return lval{x: g.object(s), t: s.t}
 	case *deref:
 		if x, ok := g.tindex(e, forAddr); ok {
 			return lval{x: x, t: e.t}
@@ -323,6 +323,39 @@ func (g *gen) tindex(e *deref, forAddr bool) (string, bool) {
 	return fmt.Sprintf("%s[%s]", a, g.rv(b.y)), true
 }
 
+// telem is the address of an element of an array lvalue, e, a pointer to
+// the array's first element plus an integer: what Go's own check lets
+// through (c23.At), which then asks the runtime nothing of the element.
+func (g *gen) telem(e *binary) (string, bool) {
+	if e.op != "+" || !e.y.ty().isInteger() {
+		return "", false
+	}
+	pt := e.x.ty()
+	el := &deref{node{pt.elem, e.p}, e}
+	x, ok := g.tindex(el, false)
+	if !ok || g.gt(pt) != "*"+g.mirror(pt.elem) {
+		return "", false
+	}
+	if _, ok := e.y.(*intConst); ok {
+		return "&" + x, true
+	}
+	// (x is a[i].)
+	i := strings.LastIndex(x, "]")
+	depth := 0
+	for k := i; k >= 0; k-- {
+		switch x[k] {
+		case ']':
+			depth++
+		case '[':
+			depth--
+		}
+		if depth == 0 {
+			return fmt.Sprintf("c23.At(%s[:], int(%s))", x[:k], x[k+1:i]), true
+		}
+	}
+	return "", false
+}
+
 // lastMember reports whether f is the last member of r.
 func lastMember(r *record, f *field) bool {
 	for i := len(r.fields) - 1; i >= 0; i-- {
@@ -350,6 +383,9 @@ func (g *gen) tglobal(s *symbol) string {
 	if def.allocSize > def.t.sizeof() || overAligned(def) {
 		return g.held(g.globalName(s), s.t)
 	}
+	if align16(def) {
+		return g.globalName(s) + ".V"
+	}
 	return g.globalName(s)
 }
 
@@ -365,10 +401,33 @@ func (g *gen) held(n string, t *ctype) string {
 // (One of a class with pointers is not: its Go variable, which says where
 // they are, is worth more than its address.)
 func overAligned(s *symbol) bool {
+	if align16(s) {
+		return false // c23.A16
+	}
 	if s.t.kind == kStruct && s.t.rec.complete && !s.t.rec.union && hasPointers(s.t) {
 		return false
 	}
 	return s.kind == symVar && s.t.align > 8 || s.t.alignof() > 16 || storageArray(s)
+}
+
+// align16 reports whether the object s is aligned to 16 bytes, as the
+// program asked, in a Go variable: of the data, a c23.A16, whose V is the
+// object (Go aligns a slice, which is two words, to 16 bytes, but not on
+// the stack); of a function, a c23.Slot16, which has 8 bytes more, and
+// the Go variable of the object's name is the pointer to the object in
+// it.
+func align16(s *symbol) bool {
+	t := s.t
+	return s.kind == symVar && t.align > 8 && t.alignof() == 16 && !t.isVLA() && t.isComplete() && t.sizeof() > 0 && !s.tls &&
+		s.allocSize <= t.sizeof() && !target.ilp32() && t.q&qAtomic == 0 && !hasPointers(t) && !storageArray(s)
+}
+
+// object is the Go expression of the local object s.
+func (g *gen) object(s *symbol) string {
+	if align16(s) {
+		return "(*" + g.localName(s) + ")"
+	}
+	return g.localName(s)
 }
 
 // storageArray reports whether the object s is an array of bytes that
@@ -867,12 +926,19 @@ func (g *gen) localType(s *symbol) string {
 	if s.t.isVLA() || overAligned(s) {
 		return voidPtr // the pointer to its object
 	}
+	if align16(s) {
+		return "*" + g.mirror(s.t)
+	}
 	return g.mirror(s.t)
 }
 
 // thoist declares the local s at the function's top.
 func (g *gen) thoist(s *symbol) {
 	n := g.localName(s)
+	if align16(s) {
+		fmt.Fprintf(&g.locals, "var %s__a c23.Slot16[%s]\n%s := %s__a.Ptr()\n_ = %s\n", n, g.mirror(s.t), n, n, n)
+		return
+	}
 	fmt.Fprintf(&g.locals, "var %s %s\n_ = %s\n", n, g.localType(s), n)
 }
 
@@ -1003,6 +1069,22 @@ func (g *gen) tlocalInit(s *symbol) {
 		}
 		return
 	}
+	if align16(s) {
+		// As one that Go's declaration does not initialize.
+		if here {
+			g.p("var %s__a c23.Slot16[%s]", n, m)
+			g.declare(n, g.localType(s), n+"__a.Ptr()")
+		} else {
+			g.p("*%s = %s{}", n, m)
+		}
+		if s.init != nil {
+			g.tinitObject(g.object(s), s.t, s.init)
+		}
+		if s.ctor != nil {
+			g.effect(s.ctor)
+		}
+		return
+	}
 	switch {
 	case s.init != nil && s.init.scalar != nil:
 		v := g.rv(s.init.scalar)
@@ -1077,6 +1159,7 @@ func (g *gen) tcompound(e *compoundLit) string {
 		}
 		return n
 	}
+	n = g.object(s)
 	if s.init != nil {
 		if s.init.scalar != nil {
 			g.tstore(lval{x: n, t: s.t}, g.rv(s.init.scalar), s.init.scalar)
@@ -1429,6 +1512,17 @@ func (g *gen) tglobalVar(s *symbol) {
 			fmt.Fprintf(&g.vars, "var %s = %s\n", name, allocAligned(s))
 		}
 		x = g.tglobal(s)
+	} else if align16(s) {
+		x = g.tglobal(s)
+		if lit, ok := g.staticInitFor(s, shared); ok {
+			if shared {
+				g.vars.WriteString("//go:dupok\n")
+			}
+			fmt.Fprintf(&g.vars, "var %s = %s{V: %s}\n", name, "c23.A16["+g.mirror(s.t)+"]", lit)
+			inDecl = true
+		} else {
+			fmt.Fprintf(&g.vars, "var %s c23.A16[%s]\n", name, g.mirror(s.t))
+		}
 	} else if lit, ok := g.staticInitFor(s, shared); ok {
 		// Initialized where Go declares it.
 		if shared {
@@ -1518,7 +1612,7 @@ func (g *gen) staticInitFor(s *symbol, shared bool) (string, bool) {
 		// What Go would compute as the package starts (a call, an
 		// address that is not an element's or a field's): a unit's
 		// variables are given such values by its own function.
-		for _, call := range []string{"unsafe.Add(", "c23.String(", "c23.LabelAddr(", "c23.Addr(", "c23.Conv", "c23.ByteView(", "math."} {
+		for _, call := range []string{"unsafe.Add(", "c23.String(", "c23.LabelAddr(", "c23.Addr(", "c23.Conv", "c23.ByteView(", "math.", "c23_simd."} {
 			if strings.Contains(lit, call) {
 				return "", false
 			}
@@ -1893,6 +1987,37 @@ func (g *gen) tbuiltin(e *builtinCall) (string, bool) {
 	return "", false
 }
 
+// constFunc is the function that x, a pointer to one, is: the value of a
+// constant that is initialized with it (constexpr auto f = C::g;).
+func constFunc(x expr) *varRef {
+	v, ok := x.(*varRef)
+	if !ok || v.sym.kind != symVar || v.sym.t.q&qConst == 0 || v.sym.t.q&qVolatile != 0 || v.sym.t.isRef() || v.sym.init == nil || v.sym.init.scalar == nil {
+		return nil
+	}
+	x = v.sym.init.scalar
+	for {
+		switch e := x.(type) {
+		case *cast:
+			if !sameType(e.t.unqual(), e.x.ty().unqual()) {
+				return nil
+			}
+			x = e.x
+			continue
+		case *decay:
+			x = e.x
+			continue
+		case *addrOf:
+			x = e.x
+			continue
+		case *varRef:
+			if e.sym.kind == symFunc {
+				return e
+			}
+		}
+		return nil
+	}
+}
+
 // et is the Go type of a C value of type t in a call through a pointer
 // to a function: every pointer a *c23.Void, so that functions
 // whose types differ only in what their pointers point to, which C and
@@ -1994,6 +2119,67 @@ func (g *gen) libcCallee(c *call) (string, bool) {
 		return "", false
 	}
 	return v.sym.name, true
+}
+
+// smallCopy writes the call c, whose value is not used, if it is memcpy
+// of all of a variable that is an integer, a float or a vector, from or
+// to anywhere, as the load or the store that it is (which is how C that
+// is careful loads and stores integers at any address):
+//
+//	memcpy(&v, p, sizeof v);
+func (g *gen) smallCopy(c *call) bool {
+	lib, ok := g.libcCallee(c)
+	if !ok || lib != "memcpy" && lib != "memmove" || len(c.args) != 3 {
+		return false
+	}
+	n, ok := c.args[2].(*intConst)
+	if !ok {
+		return false
+	}
+	strip := func(x expr) expr {
+		for {
+			k, ok := x.(*cast)
+			if !ok || !k.x.ty().isPtr() || k.x.ty().isRef() || k.x.ty().elem.kind == kFunc {
+				return x
+			}
+			x = k.x
+		}
+	}
+	variable := func(x expr) *varRef {
+		a, ok := strip(x).(*addrOf)
+		if !ok {
+			return nil
+		}
+		v, ok := a.x.(*varRef)
+		if !ok || v.sym.kind != symVar {
+			return nil
+		}
+		if t := v.sym.t; !directScalar(t) || t.q&qVolatile != 0 || t.kind == kBool || t.sizeof() != n.v || t.isBitInt() {
+			return nil
+		}
+		return v
+	}
+	// Not what is known to have pointers where the integer is; nor a
+	// store of as much as a pointer to what may.
+	plain := func(x expr, store bool) bool {
+		t := strip(x).ty()
+		if !t.isPtr() || !t.elem.isComplete() && t.elem.kind != kVoid || hasPointers(t.elem) {
+			return false
+		}
+		return !store || n.v < target.ptrSize || t.elem.kind != kVoid && t.elem.sizeof() > 1
+	}
+	var to, from expr
+	if v := variable(c.args[0]); v != nil && plain(c.args[1], false) {
+		t := v.sym.t.unqual()
+		to, from = v, &deref{node{t, c.p}, &cast{node{ptrTo(t), c.p}, strip(c.args[1])}}
+	} else if v := variable(c.args[1]); v != nil && plain(c.args[0], true) {
+		t := v.sym.t.unqual()
+		to, from = &deref{node{t, c.p}, &cast{node{ptrTo(t), c.p}, strip(c.args[0])}}, v
+	} else {
+		return false
+	}
+	g.assign(&assign{node{to.ty().unqual(), c.p}, "=", to, from, to.ty().unqual()}, false)
+	return true
 }
 
 func (g *gen) tcall(c *call) string {
@@ -2135,6 +2321,12 @@ func (g *gen) tcall(c *call) string {
 // tcallPtr is the call c through a pointer to a function: with every
 // pointer an unsafe.Pointer (erasedSig).
 func (g *gen) tcallPtr(c *call) string {
+	if f := constFunc(c.fn); f != nil && sameType(f.sym.t, &ctype{kind: kFunc, fn: c.ft}) {
+		// A constant pointer to a function: the function.
+		d := *c
+		d.fn = &decay{node{ptrTo(f.sym.t), c.p}, f}
+		return g.tcall(&d)
+	}
 	fp := g.vptr(g.rv(c.fn), c.fn.ty())
 	var args []string
 	var sret string

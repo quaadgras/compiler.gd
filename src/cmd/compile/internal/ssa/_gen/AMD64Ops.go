@@ -1438,6 +1438,26 @@ func init() {
 		{name: "VMOVMSKPD128", argLength: 1, reg: vgp, asm: "VMOVMSKPD"},
 		{name: "VMOVMSKPD256", argLength: 1, reg: vgp, asm: "VMOVMSKPD"},
 
+		// Instructions of C's intrinsics that simd/archsimd has no operation
+		// for (simd/archsimd/cc_amd64.go).
+		{name: "VPHMINPOSUW128", argLength: 1, reg: v11, asm: "VPHMINPOSUW", typ: "Vec128"},
+		{name: "VCVTPS2DQ128", argLength: 1, reg: v11, asm: "VCVTPS2DQ", typ: "Vec128"},
+		{name: "VCVTPD2DQ128", argLength: 1, reg: v11, asm: "VCVTPD2DQX", typ: "Vec128"},
+		{name: "VCVTPS2PD128", argLength: 1, reg: v11, asm: "VCVTPS2PD", typ: "Vec128"},
+		{name: "VCVTDQ2PD128", argLength: 1, reg: v11, asm: "VCVTDQ2PD", typ: "Vec128"},
+		{name: "VPACKSSWB128", argLength: 2, reg: v21, asm: "VPACKSSWB", typ: "Vec128"},
+		{name: "VPACKUSWB128", argLength: 2, reg: v21, asm: "VPACKUSWB", typ: "Vec128"},
+		{name: "VPUNPCKLBW128", argLength: 2, reg: v21, asm: "VPUNPCKLBW", typ: "Vec128"},
+		{name: "VPUNPCKHBW128", argLength: 2, reg: v21, asm: "VPUNPCKHBW", typ: "Vec128"},
+		{name: "VPMULHRSW128", argLength: 2, reg: v21, asm: "VPMULHRSW", typ: "Vec128"},
+		{name: "VBLENDPS128", argLength: 2, reg: v21, asm: "VBLENDPS", aux: "UInt8", typ: "Vec128"},
+		{name: "VBLENDPD128", argLength: 2, reg: v21, asm: "VBLENDPD", aux: "UInt8", typ: "Vec128"},
+		{name: "VPBLENDW128", argLength: 2, reg: v21, asm: "VPBLENDW", aux: "UInt8", typ: "Vec128"},
+		{name: "VINSERTPS128", argLength: 2, reg: v21, asm: "VINSERTPS", aux: "UInt8", typ: "Vec128"},
+		{name: "VDPPS128", argLength: 2, reg: v21, asm: "VDPPS", aux: "UInt8", typ: "Vec128"},
+		{name: "VDPPD128", argLength: 2, reg: v21, asm: "VDPPD", aux: "UInt8", typ: "Vec128"},
+		{name: "VMPSADBW128", argLength: 2, reg: v21, asm: "VMPSADBW", aux: "UInt8", typ: "Vec128"},
+
 		// X15 is the zero register up to 128-bit. For larger values, we zero it on the fly.
 		{name: "Zero128", argLength: 0, reg: x15only, zeroWidth: true, fixedReg: true},
 		{name: "Zero256", argLength: 0, reg: v01, asm: "VPXOR"},

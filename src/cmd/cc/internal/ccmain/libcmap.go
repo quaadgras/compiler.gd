@@ -443,6 +443,9 @@ func libcType(name string) *ctype {
 			if !strings.HasSuffix(h, ".h") {
 				continue // C++'s
 			}
+			if _, ok := simdHeaders[h]; ok {
+				continue // what is not declared is not an intrinsic
+			}
 			fmt.Fprintf(&src, "#include <%s>\n", h)
 		}
 		toks, err := lexUnit([]source{{"<headers>", src.String()}})

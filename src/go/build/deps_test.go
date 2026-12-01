@@ -323,6 +323,9 @@ var depsRules = `
 	internal/c23, maps
 	< internal/c23/ndbm;
 
+	internal/cpu, math/bits, simd/archsimd
+	< internal/c23/simd;
+
 	# Misc packages needing only FMT.
 	FMT
 	< html,

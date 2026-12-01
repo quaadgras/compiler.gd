@@ -243,3 +243,40 @@ func LabelOf(p *Void) int {
 func allowIntegers()
 
 func init() { allowIntegers() }
+
+// Slot16 is a variable of a function that has room for a T without
+// pointers at an address that is a multiple of 16, which Ptr returns.
+// (The stack is aligned to 8, and one that is copied is copied to
+// addresses that differ by a multiple of 16.)
+type Slot16[T any] struct {
+	_ [0]uint64
+	v T
+	_ uint64
+}
+
+//go:nocheckptr
+func (s *Slot16[T]) Ptr() *T {
+	return (*T)(unsafe.Add(unsafe.Pointer(s), -uintptr(unsafe.Pointer(s))&8))
+}
+
+// A16 is a T that is aligned to 16 bytes, as Go aligns a slice of the
+// data or the heap.
+type A16[T any] struct {
+	_ [0][]byte
+	V T
+}
+
+// At is the address of element i of the array a: of C's a + i, which may
+// be past a's end, and is checked as any arithmetic then.
+func At[T any](a []T, i int) *T {
+	if uint(i) < uint(len(a)) {
+		return &a[i]
+	}
+	return atOut(a, i)
+}
+
+//go:noinline
+func atOut[T any](a []T, i int) *T {
+	// (It claims nothing: what follows the array is something else.)
+	return ConvSoft[T](unsafe.Add(unsafe.Pointer(unsafe.SliceData(a)), i*int(unsafe.Sizeof(*new(T)))))
+}

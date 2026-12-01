@@ -173,7 +173,7 @@ func (g *gen) funcLit(f *funcDecl) string {
 			g.p("%s = *%s", g.held(g.localName(ps), ps.t), pn)
 			continue
 		}
-		g.p("%s = *%s", g.localName(ps), pn)
+		g.p("%s = *%s", g.object(ps), pn)
 		continue
 
 	}
@@ -507,7 +507,7 @@ func zeroOf(t *ctype) string {
 	if goType(t) == "*c23.Void" {
 		return "(*c23.Void)(nil)"
 	}
-	if is128(t) {
+	if is128(t) || t.isVector() {
 		return goType(t) + "{}"
 	}
 	return "0"
