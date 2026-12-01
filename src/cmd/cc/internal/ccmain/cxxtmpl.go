@@ -1826,6 +1826,9 @@ func (p *parser) deduceRest(tm *template, bound []targ, set []bool, at pos) ([]t
 			p.replay(tp.vtype, sc, func() {
 				s := p.declSpecs()
 				if s.t == nil {
+					if s.auto {
+						return // template <auto V>
+					}
 					p.errorf("no such type")
 				}
 				p.declarator(s.t)

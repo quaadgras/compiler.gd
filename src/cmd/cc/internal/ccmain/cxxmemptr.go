@@ -168,7 +168,7 @@ func (p *parser) pmfConst(sym *symbol, at pos) expr {
 	cls := sym.t.fn.recv.elem.unqual()
 	t := p.memPtrTo(cls, methodType(sym))
 	if p.unevaluated > 0 {
-		return &varRef{node{t, at}, &symbol{name: "pmf", kind: symVar, t: t}} // its type is all that is asked
+		return p.xvalue(&varRef{node{t, at}, &symbol{name: "pmf", kind: symVar, t: t}}) // its type is all that is asked
 	}
 	if c := p.pmfConsts[sym]; c != nil {
 		return p.xvalue(&varRef{node{t, at}, c})
@@ -260,6 +260,9 @@ func (p *parser) memPtrRank(a expr, pt *ctype) (rank int, handled bool) {
 		if a.ty().kind == kNullptr || isNullConst(a) {
 			return rkConv, true
 		}
+		if t := a.ty(); t.kind == kStruct {
+			return 0, false // an object that converts to one, if it does
+		}
 		return rkNone, true
 	}
 	if !sameType(mp.t, amp.t) || mp.t.kind == kFunc && mp.t.fn.thisQ != amp.t.fn.thisQ {
@@ -292,6 +295,11 @@ func (p *parser) toMemPtr(e expr, t *ctype, at pos) expr {
 	amp := memPtrOf(e.ty())
 	if mp == nil && amp == nil {
 		return nil
+	}
+	if amp == nil && e.ty().kind == kStruct {
+		if c := p.convertClass(e, t, at); c != nil {
+			e, amp = c, memPtrOf(c.ty())
+		}
 	}
 	switch {
 	case mp == nil:
