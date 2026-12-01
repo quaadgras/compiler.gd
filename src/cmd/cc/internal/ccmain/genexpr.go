@@ -1410,7 +1410,7 @@ func hasPointers(t *ctype) bool {
 	case kPtr, kVaList, kNullptr, kIntCap, kUIntCap:
 		return true
 	case kArray:
-		return hasPointers(t.elem)
+		return t.store != nil || hasPointers(t.elem)
 	case kStruct:
 		for _, f := range t.rec.fields {
 			if hasPointers(f.t) {

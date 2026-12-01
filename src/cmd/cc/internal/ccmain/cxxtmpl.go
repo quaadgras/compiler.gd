@@ -2057,12 +2057,23 @@ func (p *parser) use(sym *symbol) {
 
 // instMember reports whether sym is a member of a class template's
 // instance, declared in the class and perhaps defined outside it.
-func (p *parser) instMember(sym *symbol) bool {
-	sc := sym.sc
-	for sc != nil && sc.kind == skTemplate {
-		sc = sc.parent
+func (p *parser) instMember(sym *symbol) bool { return instClass(sym) != nil }
+
+// instClass is the class template's instance that sym is a member of, or
+// that a class that it is a member of is.
+func instClass(sym *symbol) *tinst {
+	for sc := sym.sc; sc != nil; sc = sc.parent {
+		switch sc.kind {
+		case skTemplate:
+		case skClass:
+			if sc.rec.inst != nil {
+				return sc.rec.inst
+			}
+		default:
+			return nil
+		}
 	}
-	return sc != nil && sc.kind == skClass && sc.rec.inst != nil
+	return nil
 }
 
 // drain defines the functions and variables that are used and not yet
@@ -2140,11 +2151,7 @@ func (p *parser) drain(final bool) {
 		default:
 			// A class template's member defined outside the class: the
 			// definitions of that name, with the instance's arguments.
-			sc := sym.sc
-			for sc.kind == skTemplate {
-				sc = sc.parent
-			}
-			in := sc.rec.inst
+			in := instClass(sym)
 			key := sym.src
 			if sym.kind == symFunc && sym.t.fn.conv != nil {
 				key = "operator "

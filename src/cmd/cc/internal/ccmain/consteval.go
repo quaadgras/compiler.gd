@@ -96,6 +96,9 @@ func (ev *constEval) call(c *call, fr *constFrame) int64 {
 			ev.fail()
 		}
 		pt := constRefd(ps.t)
+		if ps.t.isRef() && !pt.isInteger() && namesObject(c.args[i]) {
+			continue // not a value here: it may not be used (std::size)
+		}
 		if !pt.isInteger() || is128(pt) || ps.t.isRef() && pt.q&qConst == 0 {
 			ev.fail()
 		}
@@ -107,6 +110,24 @@ func (ev *constEval) call(c *call, fr *constFrame) int64 {
 	}
 	ev.depth--
 	return wrap(constRefd(c.t), nf.ret)
+}
+
+// namesObject reports whether e, which a reference is bound to, is the
+// address of an object that a name is enough to find.
+func namesObject(e expr) bool {
+	switch e := e.(type) {
+	case *cast:
+		return namesObject(e.x)
+	case *addrOf:
+		return namesObject(e.x)
+	case *decay:
+		return namesObject(e.x)
+	case *member:
+		return namesObject(e.x)
+	case *varRef, *strLit:
+		return true
+	}
+	return false
 }
 
 // constRefd is what t refers to, if it is a reference, and t if not: a

@@ -243,6 +243,7 @@ func (p *parser) ident() string {
 
 type attrs struct {
 	aligned  int64
+	alignT   *ctype // the type that alignas names
 	packed   bool
 	noreturn bool
 	always   bool // always_inline
@@ -255,6 +256,9 @@ type attrs struct {
 
 func (a *attrs) merge(b attrs) {
 	a.aligned = max(a.aligned, b.aligned)
+	if b.alignT != nil {
+		a.alignT = b.alignT
+	}
 	a.packed = a.packed || b.packed
 	a.weak = a.weak || b.weak
 	a.noreturn = a.noreturn || b.noreturn
@@ -370,8 +374,9 @@ func (p *parser) attributes() attrs {
 			// C++: alignas after a declarator's name.
 			p.pos += 2
 			var n int64
-			if p.isTypeStart(0) {
-				n = p.typeName().alignof()
+			if p.isTypeStart(0) && p.typeArgAhead() {
+				a.alignT = p.alignType()
+				n = a.alignT.alignof()
 			} else {
 				n = p.constInt(p.conditional())
 			}
@@ -673,8 +678,9 @@ func (p *parser) declSpecs() specs {
 			p.next()
 			p.expect("(")
 			var a int64
-			if p.isTypeStart(0) {
-				a = p.typeName().alignof()
+			if p.isTypeStart(0) && (!p.cxx || p.typeArgAhead()) {
+				s.attrs.alignT = p.alignType()
+				a = s.attrs.alignT.alignof()
 			} else {
 				a = p.constInt(p.conditional())
 			}
@@ -959,14 +965,40 @@ func (p *parser) classEnd() int {
 	}
 }
 
+// alignType parses the type that alignas names.
+func (p *parser) alignType() *ctype {
+	t := p.typeName()
+	if p.cxx {
+		p.complete(baseElem(t))
+	}
+	return t
+}
+
+// storeOf is t, the type of a member that is declared alignas(T), with the
+// T that is kept in it: an array of bytes as large as some of them, which
+// have pointers. To Go it is an array of them, so the collector sees what
+// is kept there.
+func storeOf(t, of *ctype) *ctype {
+	if of == nil || t.kind != kArray || t.n <= 0 || t.elem.kind == kArray || !t.elem.isInteger() || t.elem.sizeof() != 1 {
+		return t
+	}
+	if of.kind != kPtr && (of.kind != kStruct || !of.rec.complete || of.rec.union) || !hasPointers(of) || of.sizeof() == 0 || t.n%of.sizeof() != 0 {
+		return t
+	}
+	c := *t
+	c.store = of.unqual()
+	return &c
+}
+
 // recordSpec parses a struct or union specifier, after its keyword.
 func (p *parser) recordSpec(union bool, kw token) *ctype {
 	kwPos := p.pos - 1
 	a := p.attributes()
 	if p.cxx && p.is("alignas") && p.isAt(1, "(") {
 		p.pos += 2
-		if p.isTypeStart(0) {
-			a.aligned = max(a.aligned, p.typeName().alignof())
+		if p.isTypeStart(0) && p.typeArgAhead() {
+			a.alignT = p.alignType()
+			a.aligned = max(a.aligned, a.alignT.alignof())
 		} else {
 			a.aligned = max(a.aligned, p.constInt(p.conditional()))
 		}
@@ -1170,6 +1202,10 @@ func (p *parser) recordSpec(union bool, kw token) *ctype {
 		}
 	}
 	r.fields = fields
+	if a.alignT != nil && len(fields) == 1 && !r.union {
+		// struct alignas(T) { char data[sizeof(T)]; }: where a T is kept.
+		fields[0].t = storeOf(fields[0].t, a.alignT)
+	}
 	if a.packed {
 		r.packed = 1
 	}
@@ -1709,6 +1745,9 @@ func (p *parser) suffixes(t *ctype, a *attrs) *ctype {
 			} else {
 				if !e.ty().isInteger() {
 					p.errorf("size of array has non-integer type")
+				}
+				if p.cxx && p.fn == nil && p.pattern == 0 {
+					p.errorf("the size of an array is not a constant")
 				}
 				vla = e
 			}

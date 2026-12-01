@@ -497,14 +497,14 @@ template <class I> I prev(I i, typename iterator_traits<I>::difference_type n = 
 	advance(i, -n);
 	return i;
 }
-template <class C> auto begin(C &c) -> decltype(c.begin()) { return c.begin(); }
-template <class C> auto begin(const C &c) -> decltype(c.begin()) { return c.begin(); }
-template <class C> auto end(C &c) -> decltype(c.end()) { return c.end(); }
-template <class C> auto end(const C &c) -> decltype(c.end()) { return c.end(); }
+template <class C> constexpr auto begin(C &c) -> decltype(c.begin()) { return c.begin(); }
+template <class C> constexpr auto begin(const C &c) -> decltype(c.begin()) { return c.begin(); }
+template <class C> constexpr auto end(C &c) -> decltype(c.end()) { return c.end(); }
+template <class C> constexpr auto end(const C &c) -> decltype(c.end()) { return c.end(); }
 template <class T, size_t N> T *begin(T (&a)[N]) { return a; }
 template <class T, size_t N> T *end(T (&a)[N]) { return a + N; }
-template <class C> auto size(const C &c) -> decltype(c.size()) { return c.size(); }
-template <class T, size_t N> size_t size(const T (&)[N]) { return N; }
+template <class C> constexpr auto size(const C &c) -> decltype(c.size()) { return c.size(); }
+template <class T, size_t N> constexpr size_t size(const T (&)[N]) { return N; }
 }
 #endif
 `

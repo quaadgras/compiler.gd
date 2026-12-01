@@ -595,6 +595,9 @@ func (g *gen) mirror(t *ctype) string {
 		}
 		return "*" + g.mirror(e)
 	case kArray:
+		if t.store != nil {
+			return fmt.Sprintf("[%d]%s", t.n/t.store.sizeof(), g.mirror(t.store))
+		}
 		return fmt.Sprintf("[%d]%s", max(t.n, 0), g.mirror(t.elem))
 	case kStruct:
 		if n, ok := g.goType(t); ok {
@@ -639,7 +642,7 @@ func (g *gen) record(t *ctype) string {
 	defer func() { r.bytes = bytes }()
 	var fields []string
 	for i, f := range r.fields {
-		if f.packed || f.bits < 0 && f.t.align > f.t.unqual().alignofNatural() {
+		if f.packed || f.bits < 0 && f.t.align > f.t.unqual().alignofNatural() && (f.t.store == nil || f.t.align > max(f.t.store.alignof(), 8)) {
 			bytes = true
 		}
 		if i == len(r.fields)-1 && f.t.sizeof() == 0 {
@@ -672,6 +675,9 @@ func (g *gen) record(t *ctype) string {
 	if !bytes || unnamedMember(t) {
 		for _, f := range r.fields {
 			fmt.Fprintf(&key, "%s:%d:%s;", f.name, f.off, typeKey(f.t))
+			if f.t.store != nil {
+				fmt.Fprintf(&key, "of %s;", typeKey(f.t.store))
+			}
 		}
 	}
 	if n, ok := g.mirrors[key.String()]; ok {
@@ -1018,6 +1024,9 @@ func naturalLayout(r *record) bool {
 		if f.t.kind == kStruct {
 			a = min(f.t.rec.align, 8)
 		}
+		if f.t.store != nil {
+			a = min(f.t.store.alignof(), 8)
+		}
 		if goAlign16(f.t) {
 			a = 16
 		}
@@ -1065,6 +1074,9 @@ func paddedLayout(t *ctype) bool {
 			continue
 		}
 		a := min(f.t.unqual().alignofNatural(), 8)
+		if f.t.store != nil {
+			a = min(f.t.store.alignof(), 8)
+		}
 		over = over || f.t.alignof() > 8
 		if f.off < off || f.off%a != 0 || f.t.kind == kArray && f.t.n < 0 {
 			return false

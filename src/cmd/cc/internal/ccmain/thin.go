@@ -343,7 +343,12 @@ func (g *gen) held(n string, t *ctype) string {
 // overAligned reports whether the object s is aligned more than Go
 // aligns a variable, as the program asked: it is allocated
 // (c23.MallocAligned), and its Go variable is the pointer to it.
+// (One of a class with pointers is not: its Go variable, which says where
+// they are, is worth more than its address.)
 func overAligned(s *symbol) bool {
+	if s.t.kind == kStruct && s.t.rec.complete && !s.t.rec.union && hasPointers(s.t) {
+		return false
+	}
 	return s.kind == symVar && s.t.align > 8 || s.t.alignof() > 16 || storageArray(s)
 }
 
@@ -360,6 +365,15 @@ func overAligned(s *symbol) bool {
 // it, as an over-aligned object's is.
 func storageArray(s *symbol) bool {
 	t := s.t
+	if t.kind == kStruct && t.rec.complete && !t.rec.union && len(t.rec.fields) == 1 && t.rec.align >= target.ptrSize {
+		// A struct with such an array as its only member is one too.
+		f := t.rec.fields[0]
+		if f.bits < 0 && f.t.kind == kArray && f.t.store == nil && f.t.alignofNatural() < target.ptrSize {
+			c := *f.t
+			c.align = t.rec.align
+			t = &c
+		}
+	}
 	if s.kind != symVar || t.kind != kArray || t.isVLA() || t.align < target.ptrSize {
 		return false
 	}
@@ -579,7 +593,7 @@ func (g *gen) retype(p, from, to string) string {
 // pt.
 func (g *gen) tdecay(l lval, pt *ctype) string {
 	want := g.gt(pt)
-	if l.t.kind == kArray && l.t.n > 0 && !l.t.isVLA() && want == "*"+g.mirror(l.t.elem) {
+	if l.t.kind == kArray && l.t.n > 0 && l.t.store == nil && !l.t.isVLA() && want == "*"+g.mirror(l.t.elem) {
 		if strings.HasPrefix(l.x, "(*") && strings.HasSuffix(l.x, ")") && balanced(l.x[2:len(l.x)-1]) {
 			return "&" + l.x[2:len(l.x)-1] + "[0]" // &p[0] is &(*p)[0]
 		}
@@ -1541,6 +1555,9 @@ func (g *gen) initLit(t *ctype, in *initializer) (string, bool) {
 		// Down to the member or element at the item's offset.
 		n, off := root, it.off
 		for !(off == 0 && g.mirror(n.t) == g.mirror(it.t)) {
+			if n.t.store != nil {
+				return "", false
+			}
 			var i int64
 			var kt *ctype
 			switch {

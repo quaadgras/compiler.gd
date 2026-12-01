@@ -491,6 +491,11 @@ func (p *parser) classMember(ct *ctype, fields *[]*field) {
 				c := *f.t
 				c.align = max(c.align, al)
 				f.t = &c
+				of := fa.alignT
+				if of == nil {
+					of = s.attrs.alignT
+				}
+				f.t = storeOf(f.t, of)
 			}
 			f.packed = fa.packed || s.attrs.packed
 			f.mutable = s.mutable
@@ -781,6 +786,9 @@ func (p *parser) completeClass(t *ctype) {
 	}
 	userDtor := sc.vars["~"+r.tag]
 	userDefault, defaultedDefault, userCopy, userAssign := false, false, false, false
+	// A move that the class defines, and a copy that it declares with it:
+	// without that it has no copy.
+	userMove, moveAssign, declCopy, declAssign := false, false, false, false
 	isSelf := func(pt *ctype) bool {
 		if pt.isRef() {
 			pt = pt.elem
@@ -807,18 +815,32 @@ func (p *parser) completeClass(t *ctype) {
 				userDefault = true
 			}
 		}
-		if len(ps) == 1 && isSelf(ps[0]) && !o.implicit {
-			userCopy = true
+		if len(ps) == 1 && isSelf(ps[0]) {
+			switch {
+			case ps[0].ref == 2:
+				userMove = userMove || !o.implicit
+			case o.implicit:
+				declCopy = true
+			default:
+				userCopy = true
+			}
 		}
 	}
 	for o := sc.vars["operator="]; o != nil; o = o.next {
-		if ps := o.t.fn.params; o.tmpl == nil && len(ps) == 2 && isSelf(ps[1]) && !o.implicit {
-			userAssign = true
+		if ps := o.t.fn.params; o.tmpl == nil && len(ps) == 2 && isSelf(ps[1]) {
+			switch {
+			case ps[1].ref == 2:
+				moveAssign = moveAssign || !o.implicit
+			case o.implicit:
+				declAssign = true
+			default:
+				userAssign = true
+			}
 		}
 	}
 	ci.nontrivCtor = ci.nontrivCtor || userDefault || len(ci.nsdmi) > 0 || ci.poly
 	ci.nontrivDtor = userDtor != nil && !userDtor.implicit
-	ci.nontrivCopy = userCopy || userAssign || ci.poly
+	ci.nontrivCopy = userCopy || userAssign || userMove || moveAssign || ci.poly
 	if !r.union {
 		for _, f := range r.fields {
 			ci.nontrivCtor = ci.nontrivCtor || needsCtor(f.t)
@@ -889,11 +911,11 @@ func (p *parser) completeClass(t *ctype) {
 		sym := implicit(r.tag, &funcType{ret: tVoid, proto: true, ctor: true}, !ci.nontrivCtor)
 		later(sym, func() { p.implicitCtor(sym, t) })
 	}
-	if !userCopy {
+	if !userCopy && (declCopy || !userMove) {
 		sym := implicit(r.tag, &funcType{ret: tVoid, proto: true, ctor: true, params: []*ctype{cref}, names: []string{"o"}}, !ci.nontrivCopy)
 		later(sym, func() { p.implicitCopy(sym, t, false, false) })
 	}
-	if !userAssign {
+	if !userAssign && (declAssign || !moveAssign) {
 		sym := implicit("operator=", &funcType{ret: refTo(self, 1), proto: true, params: []*ctype{cref}, names: []string{"o"}}, !ci.nontrivCopy)
 		later(sym, func() { p.implicitCopy(sym, t, true, false) })
 	}
@@ -902,7 +924,7 @@ func (p *parser) completeClass(t *ctype) {
 	// member or base that moves otherwise than it is copied (a
 	// std::unique_lock, whose copies are deleted): for any other class
 	// the copy does what the move would.
-	if !userCopy && !userAssign && (userDtor == nil || userDtor.implicit) && !r.union {
+	if !userCopy && !userAssign && !userMove && !moveAssign && (userDtor == nil || userDtor.implicit) && !r.union {
 		moves := false
 		for _, f := range r.fields {
 			moves = moves || hasMove(f.t)
@@ -1511,6 +1533,29 @@ func (p *parser) fieldRef(sym *symbol, in *scope, at pos) expr {
 	return p.memberOf(obj, sym.src, at)
 }
 
+// hasEffects reports whether naming the lvalue e assigns or calls anything.
+func hasEffects(e expr) bool {
+	switch e := e.(type) {
+	case *intConst, *floatConst, *strLit, *varRef:
+		return false
+	case *deref:
+		return hasEffects(e.x)
+	case *member:
+		return hasEffects(e.x)
+	case *cast:
+		return hasEffects(e.x)
+	case *decay:
+		return hasEffects(e.x)
+	case *addrOf:
+		return hasEffects(e.x)
+	case *unary:
+		return hasEffects(e.x)
+	case *binary:
+		return hasEffects(e.x) || hasEffects(e.y)
+	}
+	return true
+}
+
 // cxxMember parses a member access in C++, after its "." or "->".
 func (p *parser) cxxMember(x expr, arrow bool, at pos) expr {
 	if pr, ok := x.(*classPR); ok {
@@ -1569,6 +1614,11 @@ func (p *parser) cxxMember(x expr, arrow bool, at pos) expr {
 		}
 		if d := p.destroy(x, at); d != nil {
 			return &stmtExpr{node{tVoid, at}, &block{list: []stmt{d}}, nil}
+		}
+		if hasEffects(x) {
+			// Nothing is destroyed, but which object is said:
+			// elems[--n].~T().
+			return &cast{node{tVoid, at}, p.addressOf(x, at)}
 		}
 		return p.nothing(at)
 	}

@@ -159,7 +159,7 @@ func isAggregate(t *ctype) bool {
 		return false
 	}
 	ci := classOf(t)
-	return ci == nil || !ci.userCtor || ci.noProvided && !ci.poly && len(ci.bases) == 0
+	return ci == nil || !ci.poly && (!ci.userCtor || ci.noProvided && len(ci.bases) == 0)
 }
 
 // elide groups the initializers args of the aggregate t, one for each of
@@ -239,7 +239,7 @@ func (p *parser) listInit(dst expr, t *ctype, l *initList, at pos) expr {
 		if len(l.args) == 1 && l.args[0].ty().kind == kStruct && (sameType(l.args[0].ty().unqual(), t) || isBaseOf(t, l.args[0].ty())) {
 			return p.constructAt(dst, t, l.args, at, mImplicit)
 		}
-		if ci != nil && ci.userCtor && !(ci.noProvided && len(l.args) > 0 && !ci.poly && len(ci.bases) == 0) {
+		if ci != nil && (ci.poly || ci.userCtor && !(ci.noProvided && len(l.args) > 0 && len(ci.bases) == 0)) {
 			if s, et := p.listCtor(t, l); s != nil {
 				il := s.t.fn.params[1]
 				if il.isRef() {

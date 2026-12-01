@@ -74,6 +74,8 @@ type ctype struct {
 	fn   *funcType // kFunc
 	enum *enumType // an integer kind that is an enumeration
 
+	store *ctype // an array of bytes that objects of this type are kept in (storeOf)
+
 	align int64 // _Alignas or aligned, if more than the type's own
 
 	// C++ (cxx.go).
