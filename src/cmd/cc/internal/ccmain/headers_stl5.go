@@ -686,19 +686,18 @@ template <class F, class... A> __bind<decay_t<F>, decay_t<A>...> bind(F &&f, A &
 		}
 		fmt.Fprintf(&b5, `template <class I%[1]s> void push_heap(I first, I last%[2]s) {
 	auto i = last - first - 1;
-	auto v = static_cast<decltype(*first) &&>(*(first + i));
-	typename iterator_traits<I>::value_type x = v;
+	typename iterator_traits<I>::value_type x = std::move(*(first + i));
 	while (i > 0) {
 		auto up = (i - 1) / 2;
 		if (!(%[3]s))
 			break;
-		*(first + i) = *(first + up);
+		*(first + i) = std::move(*(first + up));
 		i = up;
 	}
-	*(first + i) = x;
+	*(first + i) = std::move(x);
 }
 template <class I%[1]s> void __sift_heap(I first, ptrdiff_t i, ptrdiff_t n%[2]s) {
-	typename iterator_traits<I>::value_type x = *(first + i);
+	typename iterator_traits<I>::value_type x = std::move(*(first + i));
 	for (;;) {
 		ptrdiff_t k = 2 * i + 1;
 		if (k >= n)
@@ -707,10 +706,10 @@ template <class I%[1]s> void __sift_heap(I first, ptrdiff_t i, ptrdiff_t n%[2]s)
 			k++;
 		if (!(%[5]s))
 			break;
-		*(first + i) = *(first + k);
+		*(first + i) = std::move(*(first + k));
 		i = k;
 	}
-	*(first + i) = x;
+	*(first + i) = std::move(x);
 }
 template <class I%[1]s> void make_heap(I first, I last%[2]s) {
 	ptrdiff_t n = last - first;
@@ -731,7 +730,7 @@ template <class I%[1]s> void sort_heap(I first, I last%[2]s) {
 `, o.tmpl, o.parm, lt("*(first + up)", "x"), lt("*(first + k)", "*(first + (k + 1))"), lt("x", "*(first + k)"), arg)
 	}
 	var defs []string
-	body := strings.ReplaceAll(b5.String(), "	auto v = static_cast<decltype(*first) &&>(*(first + i));\n	typename iterator_traits<I>::value_type x = v;\n", "	typename iterator_traits<I>::value_type x = *(first + i);\n")
+	body := b5.String()
 	for _, f := range []string{"nth_element"} {
 		if !strings.Contains(al, " "+f+"(") {
 			body += `template <class I> void nth_element(I first, I, I last) { std::sort(first, last); }

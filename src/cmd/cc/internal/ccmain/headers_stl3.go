@@ -66,7 +66,7 @@ template <class In, class N, class Out> Out copy_n(In first, N n, Out out) {
 }
 template <class In, class Out> Out move(In first, In last, Out out) {
 	for (; first != last; ++first, ++out)
-		*out = static_cast<decltype(*first) &&>(*first);
+		*out = std::move(*first);
 	return out;
 }
 template <class It, class N, class T> It fill_n(It first, N n, const T &v) {
@@ -91,7 +91,7 @@ template <class It, class T> It remove(It first, It last, const T &v) {
 	for (; first != last; ++first)
 		if (!(*first == v)) {
 			if (out != first)
-				*out = static_cast<decltype(*first) &&>(*first);
+				*out = std::move(*first);
 			++out;
 		}
 	return out;
@@ -101,7 +101,7 @@ template <class It, class P> It remove_if(It first, It last, P pred) {
 	for (; first != last; ++first)
 		if (!pred(*first)) {
 			if (out != first)
-				*out = static_cast<decltype(*first) &&>(*first);
+				*out = std::move(*first);
 			++out;
 		}
 	return out;
@@ -119,7 +119,7 @@ template <class It> It unique(It first, It last) {
 		if (!(*out == *first)) {
 			++out;
 			if (out != first)
-				*out = static_cast<decltype(*first) &&>(*first);
+				*out = std::move(*first);
 		}
 	return ++out;
 }
@@ -131,7 +131,7 @@ template <class It, class P> It unique(It first, It last, P pred) {
 		if (!pred(*out, *first)) {
 			++out;
 			if (out != first)
-				*out = static_cast<decltype(*first) &&>(*first);
+				*out = std::move(*first);
 		}
 	return ++out;
 }
@@ -215,9 +215,9 @@ template <class It> It rotate(It first, It mid, It last) {
 }
 template <class It1, class It2> It2 swap_ranges(It1 first, It1 last, It2 second) {
 	for (; first != last; ++first, ++second) {
-		auto t = static_cast<decltype(*first) &&>(*first);
-		*first = static_cast<decltype(*second) &&>(*second);
-		*second = static_cast<decltype(t) &&>(t);
+		auto t = std::move(*first);
+		*first = std::move(*second);
+		*second = std::move(t);
 	}
 	return second;
 }
@@ -230,9 +230,9 @@ template <class It, class C> void stable_sort(It first, It last, C less) {
 	if (n <= 8) {
 		for (ptrdiff_t i = 1; i < n; i++)
 			for (ptrdiff_t j = i; j > 0 && less(first[j], first[j - 1]); j--) {
-				auto t = static_cast<decltype(*first) &&>(first[j]);
-				first[j] = static_cast<decltype(*first) &&>(first[j - 1]);
-				first[j - 1] = static_cast<decltype(t) &&>(t);
+				auto t = std::move(first[j]);
+				first[j] = std::move(first[j - 1]);
+				first[j - 1] = std::move(t);
 			}
 		return;
 	}
@@ -244,20 +244,21 @@ template <class It, class C> void stable_sort(It first, It last, C less) {
 	It a = first, b = mid;
 	while (a != mid && b != last) {
 		if (less(*b, *a)) {
-			buf.push_back(static_cast<decltype(*first) &&>(*b));
+			buf.push_back(std::move(*b));
 			++b;
 		} else {
-			buf.push_back(static_cast<decltype(*first) &&>(*a));
+			buf.push_back(std::move(*a));
 			++a;
 		}
 	}
 	for (; a != mid; ++a)
-		buf.push_back(static_cast<decltype(*first) &&>(*a));
+		buf.push_back(std::move(*a));
 	for (; b != last; ++b)
-		buf.push_back(static_cast<decltype(*first) &&>(*b));
+		buf.push_back(std::move(*b));
 	for (ptrdiff_t i = 0; i < n; i++)
-		first[i] = static_cast<decltype(*first) &&>(buf[i]);
+		first[i] = std::move(buf[i]);
 }
+template <class A, class B> void iter_swap(A a, B b) { swap(*a, *b); }
 template <class It> void stable_sort(It first, It last) { stable_sort(first, last, __cc_less<typename iterator_traits<It>::value_type>()); }
 template <class It> struct __cc_not_ptr { typedef void type; };
 template <class T> struct __cc_not_ptr<T *> {};
