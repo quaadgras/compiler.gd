@@ -1110,13 +1110,14 @@ func (s *state) maybeInPlaceAlloc(n *ir.Name) *ssa.Value {
 
 // newVariable is newObject for a variable that is moved to the heap. One
 // of C's is in C's memory, which the shadow is of: the checks of a
-// pointer to it are made in the compiled code. (Not those of C's library
+// pointer to it are made in the compiled code, if it has an array that
+// they are worth something for (hasDataArray). (Not those of C's library
 // that have pointers: it may ask what Go allocated them as. And not one
 // that a program may make of another type by a pointer to the end of an
 // array in it, as C's memory is of the type that it is converted to:
 // keepsType.)
 func (s *state) newVariable(typ *types.Type) *ssa.Value {
-	if !s.gd.CObjects || typ.NotInHeap() || typ.Size() == 0 || !s.cHeaders() {
+	if !s.gd.CObjects || typ.NotInHeap() || typ.Size() == 0 || !s.cHeaders() || !hasDataArray(typ) {
 		return s.newObject(typ)
 	}
 	res := []*types.Type{types.NewPtr(typ)}
@@ -1148,6 +1149,24 @@ func hasC23Pointer(t *types.Type) bool {
 				return true
 			}
 		}
+	}
+	return false
+}
+
+// hasDataArray reports whether t is, or has in it, an array of eight
+// integers or floats or more: what a program loads and stores all of
+// through pointers that are checked. The allocation in C's memory is
+// slower than Go's, and for a small struct that is all there is to it.
+func hasDataArray(t *types.Type) bool {
+	switch {
+	case t.IsStruct():
+		for _, f := range t.Fields() {
+			if hasDataArray(f.Type) {
+				return true
+			}
+		}
+	case t.IsArray():
+		return t.NumElem() >= 8 && !t.Elem().HasPointers() || t.NumElem() > 0 && hasDataArray(t.Elem())
 	}
 	return false
 }

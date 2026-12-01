@@ -1224,8 +1224,9 @@ Other changes that came with this are of all C's:
 - the stubs of the shadow look at one word more for what is not aligned
   (an unaligned load of 16 bytes was always the runtime's);
 - a variable that moves to the heap is allocated in C's memory, which the
-  shadow is of (ssagen's `newVariable`; its claims are its type's
-  `cPlan`). Not if it has a union or an `intptr_t` in it, nor if a pointer
+  shadow is of, if it has an array of eight integers or floats or more
+  (ssagen's `newVariable`, `hasDataArray`; its claims are its type's
+  `cPlan`): a small one costs more to allocate there than it saves. Not if it has a union or an `intptr_t` in it, nor if a pointer
   to the end of an array in it, converted to the array's elements, would
   claim what is after the array for something else (`keepsType`): such a
   variable is an object of Go's type still, which no conversion changes
