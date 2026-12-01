@@ -6,6 +6,7 @@ package ccmain
 
 import (
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -59,6 +60,8 @@ type template struct {
 	outer   map[string][]*template // its member templates defined outside it, by name
 
 	insts map[string]*tinst
+
+	fspecs map[string]*template // a function template's explicit specializations, by their arguments
 
 	// A specialization.
 	primary *template
@@ -811,6 +814,9 @@ func (p *parser) templateDecl() {
 			p.explicitSpec = spec
 			return
 		}
+		if in != nil && len(params) == 0 && isFunc && p.funcSpec(tm, in) {
+			return
+		}
 		if in != nil {
 			key := name
 			if in.kind == skClass && name == in.rec.tag {
@@ -851,7 +857,13 @@ func (p *parser) templateDecl() {
 	}
 	tm.kind = 'f'
 	sc := p.sc
+	if len(params) == 0 && !friend && p.funcSpec(tm, sc) {
+		return
+	}
 	if friend {
+		if !tm.hasBody {
+			return // the namespace's own declaration says what it is
+		}
 		sc = p.nsScope()
 	}
 	key := name
@@ -883,6 +895,153 @@ func (p *parser) templateDecl() {
 		}
 	}
 	sc.addFunc(key, head, last, sym)
+}
+
+// funcSpec declares tm, template <> T f<args>(params), an explicit
+// specialization of a function template of the scope in: what the template
+// is for these arguments. It reports false if it is of none.
+func (p *parser) funcSpec(tm *template, in *scope) bool {
+	head := in.vars[tm.name]
+	if head == nil || head.kind != symFunc {
+		return false
+	}
+	// Its type and the arguments that it gives.
+	var given []targ
+	var ft *funcType
+	if !p.try(func() {
+		p.replay(tm.nameAt+1, tm.sc, func() {
+			if p.toks[tm.nameAt].text != "operator" && p.is("<") {
+				given = p.templateArgs()
+			}
+		})
+		p.replay(tm.start, p.bindParams(tm, nil), func() {
+			saveAt := p.specAt
+			p.specAt = tm.nameAt
+			defer func() { p.specAt = saveAt }()
+			p.cls = p.enclosingClass(in)
+			s := p.declSpecs()
+			base := tVoid
+			if !s.noType {
+				base = p.baseOr(s)
+			}
+			_, t, _ := p.declarator(base)
+			if t.kind == kFunc {
+				ft = t.fn
+			}
+		})
+	}) || ft == nil {
+		return false
+	}
+	for _, o := range funcSet(head) {
+		prim := o.tmpl
+		if prim == nil || prim.kind != 'f' || len(prim.params) == 0 {
+			continue
+		}
+		pat := p.funcPattern(prim)
+		if pat == nil || len(given) > len(prim.params) && !prim.params[len(prim.params)-1].pack {
+			continue
+		}
+		args := p.specArgs(prim, pat, ft, given)
+		if args == nil {
+			continue
+		}
+		key := argsKey(args)
+		if prim.fspecs == nil {
+			prim.fspecs = map[string]*template{}
+		}
+		old := prim.fspecs[key]
+		if old == nil || tm.hasBody {
+			prim.fspecs[key] = tm
+		}
+		var was *symbol
+		if it := prim.insts[key]; it != nil {
+			was = it.sym
+			if old != nil && !tm.hasBody {
+				return true // declared again
+			}
+			delete(prim.insts, key)
+		}
+		sym := p.instFunc(prim, args, tm.at)
+		if sym == nil {
+			p.errorAt(tm.at, "%q matches no function template", tm.name)
+		}
+		if was != nil && was != sym {
+			// Declared, and maybe used, before: the same function.
+			if was.late == nil && !was.defined {
+				was.late, was.t, was.comdat, was.inst = sym.late, sym.t, sym.comdat, nil
+				if was.late != nil {
+					was.late.sym = was
+				}
+			}
+			was.queued = false
+			prim.insts[key].sym = was
+			p.u.syms = slices.DeleteFunc(p.u.syms, func(s *symbol) bool { return s == sym })
+			if p.u.scope[sym.name] == sym {
+				p.u.scope[sym.name] = was
+			}
+			sym = was
+		}
+		if tm.hasBody && (!sym.comdat || sym.used) {
+			// (This file's to define, whether it uses it or not.)
+			sym.used = true
+			p.use(sym)
+		}
+		return true
+	}
+	return false
+}
+
+// specArgs is the arguments of the function template prim, whose type is
+// the pattern pat, that make it the type ft, the first of them given: nil
+// if none do.
+func (p *parser) specArgs(prim *template, pat, ft *funcType, given []targ) []targ {
+	pps, fps := pat.params, ft.params
+	if pat.recv != nil {
+		pps = pps[1:]
+	}
+	if ft.recv != nil {
+		fps = fps[1:]
+	}
+	bound, set := make([]targ, len(prim.params)), make([]bool, len(prim.params))
+	for i, a := range given {
+		if prim.params[i].pack {
+			bound[i], set[i] = targ{isPack: true, pack: append([]targ(nil), given[i:]...)}, true
+			break
+		}
+		bound[i], set[i] = a, true
+	}
+	if !hasPackParam(pat) {
+		if len(pps) != len(fps) {
+			return nil
+		}
+		for i := range pps {
+			if !p.unify(pps[i], fps[i], bound, set) {
+				return nil
+			}
+		}
+	}
+	if pat.ret != nil && !p.unify(pat.ret, ft.ret, bound, set) {
+		return nil
+	}
+	for i, tp := range prim.params {
+		if set[i] {
+			continue
+		}
+		if tp.pack {
+			bound[i] = targ{isPack: true}
+			continue
+		}
+		if tp.dflt == 0 {
+			return nil
+		}
+		var full []targ
+		if !p.try(func() { full = p.fullArgs(prim, bound[:i], prim.at) }) {
+			return nil
+		}
+		bound = full
+		break
+	}
+	return bound
 }
 
 // sameDeclTokens reports whether two function templates' declarations
@@ -934,9 +1093,9 @@ type replayState struct {
 // replay parses from the token start in the scope sc, outside any
 // function, with f; then the parser is where it was.
 func (p *parser) replay(start int, sc *scope, f func()) {
-	saveGT, saveUn := p.gtHalf, p.unevaluated
-	defer func() { p.gtHalf, p.unevaluated = saveGT, saveUn }()
-	p.unevaluated = 0
+	saveGT, saveUn, saveExt := p.gtHalf, p.unevaluated, p.externSpec
+	defer func() { p.gtHalf, p.unevaluated, p.externSpec = saveGT, saveUn, saveExt }()
+	p.unevaluated, p.externSpec = 0, false
 	st := replayState{p.pos, p.saveFunc(), p.cls, p.declIn, p.declTo, p.noGT, p.exprType, p.externC, p.pattern, p.explicitT, p.tmplSuffix, p.instTag, p.packOn, p.packI}
 	defer func() {
 		p.pos = st.pos
@@ -1969,8 +2128,18 @@ func (p *parser) instFunc(tm *template, args []targ, at pos) *symbol {
 	in := &tinst{tmpl: tm, args: args, busy: true}
 	tm.insts[key] = in
 	sc := p.bindParams(tm, args)
+	start := tm.start
+	spec := tm.fspecs[key]
+	if spec != nil {
+		start = spec.start
+	}
 	ok := p.try(func() {
-		p.replay(tm.start, sc, func() {
+		p.replay(start, sc, func() {
+			if spec != nil {
+				saveAt := p.specAt
+				p.specAt = spec.nameAt
+				defer func() { p.specAt = saveAt }()
+			}
 			ct := p.enclosingClass(tm.sc)
 			p.cls = ct
 			p.tmplSuffix = "I" + key + "E"
@@ -2013,6 +2182,12 @@ func (p *parser) instFunc(tm *template, args []targ, at pos) *symbol {
 			sym.comdat = true
 			sym.explicit = s.explicit
 			sym.inst = in
+			if spec != nil {
+				// An explicit specialization is a function as any other,
+				// defined in the one unit that has its definition unless
+				// it is inline.
+				sym.comdat, sym.inst = s.inline || s.constx, nil
+			}
 			if s.constx {
 				// (Its call with constants may be a constant, as a
 				// function's that is no template: consteval.go.)
@@ -2079,7 +2254,9 @@ func (p *parser) use(sym *symbol) {
 			by = p.fn.sym.name
 		}
 		println("use:", sym.name, "by", by)
-		if os.Getenv("CCUSE") != "" && strings.Contains(sym.name, os.Getenv("CCUSE")) { panic("use") }
+		if os.Getenv("CCUSE") != "" && strings.Contains(sym.name, os.Getenv("CCUSE")) {
+			panic("use")
+		}
 	}
 	sym.queued = true
 	p.pending = append(p.pending, sym)

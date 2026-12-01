@@ -72,6 +72,7 @@ type parser struct {
 	declTo        *scope     // the scope the next function is declared in, if not the current one
 	trying        int        // in try: an error is a substitution failure
 	lazySkip      *record    // the member class being defined now, which was put off
+	specAt        int        // the token of the name that an explicit specialization of a function template declares, which has arguments
 	varSpec       bool       // declaring a variable template's specialization: its name has arguments
 	userConv      int        // ranking a user-defined conversion's own argument
 	pattern       int        // parsing a template's pattern: its parameters are placeholders
@@ -2252,6 +2253,9 @@ func (p *parser) declarator2(name string, t *ctype, s specs, a attrs, at pos) *s
 }
 
 func (p *parser) declarator2C(name string, t *ctype, s specs, a attrs, at pos) *symbol {
+	if p.externSpec && p.fn == nil && p.sc.kind == skNamespace && s.storage == sAuto {
+		s.storage = sExtern // extern "C" int x;
+	}
 	t = withMode(t, a.mode)
 	if s.storage == sTypedef {
 		if s.align > 0 || a.aligned > 0 {

@@ -305,6 +305,14 @@ func (g *gen) tindex(e *deref, forAddr bool) (string, bool) {
 		// of: left to the arithmetic, which is checked.
 		return "", false
 	}
+	if m, ok := d.x.(*member); ok && at.n == 1 {
+		if _, isConst := b.y.(*intConst); !isConst && m.x.ty().kind == kStruct && lastMember(m.x.ty().rec, m.f) {
+			// The last member, an array of one, is as many as the
+			// object was allocated for: an array of unknown length,
+			// before C had those.
+			return "", false
+		}
+	}
 	a := g.tlv(d.x, false).x
 	if c, ok := b.y.(*intConst); ok {
 		if c.v < 0 || c.v >= at.n {
@@ -313,6 +321,17 @@ func (g *gen) tindex(e *deref, forAddr bool) (string, bool) {
 		return fmt.Sprintf("%s[%d]", a, c.v), true
 	}
 	return fmt.Sprintf("%s[%s]", a, g.rv(b.y)), true
+}
+
+// lastMember reports whether f is the last member of r.
+func lastMember(r *record, f *field) bool {
+	for i := len(r.fields) - 1; i >= 0; i-- {
+		if r.fields[i].bits >= 0 {
+			return false
+		}
+		return r.fields[i] == f
+	}
+	return false
 }
 
 // tglobal is the Go variable of the object with linkage s.

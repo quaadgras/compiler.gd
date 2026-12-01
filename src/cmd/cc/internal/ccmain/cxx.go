@@ -1099,6 +1099,14 @@ func (p *parser) declaratorID() (name string, in *scope) {
 		in, j = p.nested(0)
 		p.pos += j
 	}
+	spec := p.specAt > 0 && p.pos == p.specAt
+	if spec {
+		defer func() {
+			if p.is("<") {
+				p.skipAngles()
+			}
+		}()
+	}
 	switch {
 	case p.is("~") && p.peekAt(1).kind == tkIdent:
 		p.next()
