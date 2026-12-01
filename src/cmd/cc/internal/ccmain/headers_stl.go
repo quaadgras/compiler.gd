@@ -172,7 +172,7 @@ public:
 		for (const T *p = l.begin(), *e = l.end(); p != e; ++p)
 			new ((void *)this->__more()) T(*p);
 	}
-	template <class I, class = enable_if_t<!is_integral_v<I>>>
+	template <class I, class = __iterator_t<I>>
 	vector(I first, I last) {
 		for (; first != last; ++first)
 			new ((void *)this->__more()) T(*first);
@@ -204,7 +204,7 @@ public:
 		for (size_t i = 0; i < n; i++)
 			new ((void *)this->__more()) T(v);
 	}
-	template <class I, class = enable_if_t<!is_integral_v<I>>>
+	template <class I, class = __iterator_t<I>>
 	void assign(I first, I last) {
 		clear();
 		for (; first != last; ++first)
@@ -308,7 +308,7 @@ public:
 			new ((void *)(g + j)) T(c);
 		return g;
 	}
-	template <class I, class = enable_if_t<!is_integral_v<I>>>
+	template <class I, class = __iterator_t<I>>
 	T *insert(const T *pos, I first, I last) {
 		size_t i = pos - begin(), n = 0;
 		for (I it = first; it != last; ++it)

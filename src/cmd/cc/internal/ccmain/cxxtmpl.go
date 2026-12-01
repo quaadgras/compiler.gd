@@ -799,9 +799,18 @@ func (p *parser) templateDecl() {
 		}
 		// A member template of a class: its definition is the template.
 		p.rewind(save + qual)
-		in, n := p.nested(0)
+		in, _ := p.nested(0)
 		p.pos = end
-		_ = n
+		if in != nil && len(params) == 0 && isFunc && tm.hasBody && in.kind == skClass && in.rec.inst != nil {
+			// template <> bool MeshGL::Merge() {...}, where the name is
+			// one for an instance: the instance's member, which this
+			// file defines, whether it uses it or not.
+			spec := p.explicitSpec
+			p.explicitSpec = true
+			p.replay(tm.start, p.sc, func() { p.topLevel() })
+			p.explicitSpec = spec
+			return
+		}
 		if in != nil {
 			key := name
 			if in.kind == skClass && name == in.rec.tag {

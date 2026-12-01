@@ -529,7 +529,7 @@ public:
 		for (const K *p = l.begin(); p != l.end(); ++p)
 			insert(*p);
 	}
-	template <class I> unordered_set(I first, I last) {
+	template <class I, class = __iterator_t<I>> unordered_set(I first, I last) {
 		for (; first != last; ++first)
 			insert(*first);
 	}
@@ -708,7 +708,7 @@ public:
 		for (const K *p = l.begin(); p != l.end(); ++p)
 			insert(*p);
 	}
-	template <class I> __set(I first, I last) {
+	template <class I, class = __iterator_t<I>> __set(I first, I last) {
 		for (; first != last; ++first)
 			insert(*first);
 	}

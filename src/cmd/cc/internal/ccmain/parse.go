@@ -31,14 +31,15 @@ type scope struct {
 }
 
 type parser struct {
-	nbind       int // structured bindings so far
-	unevaluated int // within the operand of a sizeof, or the like
-	file        string
-	toks        []token
-	pos         int
-	sc          *scope
-	u           *unit
-	fn          *funcDecl
+	nbind        int  // structured bindings so far
+	explicitSpec bool // an explicit specialization of a member is being defined
+	unevaluated  int  // within the operand of a sizeof, or the like
+	file         string
+	toks         []token
+	pos          int
+	sc           *scope
+	u            *unit
+	fn           *funcDecl
 
 	breakOK     int // depth of loops and switches
 	continueOK  int
@@ -2522,6 +2523,10 @@ func (p *parser) funcDef(name string, t *ctype, s specs, a attrs, at pos) {
 	sym := p.declareFunc(name, t, s, at)
 	if sym.defined {
 		p.errorAt(at, "redefinition of %q", name)
+	}
+	if p.explicitSpec && !s.inline && !s.constx {
+		sym.comdat = false // not a template's: defined here alone
+		p.explicitSpec = false
 	}
 	if s.constx && p.cxx {
 		sym.constFn = true

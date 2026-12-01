@@ -1565,7 +1565,7 @@ template <class C, class Tr> bool operator!=(basic_string_view<C, Tr> a, const C
 template <class C, class Tr> bool operator==(const C *a, basic_string_view<C, Tr> b) { return b == a; }
 ` + st[i:]
 
-	editHeader("list", "	void push_back(const T &v) { emplace(end(), v); }\n", `	template <class I, class = enable_if_t<!is_integral_v<I>>> iterator insert(const_iterator pos, I first, I last) {
+	editHeader("list", "	void push_back(const T &v) { emplace(end(), v); }\n", `	template <class I, class = __iterator_t<I>> iterator insert(const_iterator pos, I first, I last) {
 		iterator r = iterator(pos.__p, this);
 		for (bool one = false; first != last; ++first) {
 			iterator i = emplace(pos, *first);
@@ -1682,7 +1682,7 @@ template <class F, class... A> struct is_invocable : __is_invocable<void, F, A..
 template <class F, class... A> inline constexpr bool is_invocable_v = is_invocable<F, A...>::value;
 ` + ty[i:]
 
-	editHeader("string", "	template <class S, class = enable_if_t<is_convertible_v<const S &, basic_string_view<C, Tr>> && !is_convertible_v<const S &, const C *>>> basic_string &operator=(const S &o) {", `	template <class I, class = enable_if_t<!is_integral_v<I>>> basic_string &assign(I first, I last) {
+	editHeader("string", "	template <class S, class = enable_if_t<is_convertible_v<const S &, basic_string_view<C, Tr>> && !is_convertible_v<const S &, const C *>>> basic_string &operator=(const S &o) {", `	template <class I, class = __iterator_t<I>> basic_string &assign(I first, I last) {
 		basic_string t(first, last);
 		__go_SliceSwap(&__s, &t.__s);
 		return *this;

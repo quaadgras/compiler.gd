@@ -86,7 +86,7 @@ public:
 	basic_string(const C *s, size_t n) { __add(s, n); }
 	basic_string(size_t n, C c) { append(n, c); }
 	basic_string(initializer_list<C> l) { __add(l.begin(), l.size()); }
-	template <class I, class = enable_if_t<!is_integral_v<I>>>
+	template <class I, class = __iterator_t<I>>
 	basic_string(I first, I last) {
 		for (; first != last; ++first)
 			push_back(*first);
@@ -207,7 +207,7 @@ public:
 			__add(&c, 1);
 		return *this;
 	}
-	template <class I, class = enable_if_t<!is_integral_v<I>>>
+	template <class I, class = __iterator_t<I>>
 	basic_string &append(I first, I last) {
 		for (; first != last; ++first)
 			push_back(*first);
