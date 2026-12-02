@@ -508,6 +508,12 @@ func shortStruct(t *ctype) bool {
 	if t == nil || t.kind != kStruct || t.rec == nil || t.rec.union || len(t.rec.fields) == 0 {
 		return false
 	}
+	if t.rec.cls != nil && t.rec.cls.userCtor {
+		// A class that is constructed is allocated whole (Jolt's
+		// StaticArray of 32 manifolds, 70 KB, whose begin and end
+		// were runtime calls).
+		return false
+	}
 	f := t.rec.fields[len(t.rec.fields)-1]
 	return f.t.kind == kArray && f.bits < 0 && f.t.n > 0 && f.t.sizeof() >= shortMin
 }
@@ -742,6 +748,47 @@ func (g *gen) tconv(x string, from, to *ctype) string {
 	return convertCode(x, from, to)
 }
 
+// firstMember is p, a pointer to a struct or an array that is not null
+// (an address), converted to to, a pointer to what the struct's first
+// member is, or the array's first element, or theirs: the address of
+// that member (C 6.7.2.1: a pointer to a struct, converted, points to
+// its first member). It is reached as a member, where the conversion
+// was a check of the runtime's, which for a type of more than a few
+// words is a call (StaticArray's begin, a reinterpret_cast of its
+// storage).
+func (g *gen) firstMember(p expr, to *ctype) (expr, bool) {
+	from := p.ty()
+	if !from.isPtr() || from.isRef() || !to.isPtr() || to.isRef() || from.elem.kind == kVoid || to.elem.kind == kVoid || to.elem.kind == kFunc {
+		return nil, false
+	}
+	switch p.(type) {
+	case *addrOf, *decay:
+	default:
+		return nil, false
+	}
+	want := g.mirror(to.elem.unqual())
+	var cur expr = &deref{node{from.elem, p.at()}, p}
+	for steps := 0; ; steps++ {
+		t := cur.ty()
+		if steps > 0 && g.mirror(t.unqual()) == want {
+			return &cast{node{to, p.at()}, &addrOf{node{ptrTo(t), p.at()}, cur}}, true
+		}
+		switch {
+		case t.kind == kStruct && t.rec != nil && t.rec.complete && !t.rec.union && !t.rec.bytes && !t.rec.uptr && len(t.rec.fields) > 0:
+			f := t.rec.fields[0]
+			if f.off != 0 || f.bits >= 0 || f.t.sizeof() == 0 {
+				return nil, false
+			}
+			cur = &member{node{f.t.qualified(t.q), p.at()}, cur, f}
+		case t.kind == kArray && t.n > 0 && t.store == nil && !t.isVLA():
+			ep := ptrTo(t.elem)
+			cur = &deref{node{t.elem, p.at()}, &decay{node{ep, p.at()}, cur}}
+		default:
+			return nil, false
+		}
+	}
+}
+
 func (g *gen) tcast(e *cast) string {
 	to, from := e.t, e.x.ty()
 	if to.kind == kVoid {
@@ -756,6 +803,9 @@ func (g *gen) tcast(e *cast) string {
 		}
 		if code, ok := g.unionCast(e.x, to); ok {
 			return code
+		}
+		if x, ok := g.firstMember(e.x, to); ok {
+			return g.rv(x)
 		}
 		if softCast(e.x, to) {
 			return fmt.Sprintf("c23.ConvSoft[%s](unsafe.Pointer(%s))", g.mirror(to.elem), g.rv(e.x))
