@@ -2082,9 +2082,43 @@ func (p *parser) setVptr(t *ctype, at pos) []stmt {
 // with no effects) holds, as a pointer to a function of type ft.
 func (p *parser) virtualFn(this expr, slot int, ft *ctype, at pos) expr {
 	vpt := ptrTo(fnPtrType)
-	vptr := &deref{node{vpt, at}, &cast{node{ptrTo(vpt), at}, this}}
+	var vptr expr = &deref{node{vpt, at}, &cast{node{ptrTo(vpt), at}, this}}
+	if v, ok := vptrMember(this, at); ok {
+		vptr = v
+	}
 	entry := &deref{node{fnPtrType, at}, &binary{node{vpt, at}, "+", vptr, p.intc(int64(slot), tLong, at)}}
 	return &cast{node{ptrTo(ft), at}, entry}
+}
+
+// vptrMember is the pointer to the table of virtual functions of the
+// object this points to, as the member that it is, if the object's class
+// has it at its beginning, or a base there that does: a load of a member,
+// where a conversion of this to a pointer to the table's pointer was one
+// that the runtime checked at each virtual call.
+func vptrMember(this expr, at pos) (expr, bool) {
+	pt := this.ty()
+	if !pt.isPtr() || pt.elem.kind != kStruct || pt.elem.rec == nil {
+		return nil, false
+	}
+	var e expr = &deref{node{pt.elem, at}, this}
+	for {
+		r := e.ty().rec
+		if r == nil || !r.complete || len(r.fields) == 0 {
+			return nil, false
+		}
+		f := r.fields[0]
+		if f.off != 0 || f.bits >= 0 {
+			return nil, false
+		}
+		e = &member{node{f.t.qualified(e.ty().q), at}, e, f}
+		switch {
+		case f.vptr:
+			return e, true
+		case f.base && f.t.kind == kStruct:
+			continue
+		}
+		return nil, false
+	}
 }
 
 // exactObject reports whether obj is an object whose class is known: a
