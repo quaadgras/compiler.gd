@@ -343,7 +343,16 @@ func (s *mspan) cInitObject(x, size uintptr) {
 	} else {
 		*(*uint16)(add(s.cSizesOf(), s.objIndex(x)*2)) = uint16(size)
 	}
-	cObjectBytes(b, (x-s.base())/goarch.PtrSize, s.elemsize/goarch.PtrSize, size, false)
+	w, n := (x-s.base())/goarch.PtrSize, s.elemsize/goarch.PtrSize
+	cObjectBytes(b, w, n, size, false)
+	if ids := s.cIDsOf(); ids != nil {
+		// The ids of what the slot was before: a word that is
+		// claimed for an integer keeps the id that it has, and one
+		// that said a union began there would make every conversion
+		// to a type that begins with an integer there slow
+		// (cConvFast).
+		memclrNoHeapPointers(unsafe.Pointer(ids.word(w)), n*4)
+	}
 }
 
 // What the byte of a word of C's says beside its class.

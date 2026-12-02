@@ -232,6 +232,40 @@ func TestCSpanMetaChurn(t *testing.T) {
 	}
 }
 
+// TestCSpanFreshIDs allocates typed objects, which give their words ids,
+// lets them go, and allocates objects of no type in their slots: no word
+// of those has an id (a word with the id of a union's first word made
+// every conversion to a type beginning with an integer there slow).
+func TestCSpanFreshIDs(t *testing.T) {
+	size := 3*unsafe.Sizeof(cPair{}) + 8
+	var keep []unsafe.Pointer // so that their spans stay, with ids
+	for i := range 2000 {
+		p := runtime.MallocCTyped(size, cPair{})
+		if i%4 == 0 {
+			keep = append(keep, p)
+		}
+	}
+	runtime.GC()
+	runtime.GC()
+	withIDs := 0
+	for range 2000 {
+		p := runtime.MallocC(size)
+		for off := uintptr(0); off < size; off += 8 {
+			id, ok := runtime.CID(unsafe.Add(p, off))
+			if ok && off == 0 {
+				withIDs++
+			}
+			if id != 0 {
+				t.Fatalf("word %d of a new object has the id %d", off/8, id)
+			}
+		}
+	}
+	runtime.KeepAlive(keep)
+	if withIDs == 0 {
+		t.Skip("no new object was in a span with ids")
+	}
+}
+
 // TestCSpanIntegers puts the addresses of objects that are free where
 // pointers may be: the collector finds nothing at them.
 func TestCSpanIntegers(t *testing.T) {

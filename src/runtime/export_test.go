@@ -2322,6 +2322,16 @@ func CClaimType(p unsafe.Pointer) string {
 	return toRType(cTypeOf(atomic.Load(s.cIDsOf().word(w)))).string()
 }
 
+// CID returns the id of the word at p of an object of C's, and whether
+// its span has ids.
+func CID(p unsafe.Pointer) (uint32, bool) {
+	s := cSpanOf(uintptr(p))
+	if s == nil || s.cIDsOf() == nil {
+		return 0, false
+	}
+	return atomic.Load(s.cIDsOf().word((uintptr(p) - s.base()) / goarch.PtrSize)), true
+}
+
 // CClaimCounts returns what the claims of C's memory found so far.
 func CClaimCounts() (claims, reclaims, narrowed, forged, bytes uint64) {
 	cClaimCounting = true
