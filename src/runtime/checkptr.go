@@ -140,11 +140,15 @@ type checkptrPassedKey struct {
 // program converts the same few pointers again and again (the nodes of a
 // sync.Map, each time it is read), and the comparison of two types word
 // by word is hundreds of times what the conversion is.
-const checkptrPassedN = 64
+//
+// With 64, two conversions that a loop of Godot's makes in turn hashed to
+// the same entry in some runs (which depends on where the linker puts
+// their types), put each other out each time and made it 10% slower.
+const checkptrPassedN = 256
 
 func (k *checkptrPassedKey) slot() uintptr {
 	h := (k.typ>>4)*0x9e3779b97f4a7c15 ^ (k.elem>>4)*0xc2b2ae3d27d4eb4f ^ (k.lo>>3)*0x165667b19e3779f9 ^ k.size
-	return h >> (goarch.PtrSize*8 - 6)
+	return h >> (goarch.PtrSize*8 - 8)
 }
 
 // checkptrPassed reports whether the conversion that k is has passed its
