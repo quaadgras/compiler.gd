@@ -56,6 +56,18 @@ func rtMemAdd(p unsafe.Pointer, n uintptr) {
 			return
 		}
 	}
+	// A range that was given back whole leaves its slot empty: one
+	// is taken again, or a program that maps and unmaps memory for
+	// as long as it runs (the metadata of large objects) fills the
+	// table. The low end is claimed first; until the high end is
+	// stored the range is empty to a reader.
+	for i := uint32(0); i < cnt; i++ {
+		r := &rtMem.r[i]
+		if r.hi.Load() == 0 && r.lo.CompareAndSwap(0, lo) {
+			r.hi.Store(hi)
+			return
+		}
+	}
 	i := rtMem.n.Add(1) - 1
 	if i >= uint32(len(rtMem.r)) {
 		rtMem.full.Store(true)

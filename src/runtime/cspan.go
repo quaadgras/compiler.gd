@@ -230,7 +230,7 @@ func (s *mspan) cSizeOf(i uintptr) uintptr {
 // rounded up to, linked through their first word. Guarded by mheap_.lock.
 const (
 	cBitsMinOrder = 6  // 64 bytes
-	cBitsMaxOrder = 15 // 32 KiB: more is the system's, and goes back to it
+	cBitsMaxOrder = 20 // 1 MiB: more is the system's, and goes back to it
 )
 
 var cBitsFree [cBitsMaxOrder + 1]*cBits
@@ -263,7 +263,7 @@ func cMetaAlloc(n uintptr) *cBits {
 		}
 		unlock(&mheap_.lock)
 		if b != nil {
-			memclrNoHeapPointers(unsafe.Pointer(b), uintptr(1)<<o)
+			memclrNoHeapPointers(unsafe.Pointer(b), n)
 		} else {
 			b = (*cBits)(persistentalloc(uintptr(1)<<o, 8, &memstats.gcMiscSys))
 		}

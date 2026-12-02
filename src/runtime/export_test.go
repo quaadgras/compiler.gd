@@ -2273,6 +2273,11 @@ func MallocCTyped(n uintptr, e any) unsafe.Pointer { return c23Malloc(n, efaceOf
 
 func MallocCScalar(n uintptr) unsafe.Pointer { return c23Malloc(n, nil, true) }
 
+// RtMemFull reports whether the table of the runtime's own memory is full.
+func RtMemFull() bool { return rtMem.full.Load() }
+
+func RtMemN() uint32 { return rtMem.n.Load() }
+
 func CHeader(p unsafe.Pointer) (d, n, nc, b8, sh, bits uintptr) { return c23Header(p) }
 
 // CScalar reports whether the word at p, in an object of C's, is claimed

@@ -204,6 +204,34 @@ func TestCSpanFree(t *testing.T) {
 	}
 }
 
+// cBig is a C object whose span's metadata is more than the smallest
+// that goes back to the system.
+type cBig struct {
+	p *int
+	a [9000]uint64
+}
+
+// TestCSpanMetaChurn allocates large typed objects as garbage: the
+// metadata of each of their spans is mapped and unmapped, and if every
+// mapping took a slot of the runtime's table of its own memory for good,
+// a program that runs long enough would fill it, and native code's
+// memory would then not be told from the runtime's.
+func TestCSpanMetaChurn(t *testing.T) {
+	runtime.GC()
+	before := runtime.RtMemN()
+	for i := range 20000 {
+		p := runtime.MallocCTyped(unsafe.Sizeof(cBig{}), cBig{})
+		(*cBig)(p).a[i%9000] = uint64(i)
+		if i%1000 == 0 {
+			runtime.GC()
+		}
+	}
+	runtime.GC()
+	if grew := runtime.RtMemN() - before; grew > 200 || runtime.RtMemFull() {
+		t.Errorf("the table of the runtime's memory grew by %d slots (full: %v)", grew, runtime.RtMemFull())
+	}
+}
+
 // TestCSpanIntegers puts the addresses of objects that are free where
 // pointers may be: the collector finds nothing at them.
 func TestCSpanIntegers(t *testing.T) {
