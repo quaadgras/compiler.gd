@@ -89,6 +89,37 @@ func UnionClone(slot *UnionRef) {
 //go:linkname unionClone runtime.c23UnionClone
 func unionClone(slot *UnionRef)
 
+// UnionMove moves the union of n bytes at src to dst, a union of the same
+// type (__cc_union_move): its bytes are copied, and its value is dst's
+// from now on, which src no longer has. A copy would make dst a value of
+// its own, which a move need not: Godot's Variant, whose move leaves its
+// source empty.
+//
+//go:nocheckptr
+func UnionMove(dst, src *Void, n ULong) {
+	d, s := unsafe.Pointer(dst), unsafe.Pointer(src)
+	ref := uintptr(n) - unsafe.Sizeof(UnionRef(nil))
+	if d == s || uintptr(n) < unsafe.Sizeof(UnionRef(nil)) {
+		return
+	}
+	copy(unsafe.Slice((*byte)(d), ref), unsafe.Slice((*byte)(s), ref))
+	*(*UnionRef)(unsafe.Add(d, ref)) = *(*UnionRef)(unsafe.Add(s, ref))
+	unionMove((*UnionRef)(unsafe.Add(d, ref)), (*UnionRef)(unsafe.Add(s, ref)))
+}
+
+// UnionMoveRef is for a union that cmd/cc copied whole from another
+// (__cc_union_move): the value that the pointer at src held is the one at
+// dst's from now on, not a copy for it, and src holds none.
+func UnionMoveRef(dst, src *UnionRef) {
+	if *src != nil {
+		unionMove(dst, src)
+	}
+}
+
+//go:linkname unionMove runtime.c23UnionMove
+//go:noescape
+func unionMove(dst, src *UnionRef)
+
 //go:linkname unionPointer runtime.c23UnionPointer
 func unionPointer(x unsafe.Pointer) (unsafe.Pointer, bool)
 

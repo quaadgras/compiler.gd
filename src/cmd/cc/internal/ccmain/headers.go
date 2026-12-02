@@ -1926,6 +1926,10 @@ int raise(int sig);
 void *memcpy(void *restrict s1, const void *restrict s2, size_t n);
 void *memccpy(void *restrict s1, const void *restrict s2, int c, size_t n);
 void *memmove(void *s1, const void *s2, size_t n);
+/* cmd/cc's: the union of n bytes at src moved to dst, a union of the same
+   type: dst has src's value from now on, which src no longer has. A copy
+   of a union with pointers gives the copy a value of its own. */
+void __cc_union_move(void *dst, void *src, size_t n);
 void *memset(void *s, int c, size_t n);
 int memcmp(const void *s1, const void *s2, size_t n);
 void *memchr(const void *s, int c, size_t n);

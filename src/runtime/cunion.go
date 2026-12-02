@@ -342,6 +342,23 @@ func c23UnionClone(slot *unsafe.Pointer) {
 	}
 }
 
+// c23UnionMove is for the union whose pointer is at dst, a copy of the one
+// whose pointer is at src (internal/c23's UnionMove): the value that they
+// both point to is dst's from now on, and src has none. A value that src
+// does not hold as its own (src was a copy too, which is made its own when
+// it is used) is copied for dst, as c23UnionClone would.
+//
+//go:linkname c23UnionMove
+func c23UnionMove(dst, src *unsafe.Pointer) {
+	h := cUnionValue(*src)
+	if h == nil || h.back != unsafe.Pointer(src) || *dst != *src {
+		c23UnionClone(dst)
+		return
+	}
+	h.back = unsafe.Pointer(dst)
+	*src = nil
+}
+
 // c23UnionPointer returns the pointer that the union value at x holds,
 // if it is the value of a pointer: for internal/c23's functions that are
 // given a union by value.

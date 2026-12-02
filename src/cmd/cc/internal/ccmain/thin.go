@@ -2397,6 +2397,39 @@ func (g *gen) smallCopy(c *call) bool {
 	return true
 }
 
+// unionMove is the call c of __cc_union_move(&a, &b, sizeof a), a and b
+// unions of one type that keeps its pointers apart, in place: a is
+// assigned b, whose value is then a's (c23.UnionMoveRef), and not copied
+// for it: a runtime call, only if there is one.
+func (g *gen) unionMove(c *call) (string, bool) {
+	if len(c.args) != 3 {
+		return "", false
+	}
+	union := func(e expr) (expr, bool) {
+		for {
+			ce, ok := e.(*cast)
+			if !ok {
+				break
+			}
+			e = ce.x
+		}
+		a, ok := e.(*addrOf)
+		if !ok || !isLvalue(a.x) {
+			return nil, false
+		}
+		t := a.x.ty()
+		return a.x, t.kind == kStruct && t.rec != nil && t.rec.union && t.rec.uptr
+	}
+	d, ok1 := union(c.args[0])
+	s, ok2 := union(c.args[1])
+	if !ok1 || !ok2 || g.mirror(d.ty().unqual()) != g.mirror(s.ty().unqual()) || !noEffects(c.args[2]) {
+		return "", false
+	}
+	dl, sl := g.tlv(d, true).x, g.tlv(s, true).x
+	g.p("%s = %s", dl, sl)
+	return fmt.Sprintf("c23.UnionMoveRef(&%s.p, &%s.p)", dl, sl), true
+}
+
 func (g *gen) tcall(c *call) string {
 	g.refFunc = true
 	var fn string
@@ -2406,6 +2439,11 @@ func (g *gen) tcall(c *call) string {
 	thin := ""
 	if isLib {
 		thin = thinLibc[lib]
+		if lib == "__cc_union_move" {
+			if code, ok := g.unionMove(c); ok {
+				return code
+			}
+		}
 		if lib == "calloc" {
 			return g.retype(fmt.Sprintf("c23.AllocRaw(c23.MulSize(uint64(%s), uint64(%s)))", g.rv(c.args[0]), g.rv(c.args[1])), voidPtr, g.gt(c.ft.ret))
 		}

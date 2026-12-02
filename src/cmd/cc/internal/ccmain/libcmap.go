@@ -27,7 +27,7 @@ var libc = map[string]string{
 	"strcpy":  "string.Strcpy", "strncpy": "string.Strncpy", "strcat": "string.Strcat", "strncat": "string.Strncat",
 	"strcmp": "string.Strcmp", "strncmp": "string.Strncmp", "strlen": "string.Strlen", "strchr": "string.Strchr",
 	"strrchr": "string.Strrchr", "strstr": "string.Strstr", "strdup": "string.Strdup", "strndup": "string.Strndup",
-	"strspn": "string.Strspn", "strcspn": "string.Strcspn", "__cc_stdio": "Stdio",
+	"strspn": "string.Strspn", "strcspn": "string.Strcspn", "__cc_stdio": "Stdio", "__cc_union_move": "UnionMove",
 	// complex.h
 	"creal":   "complex.Creal",
 	"cimag":   "complex.Cimag",
