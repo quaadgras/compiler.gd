@@ -307,3 +307,16 @@ func AdjustVoid(p *Void, n int) *Void {
 func adjustVoid(p *Void, n int) *Void {
 	return (*Void)(unsafe.Add(ByteView(unsafe.Pointer(p)), n))
 }
+
+// AllocNumbers allocates n values of T in C's memory, zeroed, if T has no
+// pointers: claimed for none, but for bytes, which are memory for
+// anything. It returns nil if T has some, or no size.
+//
+//go:nocheckptr
+func AllocNumbers[T any](n uint64) *T {
+	t := abi.TypeFor[T]()
+	if t.Pointers() || t.Size_ == 0 || n > uint64(1<<47)/uint64(t.Size_) {
+		return nil
+	}
+	return (*T)(malloc(uintptr(n)*t.Size_, nil, t.Align_ != 1))
+}

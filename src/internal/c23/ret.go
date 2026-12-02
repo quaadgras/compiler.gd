@@ -24,7 +24,8 @@ type (
 	R8 struct{ A, B, C, D, E, F, G, H uint64 }
 )
 
-// RPtr is the struct that the words are of: a T, no larger than R.
+// RPtr is the struct that the words are of, or the member of a union in
+// its bytes: a T without pointers, no larger than R.
 //
 //go:nocheckptr
 func RPtr[T, R any](r *R) *T { return (*T)(unsafe.Pointer(r)) }

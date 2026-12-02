@@ -240,6 +240,16 @@ func (g *gen) tlv1(e expr, forAddr bool) lval {
 			}
 			return l
 		}
+		if r := xt.rec; r.uptr && e.f.off == 0 && (e.t.isArith() || e.t.isVector()) && !e.t.isCap() && e.t.q&qAtomic == 0 && e.t.sizeof() > 0 && e.t.sizeof() <= r.ubytes && e.t.alignof() <= 8 {
+			// A number in the bytes of a union that keeps its pointers
+			// apart: nothing is to be checked of it, or of a pointer to
+			// it.
+			l := lval{x: fmt.Sprintf("(*c23.RPtr[%s](&%s.b))", g.mirror(e.t), base), t: e.t}
+			if unionPtrPun(r, e.f) && punBase(base) {
+				l.ubase = base
+			}
+			return l
+		}
 		// A union's member, or one of a record Go sees as bytes: at its
 		// offset.
 		if e.f.off == 0 {
@@ -1980,6 +1990,16 @@ func (g *gen) tbuiltin(e *builtinCall) (string, bool) {
 		return g.retype(fmt.Sprintf("c23.AdjustVoid(%s, int(%s))", g.vptr(p, t), n), voidPtr, g.gt(t)), true
 	case "cxx_zero":
 		n := e.args[1].(*intConst).v
+		if a, ok := e.args[0].(*addrOf); ok {
+			if m, ok := a.x.(*member); ok && m.f.off == 0 && m.f.bits < 0 {
+				if u := m.x.ty(); u.kind == kStruct && u.rec.union && u.rec.uptr && n == u.rec.ubytes && !hasPointers(m.f.t) && isLvalue(m.x) {
+					// All the bytes of a union that keeps its pointers
+					// apart: they hold none.
+					g.p("%s.b = [%d]byte{}", g.tlv(m.x, false).x, n)
+					return "", true
+				}
+			}
+		}
 		p := g.rv(e.args[0])
 		if m, ok := whole(e.args[0], n); ok {
 			g.p("%s = %s{}", tderef(p), m)

@@ -1256,6 +1256,11 @@ Other changes that came with this are of all C's:
 - a small struct without pointers that a function called through a
   pointer returns is its words, in registers (`retWords`, `c23.R2`): the
   variable for it was moved to the heap.
+- a number in the bytes of a union that keeps its pointers apart, and a
+  pointer to one, is reached without a check (`c23.RPtr` of the bytes),
+  and those bytes are zeroed as bytes;
+- the array of a `std::vector` of values without pointers is in C's
+  memory.
 
 libwebp, encoding a picture of 1024 by 768 lossily, takes 0.4 s, where it
 took 14 s, and 1.0 s without SIMD (native: 0.04 s, and 0.10 s without).

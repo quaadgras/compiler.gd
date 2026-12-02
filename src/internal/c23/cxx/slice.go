@@ -56,11 +56,21 @@ func SliceReset[T any](s *[]T) { *s = nil }
 // SliceRealloc gives *s a new array with room for c elements, all zero,
 // and its length again. It returns the old array's first element: the
 // caller moves the elements over.
+//
+// Elements without pointers are in C's memory, whose checks the compiled
+// code makes itself: a pointer to one is nearly always one that C++ has
+// stepped through the array.
+//
+//go:nocheckptr
 func SliceRealloc[T any](s *[]T, c c23.ULong) *T {
 	old := unsafe.SliceData(*s)
 	n := len(*s)
 	if uint64(c) < uint64(n) {
 		c = c23.ULong(n)
+	}
+	if p := c23.AllocNumbers[T](uint64(c) + 1); p != nil {
+		*s = unsafe.Slice(p, int(c)+1)[:n]
+		return old
 	}
 	*s = make([]T, n, int(c)+1)
 	return old
