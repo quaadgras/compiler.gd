@@ -166,6 +166,10 @@ func InitConfig(gd *base.Invocation) {
 	ir.Syms(gd).
 		C23NewValue = typecheck.LookupRuntimeFunc(gd, "c23NewValue")
 	ir.Syms(gd).
+		C23PoolGet = typecheck.LookupRuntimeFunc(gd, "c23PoolGet")
+	ir.Syms(gd).
+		C23PoolPut = typecheck.LookupRuntimeFunc(gd, "c23PoolPut")
+	ir.Syms(gd).
 		CKeepArith = typecheck.LookupRuntimeFunc(gd, "cKeepArith")
 	ir.Syms(gd).
 		CKeepConvLoad = typecheck.LookupRuntimeFunc(gd, "cKeepConvLoad")
@@ -726,6 +730,7 @@ func buildssa(gd *base.Invocation, fn *ir.Func, cache *ssa.Cache, isPgoHot bool)
 	}
 	s.zeroResults()
 	s.paramsToHeap()
+	s.localPools()
 	s.stmtList(fn.Body)
 
 	// fallthrough to exit
@@ -874,6 +879,10 @@ func allocAlign(t *types.Type) int64 {
 
 // newHeapaddr allocates heap memory for n and sets its heap address.
 func (s *state) newHeapaddr(n *ir.Name) {
+	if site := s.pools[n]; site != nil {
+		s.poolGet(n, site)
+		return
+	}
 	// gd Phase G: outBuf-tagged locals route through runtime.maybeInPlace
 	// so the caller's stack buffer (when non-nil) is reused in place of
 	// a heap alloc. The helper handles the nil case internally by
@@ -1106,6 +1115,103 @@ func (s *state) maybeInPlaceAlloc(n *ir.Name) *ssa.Value {
 		[]*types.Type{types.NewPtr(n.Type())},
 		outBuf, rtype)[0]
 	return ret
+}
+
+// localPoolMin is the size from which a variable of C's that is moved to
+// the heap is taken from a pool (localPools).
+const localPoolMin = 4 << 10
+
+// localPools finds the variables of the function that are taken from the
+// pools of their declarations (runtime/cpool.go): large variables of C's
+// (of a file that cmd/cc wrote) that are moved to the heap. C's variable
+// lives as long as its block, so it is given back when the function
+// returns, and the object is used again in the next call, as native
+// code uses its stack again. The address of each is nil until its
+// declaration is reached; reaching it again (a loop) clears the same
+// object. Not in a function with defers: what is live across the call
+// of deferreturn is not, when a panic is recovered.
+func (s *state) localPools() {
+	fn := s.curfn
+	if !s.gd.CObjects || s.gd.Flag.Std || len(s.gd.CCFiles) == 0 || s.gd.Debug.GdNoLocalPools != 0 || s.f.Config.WasmGC || s.hasdefer || fn.LSym == nil {
+		return
+	}
+	for _, f := range fn.Type().Results() {
+		if n, ok := f.Nname.(*ir.Name); ok && !n.OnStack() {
+			// (exit loads it after the puts.)
+			return
+		}
+	}
+	k := 0
+	for _, n := range fn.Dcl {
+		if n.Class != ir.PAUTO || !ir.IsHeapAllocated(n) || n.Heapaddr != nil || n.OutBufResultIdx > 0 {
+			continue
+		}
+		t := n.Type()
+		if t.Size() < localPoolMin || t.NotInHeap() || n.Unshared&ir.LocalObject != 0 || ir.LocalTag(s.gd, n) != nil {
+			continue
+		}
+		if !s.gd.CCFiles[s.gd.Ctxt.PosTable.Pos(n.Pos()).Base().Filename()] {
+			continue
+		}
+		name := fmt.Sprintf("%s.gdpool.%d", fn.LSym.Name, k)
+		k++
+		site := s.gd.Ctxt.LookupInit(name, func(x *obj.LSym) {
+			s.gd.Ctxt.Globl(x, 4, obj.DUPOK|obj.NOPTR)
+		})
+		if s.pools == nil {
+			s.pools = map[*ir.Name]*obj.LSym{}
+		}
+		s.pools[n] = site
+		sym := &types.Sym{Name: "&" + n.Sym().Name, Pkg: types.LocalPkg(s.gd)}
+		addr := fn.NewLocal(s.gd, n.Pos(), sym, types.NewPtr(t))
+		addr.SetUsed(true)
+		types.CalcSize(s.gd, addr.Type())
+		n.Heapaddr = addr
+		s.assign(addr, s.constNil(addr.Type()), false, 0)
+	}
+}
+
+// poolGet is newHeapaddr for n, a variable that is taken from the pool of
+// the site: the object it had, the pool's, or a new one.
+func (s *state) poolGet(n *ir.Name, site *obj.LSym) {
+	t := n.Type()
+	pt := types.NewPtr(t)
+	addr := s.entryNewValue1A(ssa.OpAddr, types.NewPtr(types.Types[types.TUINT32]), site, s.sb)
+	size := s.constInt(types.Types[types.TUINTPTR], t.Size())
+	p := s.rtcall(ir.Syms(s.gd).C23PoolGet, true, []*types.Type{pt}, addr, s.variable(n.Heapaddr, pt), size)[0]
+	s.assign(n.Heapaddr, p, false, 0)
+	isNil := s.newValue2(ssa.OpEqPtr, types.Types[types.TBOOL], p, s.constNil(pt))
+	b := s.endBlock()
+	b.Kind = ssa.BlockIf
+	b.SetControl(isNil)
+	b.Likely = ssa.BranchUnlikely
+	alloc := s.f.NewBlock(ssa.BlockPlain)
+	done := s.f.NewBlock(ssa.BlockPlain)
+	b.AddEdgeTo(alloc)
+	b.AddEdgeTo(done)
+	s.startBlock(alloc)
+	s.assign(n.Heapaddr, s.newVariable(t), false, 0)
+	s.endBlock().AddEdgeTo(done)
+	s.startBlock(done)
+}
+
+// poolPuts gives the variables of the function that were taken from pools
+// back to them, as it returns.
+func (s *state) poolPuts() {
+	if len(s.pools) == 0 {
+		return
+	}
+	// In the order of the declarations, for the same code at each
+	// return.
+	for _, n := range s.curfn.Dcl {
+		site := s.pools[n]
+		if site == nil {
+			continue
+		}
+		addr := s.entryNewValue1A(ssa.OpAddr, types.NewPtr(types.Types[types.TUINT32]), site, s.sb)
+		size := s.constInt(types.Types[types.TUINTPTR], n.Type().Size())
+		s.rtcall(ir.Syms(s.gd).C23PoolPut, true, nil, addr, s.variable(n.Heapaddr, types.NewPtr(n.Type())), size)
+	}
 }
 
 // newVariable is newObject for a variable that is moved to the heap. One
@@ -1747,6 +1853,10 @@ type openDeferInfo struct {
 
 type state struct {
 	gd *base.Invocation
+
+	// pools are the sites of the variables that are taken from pools
+	// (localPools).
+	pools map[*ir.Name]*obj.LSym
 
 	// configuration (arch) information
 	config *ssa.Config
@@ -4003,6 +4113,8 @@ func (s *state) exit() *ssa.Block {
 			s.popLine()
 		}
 	}
+
+	s.poolPuts()
 
 	// Do actual return.
 	// These currently turn into self-copies (in many cases).

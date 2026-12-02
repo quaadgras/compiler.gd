@@ -1268,6 +1268,33 @@ astcenc, 256 by 256 at its medium setting, takes 1.4 s, where it took 25 s,
 and 3.8 s without SIMD (native 0.10 s and 0.45 s). Jolt's test takes 0.5 s
 and 0.6 s. The output of each is the same, byte for byte, as g++'s.
 
+## Large variables that are moved to the heap
+
+A variable that escape analysis moves to the heap is a new object each
+time its declaration is reached. A large one of C's is usually an object
+whose address goes to a virtual function, whose callee the compiler cannot
+see: Jolt's `ReductionCollideShapeCollector` (70 KB) for each pair of
+bodies that may touch, and its `InternalEdgeRemovingCollector` (11 KB);
+allocating, clearing and collecting them was more than half of the time
+of Godot's physics.
+
+A variable of C's lives as long as its block, and its function's call at
+most, so the compiler gives a variable of 4 KB or more of a file that
+cmd/cc wrote (`base.Invocation.CCFiles`) a pool of its declaration's
+(ssagen's `localPools`, `runtime/cpool.go`): at the declaration it takes
+an object from the pool, allocates one if there is none, and clears the
+one it had if the declaration is reached again in the same call (a loop:
+in C, the same object); when the function returns, each is cleared and
+given back, as native code uses its stack again. A pointer that the
+program keeps past the variable's life is to an object of the variable's
+type all the same, which is still allocated, so the memory is not
+another's: what native code would see is what another call stored there.
+A pool keeps eight objects, as many as the calls that give them back at
+once; one that is full lets the object go. Not in a function with defers
+(what is live across `deferreturn` is not when a panic is recovered), nor
+in one with a result that is on the heap. `-gcflags=-d=gdnolocalpools=1`
+turns it off. Test: `testdata/cxx/localpool.cc`.
+
 ## What the tests show (`go test cmd/cc`)
 
 `testdata/basic.c` (structs, typedefs, enums, switch, static locals,

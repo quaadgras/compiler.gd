@@ -45,6 +45,8 @@ type SymsStruct struct {
 	CheckPtrConvCLoad         *obj.LSym
 	C23NewScalars             *obj.LSym
 	C23NewValue               *obj.LSym
+	C23PoolGet                *obj.LSym
+	C23PoolPut                *obj.LSym
 	CKeepArith                *obj.LSym
 	CKeepConvLoad             *obj.LSym
 	C23ByteStore              *obj.LSym
