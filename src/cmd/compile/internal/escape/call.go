@@ -728,13 +728,13 @@ func (e *escape) copyExpr(pos src.XPos, expr ir.Node, init *ir.Nodes) *ir.Name {
 // receiver) of a call whose callee is not statically known.
 //
 // gd escape-bits: walk's wrap (wrapEscapeCandidateArgs) re-homes one
-// shape of argument, &x for a local x that isCandidateLoc admits: when
+// shape of argument, &x for a local x that isCandidateLoc admits, or
+// &x converted to another pointer type (ir.CandidateAddr): when
 // the callee's escape mask says the parameter escapes, it copies x to
 // the heap, points x's box at the copy and passes that instead. So
 // only such an argument goes to the candidate location. Any other one
 // reaches the callee as it is: the address of a field or element
-// (&x.f, &a[i]), a pointer variable, a conversion (unsafe.Pointer(&x)),
-// a struct, slice or interface holding pointers, an interface
+// (&x.f, &a[i]), a pointer variable, a struct, slice or interface holding pointers, an interface
 // receiver. Those flow to the heap, as every argument to an unknown
 // callee does in stock Go. See doc/gd/escape-bits.md.
 //
@@ -742,7 +742,7 @@ func (e *escape) copyExpr(pos src.XPos, expr ir.Node, init *ir.Nodes) *ir.Name {
 // arguments. One the escape mask has no bit for (ir.EscMaskArgs) is
 // not re-homed either.
 func (e *escape) dynamicArgHole(arg ir.Node, argIdx int) hole {
-	if argIdx < ir.EscMaskArgs && arg.Op() == ir.OADDR && isCandidateLoc(arg.(*ir.AddrExpr).X) {
+	if a := ir.CandidateAddr(arg); argIdx < ir.EscMaskArgs && a != nil && isCandidateLoc(a.X) {
 		return e.candidateHole()
 	}
 	// The heap, where the function that is called says whether

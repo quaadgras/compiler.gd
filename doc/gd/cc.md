@@ -1268,6 +1268,22 @@ astcenc, 256 by 256 at its medium setting, takes 1.4 s, where it took 25 s,
 and 3.8 s without SIMD (native 0.10 s and 0.45 s). Jolt's test takes 0.5 s
 and 0.6 s. The output of each is the same, byte for byte, as g++'s.
 
+## Objects passed to functions called through pointers
+
+A call through a pointer to a function (a virtual call, a callback) has
+a callee that the compiler cannot see, so an object whose address it is
+given would go to the heap. The fork's escape bits
+(doc/gd/escape-bits.md) keep it on the stack unless the function that is
+called keeps the address, which its function value says; they take the
+argument `&x` or `&x` converted to another pointer type. So cmd/cc passes
+a variable's address to such a call as it is, not through a temporary,
+and a struct passed by value (which goes as the address of its object)
+of 128 bytes or less (and not of a class that a constructor copies or a
+destructor destroys) as the address of a copy that is a variable of the
+caller's: the object it was copied from, such as one that a reference
+names, stays where it is. Jolt's collision code passes vectors and
+results to virtual functions this way.
+
 ## Large variables that are moved to the heap
 
 A variable that escape analysis moves to the heap is a new object each

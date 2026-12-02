@@ -38,11 +38,14 @@ promoted. The current rule captures the bread-and-butter win
 
 **2. `dynamicArgHole` routes only `&x` to `candidateHole`.** The
 wrap re-homes one shape of argument: `&x` for a local `x` that
-`isCandidateLoc` admits (walk's `candidateArgBox` recognizes exactly
-that shape). Every other argument of an unknown callee reaches it as
-it is, so it flows to `heapHole` as in stock Go: the address of a
-field or element (`&x.f`, `&a[i]`), a pointer variable, a conversion
-(`unsafe.Pointer(&x)`), a struct, slice, map or interface value
+`isCandidateLoc` admits, or `&x` converted between pointer types and
+`unsafe.Pointer` (`(*T)(unsafe.Pointer(&x))`, as cmd/cc passes an
+object to a function called through a pointer); `ir.CandidateAddr`
+recognizes it for both escape and walk's `candidateArgBox`, and the
+wrap passes the re-homed pointer converted the same way. Every other
+argument of an unknown callee reaches it as it is, so it flows to
+`heapHole` as in stock Go: the address of a field or element (`&x.f`,
+`&a[i]`), a pointer variable, a struct, slice, map or interface value
 (`f(P{p: &x})`), and interface receivers. Before this rule, any local
 whose address reached a dynamic call this way stayed on the stack
 with no wrap: a callee that kept `&x.i` kept a dangling pointer, and

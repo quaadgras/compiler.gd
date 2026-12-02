@@ -2571,6 +2571,18 @@ func (g *gen) tcall(c *call) string {
 	return code
 }
 
+// varAddr matches a variable's address, converted to another pointer
+// type or not.
+var varAddr = regexp.MustCompile(`^(?:&\w+|\(\*[\w.]+\)\(unsafe\.Pointer\(&\w+\)\))$`)
+
+// isVarAddr reports whether v is a variable's address, which a call's
+// argument can be as it is: it has no effects to order. (The compiler
+// can then keep the variable on the stack when the function that is
+// called through the pointer does not keep it: escape bits,
+// doc/gd/escape-bits.md, take &x and &x converted, not a variable that
+// holds it.)
+func isVarAddr(v string) bool { return varAddr.MatchString(v) }
+
 // tcallPtr is the call c through a pointer to a function: with every
 // pointer an unsafe.Pointer (erasedSig).
 func (g *gen) tcallPtr(c *call) string {
@@ -2616,7 +2628,21 @@ func (g *gen) tcallPtr(c *call) string {
 		if g.et(at) == voidPtr {
 			v = g.vptr(v, at)
 		}
-		if !isSimple(v) && !isPure(v) {
+		if x, ok := strings.CutPrefix(v, "(*c23.Void)(unsafe.Pointer("); ok && strings.HasSuffix(x, "))") && at.kind == kStruct && at.rec.complete && at.sizeof() <= 128 && !nontrivialABI(at) && !isVarAddr(v) {
+			// A struct, which is passed as the address of the
+			// argument's object: of a copy, a variable of this
+			// function's that the compiler can keep on the stack
+			// when the function called does not keep its address
+			// (escape bits), instead of the object, which goes to
+			// the heap for any function it may be passed to. Not
+			// of a class that is copied by a constructor or has a
+			// destructor: the object passed is then the caller's
+			// copy already, which the caller destroys.
+			t := g.tmp(g.mirror(at))
+			g.p("%s = *%s", t, x[:len(x)-2])
+			v = "(*c23.Void)(unsafe.Pointer(&" + t + "))"
+		}
+		if !isSimple(v) && !isPure(v) && !isVarAddr(v) {
 			// C evaluates the arguments before the call.
 			t := g.tmp(g.et(at))
 			g.p("%s = %s", t, v)

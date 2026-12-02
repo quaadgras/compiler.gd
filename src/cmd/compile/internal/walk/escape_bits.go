@@ -252,13 +252,18 @@ func wrapEscapeCandidateArgs(gd *base.Invocation, n *ir.CallExpr, init *ir.Nodes
 }
 
 // candidateArgBox returns the box of x when arg is &x for a local x
-// that promoteEscapeCandidates gave a box, and nil otherwise.
+// that promoteEscapeCandidates gave a box, or &x converted to another
+// pointer type (ir.CandidateAddr), and nil otherwise.
 func candidateArgBox(gd *base.Invocation, arg ir.Node) *escapeBox {
 	eb := escapeBoxes(gd)
-	if eb == nil || arg.Op() != ir.OADDR {
+	if eb == nil {
 		return nil
 	}
-	name, ok := arg.(*ir.AddrExpr).X.(*ir.Name)
+	a := ir.CandidateAddr(arg)
+	if a == nil {
+		return nil
+	}
+	name, ok := a.X.(*ir.Name)
 	if !ok {
 		return nil
 	}
@@ -292,7 +297,7 @@ func classifyCandidates(gd *base.Invocation, n *ir.CallExpr) ([]candidateArg, bo
 			// no candidate of such an argument.
 			gd.FatalfAt(pos, "escape candidate %v is argument %d", arg, i)
 		}
-		out = append(out, candidateArg{idx: i, box: box.addr, elemPtr: reflectdata.TypePtrAt(gd, pos, arg.Type().Elem())})
+		out = append(out, candidateArg{idx: i, box: box.addr, elemPtr: reflectdata.TypePtrAt(gd, pos, ir.CandidateAddr(arg).Type().Elem())})
 	}
 	if len(out) == 0 {
 		return nil, false
@@ -468,7 +473,26 @@ func emitMaybeMaterialize(gd *base.Invocation, pos src.XPos, n *ir.CallExpr, ini
 		ir.NewBinaryExpr(gd, pos, ir.OAND, mask, bit),
 		u64Lit(gd, pos, 0)))
 	init.Append(typecheck.Stmt(gd, ir.NewIfStmt(gd, pos, cond, bodyInit, nil)))
-	n.Args[ca.idx] = slot
+	replaceCandidateAddr(n, ca.idx, slot)
+}
+
+// replaceCandidateAddr makes argument i of n, &x or &x converted
+// (ir.CandidateAddr), slot, the value of x's box, converted the same
+// way.
+func replaceCandidateAddr(n *ir.CallExpr, i int, slot ir.Node) {
+	arg := n.Args[i]
+	if arg.Op() == ir.OADDR {
+		n.Args[i] = slot
+		return
+	}
+	for {
+		c := arg.(*ir.ConvExpr)
+		if c.X.Op() == ir.OADDR {
+			c.X = slot
+			return
+		}
+		arg = c.X
+	}
 }
 
 func wrapClosureCallCandidates(gd *base.Invocation, n *ir.CallExpr, init *ir.Nodes) {

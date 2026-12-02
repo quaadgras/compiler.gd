@@ -146,3 +146,28 @@ func escNoteShare(note string) byte {
 	}
 	return 0
 }
+
+// CandidateAddr returns &x when arg is &x, or &x converted between
+// pointer types and unsafe.Pointer ((*T)(unsafe.Pointer(&x)), as cmd/cc
+// passes an object's address to a function that takes another pointer
+// type), and nil otherwise: the shapes of argument that the gd
+// escape-bits wrap re-homes (escape's dynamicArgHole, walk's
+// candidateArgBox). A conversion keeps the address as it is, so the
+// wrap passes the re-homed one converted the same way.
+func CandidateAddr(arg Node) *AddrExpr {
+	for arg.Op() == OCONVNOP {
+		c := arg.(*ConvExpr)
+		if !isPtrLike(c.Type()) || !isPtrLike(c.X.Type()) {
+			return nil
+		}
+		arg = c.X
+	}
+	if arg.Op() != OADDR {
+		return nil
+	}
+	return arg.(*AddrExpr)
+}
+
+func isPtrLike(t *types.Type) bool {
+	return t != nil && (t.IsPtr() || t.IsUnsafePtr())
+}
