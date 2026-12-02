@@ -283,7 +283,7 @@ func (p *parser) statement() stmt {
 			} else {
 				if !p.is(";") {
 					mark := len(p.temps)
-					f.init = &exprStmt{p.fullExpr(mark, p.rvalueVoid(p.expr()))}
+					f.init = &exprStmt{p.fullStmt(mark, p.rvalueVoid(p.expr()))}
 				}
 				p.expect(";")
 			}
@@ -294,7 +294,7 @@ func (p *parser) statement() stmt {
 			p.expect(";")
 			if !p.is(")") {
 				mark := len(p.temps)
-				f.post = p.fullExpr(mark, p.rvalueVoid(p.expr()))
+				f.post = p.fullStmt(mark, p.rvalueVoid(p.expr()))
 			}
 			p.expect(")")
 			f.body = p.loopBody()
@@ -515,7 +515,7 @@ func (p *parser) statement() stmt {
 	mark := len(p.temps)
 	x := p.expr()
 	p.expect(";")
-	x = p.fullExpr(mark, p.rvalueVoid(x))
+	x = p.fullStmt(mark, p.rvalueVoid(x))
 	if len(p.pendingVLA) > 0 {
 		// Variable length array lengths in the expression's types.
 		pre := p.pendingVLA

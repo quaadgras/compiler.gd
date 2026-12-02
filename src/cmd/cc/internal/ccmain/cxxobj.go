@@ -380,6 +380,19 @@ func (p *parser) reuseTemp(t *ctype) (*symbol, bool) {
 // fullExpr is e, a full expression, followed by the destruction of the
 // temporaries made since there were mark of them; its value is e's.
 func (p *parser) fullExpr(mark int, e expr) expr {
+	return p.fullExprOf(mark, e, false)
+}
+
+// fullStmt is fullExpr for a full expression whose value is not used
+// (an expression statement, the third clause of a for): the value is
+// not kept past the temporaries' destruction, which would copy the
+// whole object that a call like an assignment operator returns a
+// reference to.
+func (p *parser) fullStmt(mark int, e expr) expr {
+	return p.fullExprOf(mark, e, true)
+}
+
+func (p *parser) fullExprOf(mark int, e expr, discard bool) expr {
 	if len(p.temps) <= mark {
 		return e
 	}
@@ -398,8 +411,9 @@ func (p *parser) fullExpr(mark int, e expr) expr {
 	}
 	t := e.ty()
 	var last expr
-	if t.kind == kVoid {
+	if t.kind == kVoid || discard {
 		list = append(list, &exprStmt{e})
+		t = tVoid
 	} else {
 		r := p.newLocal("full", t.unqual(), at)
 		rv := &varRef{node{r.t, at}, r}

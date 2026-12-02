@@ -159,7 +159,7 @@ func (p *parser) rangeFor(at pos) stmt {
 	} else {
 		post = p.incDecOf(bv, "++", false, at)
 	}
-	post = p.fullExpr(mark, p.rvalueVoid(post))
+	post = p.fullStmt(mark, p.rvalueVoid(post))
 
 	// The declared variable: *__begin, each time.
 	mark = len(p.temps)

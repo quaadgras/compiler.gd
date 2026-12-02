@@ -1275,7 +1275,7 @@ func (p *parser) initMembers(t *ctype, inits map[*field]memInit, baseInits map[*
 			continue
 		}
 		e := p.constructAt(p.baseObject(p.thisObject(at), b.t, at), b.t, in.args, at, mode)
-		out = append(out, &exprStmt{p.fullExpr(mark, e)})
+		out = append(out, &exprStmt{p.fullStmt(mark, e)})
 	}
 	out = append(out, p.setVptr(t, at)...)
 	for _, f := range t.rec.fields {
@@ -1381,7 +1381,7 @@ func (p *parser) initMember(f *field, in memInit, at pos) stmt {
 	default:
 		p.errorAt(at, "too many initializers for the member %q", f.name)
 	}
-	return &exprStmt{p.fullExpr(mark, e)}
+	return &exprStmt{p.fullStmt(mark, e)}
 }
 
 // initConstArray initializes the array dst with the constants that lit, a
@@ -1532,7 +1532,7 @@ func (p *parser) ctorBody(sym *symbol, at pos) *block {
 					default:
 						p.errorAt(mat, "too many initializers for the member %q", name)
 					}
-					anon = append(anon, &exprStmt{p.fullExpr(mark, e)})
+					anon = append(anon, &exprStmt{p.fullStmt(mark, e)})
 				default:
 					p.errorAt(mat, "%s has no member %q to initialize", ct, name)
 				}
