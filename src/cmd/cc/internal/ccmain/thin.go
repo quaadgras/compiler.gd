@@ -748,6 +748,63 @@ func (g *gen) tconv(x string, from, to *ctype) string {
 	return convertCode(x, from, to)
 }
 
+// unionNumberCast is p, a pointer to the bytes of a union that keeps its
+// pointers apart (the address of the union, of its first member, or of
+// its first byte: Variant's reinterpret_cast of _mem), converted to to, a
+// pointer to a number or a vector that fits in them: as a pointer to such
+// a member of the union is (tlv's c23.RPtr), with nothing to check. The
+// conversion was one of the runtime's, and the word where a union begins
+// is one that no fast check passes.
+func (g *gen) unionNumberCast(p expr, to *ctype) (string, bool) {
+	if !to.isPtr() || to.isRef() {
+		return "", false
+	}
+	t := to.elem
+	if !(t.isArith() || t.isVector()) || t.isCap() || t.q&qAtomic != 0 || t.sizeof() == 0 || t.alignof() > 8 {
+		return "", false
+	}
+	var u expr // the union
+	// &u.bytes[0], which is u.bytes + 0, and conversions that only
+	// qualify: as u.bytes.
+	for changed := true; changed; {
+		changed = false
+		switch x := p.(type) {
+		case *cast:
+			if xt := x.x.ty(); xt.isPtr() && !xt.isRef() && x.t.isPtr() && sameType(xt.elem.unqual(), x.t.elem.unqual()) {
+				p, changed = x.x, true
+			}
+		case *binary:
+			if c, ok := x.y.(*intConst); ok && x.op == "+" && c.v == 0 && x.x.ty().isPtr() {
+				p, changed = x.x, true
+			}
+		case *addrOf:
+			if d, ok := x.x.(*deref); ok {
+				p, changed = d.x, true
+			}
+		}
+	}
+	switch x := p.(type) {
+	case *addrOf:
+		u = x.x
+		if m, ok := u.(*member); ok && m.f.off == 0 && m.x.ty().kind == kStruct && m.x.ty().rec != nil && m.x.ty().rec.union {
+			u = m.x
+		}
+	case *decay:
+		if m, ok := x.x.(*member); ok && m.f.off == 0 {
+			u = m.x
+		}
+	}
+	if u == nil || !isLvalue(u) {
+		return "", false
+	}
+	ut := u.ty()
+	if ut.kind != kStruct || ut.rec == nil || !ut.rec.union || !ut.rec.uptr || t.sizeof() > ut.rec.ubytes {
+		return "", false
+	}
+	base := g.tlv(u, true).x
+	return fmt.Sprintf("c23.RPtr[%s](&%s.b)", g.mirror(t), base), true
+}
+
 // firstMember is p, a pointer to a struct or an array that is not null
 // (an address), converted to to, a pointer to what the struct's first
 // member is, or the array's first element, or theirs: the address of
@@ -806,6 +863,9 @@ func (g *gen) tcast(e *cast) string {
 		}
 		if x, ok := g.firstMember(e.x, to); ok {
 			return g.rv(x)
+		}
+		if code, ok := g.unionNumberCast(e.x, to); ok {
+			return code
 		}
 		if softCast(e.x, to) {
 			return fmt.Sprintf("c23.ConvSoft[%s](unsafe.Pointer(%s))", g.mirror(to.elem), g.rv(e.x))
