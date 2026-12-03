@@ -36,6 +36,7 @@ template <class T> size_t __go_SliceCap(const __go_slice<T> *s);
 template <class T> T *__go_SliceData(const __go_slice<T> *s);
 template <class T> T *__go_SliceEnd(const __go_slice<T> *s);
 template <class T> T *__go_SliceAt(const __go_slice<T> *s, size_t i);
+template <class T> void __go_SliceOf(__go_slice<T> *s, T *p, size_t n);
 template <class T> void __go_SliceReset(__go_slice<T> *s);
 template <class T> T *__go_SliceRealloc(__go_slice<T> *s, size_t n);
 template <class T> void __go_SliceMove(__go_slice<T> *s, size_t to, size_t from, size_t n);

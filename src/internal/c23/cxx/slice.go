@@ -14,6 +14,7 @@
 package cxx
 
 import (
+	"internal/abi"
 	"internal/c23"
 	"unsafe"
 )
@@ -53,6 +54,26 @@ func SliceEnd[T any](s *[]T) *T {
 
 // SliceAt is &(*s)[i], which Go checks.
 func SliceAt[T any](s *[]T, i c23.ULong) *T { return &(*s)[i] }
+
+// SliceOf makes *s the n elements at p, which are in memory of C's or
+// of Go's that the slice does not own: a view of an array that C++
+// has, for code that indexes it many times. The elements are checked
+// here, once, as a conversion of p to n of them is; an index is then
+// Go's, checked against n and nothing else (SliceAt).
+func SliceOf[T any](s *[]T, p *T, n c23.ULong) {
+	if p == nil || n == 0 {
+		*s = nil
+		return
+	}
+	// (unsafe.Slice asks that the n elements are in one object; that
+	// the object has them, each what T says, is asked here: an object
+	// of C's is claimed for them, as a conversion claims it.)
+	sliceOfCheck(unsafe.Pointer(p), abi.TypeFor[T](), uintptr(n))
+	*s = unsafe.Slice(p, n)
+}
+
+//go:linkname sliceOfCheck runtime.c23Convert
+func sliceOfCheck(p unsafe.Pointer, elem *abi.Type, n uintptr)
 
 // SliceReset makes *s the slice of nothing: what a constructor starts
 // with, in memory that held anything, and what a destructor leaves.

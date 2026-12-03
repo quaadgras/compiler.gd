@@ -190,6 +190,17 @@ of Go's own types (2026-11-28):
 The tests are `testdata/cxx/std*.cc`, `sharedptr.cc` and
 `genericlambda.cc`, compared with g++ and its libstdc++.
 
+A program may use these types for its own arrays (`#include
+<__go_slice>`, under `__GD_CC__`). `std::__go_SliceOf(&s, p, n)` makes
+`s` a view of the `n` elements at `p`, in memory that the slice does not
+own: the elements are checked once, as a conversion of `p` to `n` of them
+is, and `std::__go_SliceAt(&s, i)` is then Go's `&s[i]`, checked against
+`n` and nothing else. The address of an element made from the pointer
+(`&p[i]`) is checked by the runtime each time when the element has
+pointers. Godot's GDScript interpreter takes the addresses of its
+operands so (stack, constants, members: three slices made at the start of
+a call): a loop of 2,000,000 additions takes 188 ms for 445 ms.
+
 ## What is not planned
 
 Two-phase lookup, access checking as an error (access specifiers are
