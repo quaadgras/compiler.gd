@@ -74,6 +74,7 @@ func cRepair(base, size uintptr) {
 	if debug.crepairs != 0 {
 		cRepairSite(gp)
 	}
+	cVirtUnseal(base, base+size)
 	pc, sp := sys.GetCallerPC(), sys.GetCallerSP()
 	stw := stopTheWorldGC(stwCRepair)
 	systemstack(func() {

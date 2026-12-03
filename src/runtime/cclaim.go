@@ -1147,6 +1147,7 @@ func c23PtrStore(p unsafe.Pointer, v unsafe.Pointer) unsafe.Pointer {
 		return v // the store faults
 	}
 	a &^= cPtrBits
+	cVirtUnseal(a, a+1)
 	s := spanOfHeap(a)
 	if gp := getg(); s == nil || gp.stack.lo <= a && a < gp.stack.hi {
 		// A variable of the stack or of the data: what its type
@@ -1696,6 +1697,9 @@ func c23Memmove(dst, src unsafe.Pointer, n uintptr) {
 	if cMoveFast(uintptr(dst), uintptr(src), n) {
 		return
 	}
+	// (A table of C++'s that is copied over is not the object's any
+	// more: cvirt.go.)
+	cVirtUnseal(uintptr(dst)&^cPtrBits, uintptr(dst)&^cPtrBits+n)
 	ds := cMoveBounds(dst, n)
 	ss := cMoveBounds(src, n)
 	// (Nothing to ask where no word that is copied to holds a
