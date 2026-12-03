@@ -1333,6 +1333,19 @@ func (g *gen) unionCast(e expr, to *ctype) (string, bool) {
 		}
 		e = c.x
 	}
+	// &a[0], the address of the first of the bytes: the array's.
+	if a, ok := e.(*addrOf); ok {
+		if d, ok := a.x.(*deref); ok {
+			e = d.x
+		}
+	}
+	if b, ok := e.(*binary); ok && b.op == "+" {
+		if c, ok := b.y.(*intConst); ok && c.v == 0 {
+			if _, ok := b.x.(*decay); ok {
+				e = b.x
+			}
+		}
+	}
 	var of expr
 	switch e := e.(type) {
 	case *decay:

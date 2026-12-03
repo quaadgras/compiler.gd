@@ -1104,7 +1104,10 @@ type union_value struct {
   pointers, `(T *)u.bytes`, `(T *)&u` or `(T *)up`, where it is written
   as that (`thin.go`'s `unionCast`: a cast, the placement `new` of the
   language), is taken for what it means: the union holds a `T`, as a
-  member. This is how Godot's Variant keeps a String, an Array or a
+  member. So is the address of the first of the bytes, `(T *)&u.bytes[0]`,
+  which Godot's Variant reaches the data of its object by: left as a
+  conversion of the bytes' address, the runtime looked for the union's
+  value at every use (a fifth of the time of a call in GDScript). This is how Godot's Variant keeps a String, an Array or a
   Callable in an array of bytes. A cast to a type with no pointer is to
   the bytes.
 - **An integer where another member is a pointer**, of a pointer's
