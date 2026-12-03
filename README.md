@@ -14,6 +14,8 @@ security for real-time graphics software running on personal devices.
 6. Small wasm/js binaries, under 500kb for a fmt hello world, cgo supported.
 7. Strict memory-safety checks on unsafe.Pointer usage and undefined behaviour.
 8. Goroutine-collection and runtime race-analysis that prevent memory tearing.
+9. Supports comma-seperated GOOS and GOARCH values for portable binaries.
+10. Compile-time evaluation of pure function results.
 
 ### Does it work?
 
