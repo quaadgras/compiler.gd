@@ -242,6 +242,11 @@ func Funcs(gd *base.Invocation, all []*ir.Func) {
 	}
 	handTypes := handOverTypes(gd, all)
 	ir.VisitFuncsBottomUp(all, func(list []*ir.Func, recursive bool) {
+		// A function without a body that is tagged already is one
+		// of another unit's (gd/unitesc.go), which has no callees.
+		if len(list) == 1 && len(list[0].Body) == 0 && list[0].Esc() == escFuncTagged {
+			return
+		}
 		Batch(gd, list, reassignOracles, handTypes)
 	})
 }

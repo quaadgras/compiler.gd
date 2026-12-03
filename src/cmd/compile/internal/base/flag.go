@@ -90,6 +90,8 @@ type CmdFlags struct {
 	CPUProfile         string       "help:\"write cpu profile to `file`\""
 	Complete           bool         "help:\"compiling complete package (no C or assembly)\""
 	Unit               bool         "help:\"compiling one file of a package whose files are compiled separately (cmd/cc)\""
+	UnitSum            string       "help:\"write what escape analysis finds of the unit's functions to `file` and stop (-unit)\""
+	UnitEsc            string       "help:\"read what escape analysis found of other units' functions from `file` (-unit)\""
 	ClobberDead        bool         "help:\"clobber dead stack slots (for debugging)\""
 	ClobberDeadReg     bool         "help:\"clobber dead registers (for debugging)\""
 	Dwarf              bool         "help:\"generate DWARF symbols\""

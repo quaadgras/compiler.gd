@@ -54,12 +54,47 @@ these differences:
 - **It initializes nothing.** A unit may not have an `init` function or
   a variable whose value Go computes when the package starts. What a
   unit has to do first is in functions that the root calls.
-- **Nothing is known of what it does not define**: a call to another
-  unit's function is not inlined, and what is passed to it escapes.
-  Only what a unit defines itself, which `//go:dupok` functions are, is
-  inlined and analysed. This is what separate compilation costs: Godot's
-  core benchmark runs 17% more instructions as units than as one
-  package (11.1G for 9.5G).
+- **Little is known of what it does not define**: a call to another
+  unit's function is not inlined. Only what a unit defines itself,
+  which `//go:dupok` functions are, is inlined. This is what separate
+  compilation costs: Godot's core benchmark runs 17% more instructions
+  as units than as one package (11.1G for 9.5G), before escape
+  analysis across units (below).
+
+## Escape analysis across units
+
+What escape analysis finds of a unit's functions is known to the units
+that call them. Before the units are compiled, each is analysed by
+itself (`-unitsum`): the compiler stops after escape analysis and
+writes, for each function that the unit defines, its parameters' notes
+(what it keeps of what it is passed, as export data says of an imported
+function), and the names of the functions that the unit declares. Each
+unit is then compiled (`-unitesc`) with the notes of the functions that
+it declares, which escape analysis takes as those of imported functions:
+a local whose address is passed to another unit's function that does
+not keep it stays on the stack, where it went to the heap before.
+
+In the first step a call to another unit's function is still taken to
+keep everything, so what is written of a function is more than it
+keeps when it is compiled with what is known of its callees, never
+less: the notes are true of the function that is compiled. They are
+used only where the unit's declaration has the same parameter types as
+the definition. Only the notes are passed on, not what the fork's
+analyses of sharing say of a function (a function with a body that is
+not known is as before for those).
+
+The summaries are kept in the cache beside the objects (`.esc`), under
+the key of the unit's file. The key of a unit's object is that of its
+file and of the notes of the functions that it declares: a change to a
+file whose functions keep what they kept before compiles that unit
+alone; one that changes what a function keeps compiles the units that
+call it too. `-d=nounitesc=1` compiles the units without the step.
+
+In Godot's export template (2,453 units) the step adds little to a
+build from nothing (10 minutes, as before). A game's run takes 132.2G
+instructions for 140.3G and 7% less CPU time; the engine benchmark's
+node part is 10% faster, its UI part 3.5%, physics about 4%. GDScript
+calls are unchanged.
 
 The object of a unit depends on that file, the compiler and its flags,
 and the build ids of the packages that may be imported: under a key of
@@ -90,6 +125,8 @@ what the package clause already says here.
 - The cache is trimmed by size alone: when the objects take more than
   10 GB (`$GDUNITCACHE`, in megabytes), those used longest ago are
   removed.
-- Escape analysis and inlining across units (summaries of what a unit's
-  functions do with their arguments, kept with its object) would take
-  back most of what separate compilation costs.
+- Inlining across units, and what the fork's analyses of sharing find,
+  are not passed between units. The summaries of the first step take
+  every call to another unit's function to keep what it is passed; a
+  second round of them would know more of functions that pass their
+  parameters on to another unit's.

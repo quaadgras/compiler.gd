@@ -200,10 +200,15 @@ func compilerKey() string {
 
 // compileUnits compiles the units, or takes their objects from the
 // cache, and returns the objects' files in the units' order.
+//
+// Unless -d=nounitesc, each unit is first analysed by itself, or its
+// summary taken from the cache (unitesc.go), and is then compiled with
+// what was found of the functions that it declares: its object's key is
+// that of its file and those.
 func compileUnits(archInit func(*ssagen.ArchInfo), gd *base.Invocation, args, units []string) []string {
 	keyed, pass, importcfg := unitArgs(gd, args)
 	common := sha256.New()
-	fmt.Fprintf(common, "gd unit 1\n%s\n%s\n%q\n%s", compilerKey(), *gd.Flag.LowerP, keyed, importsKey(importcfg))
+	fmt.Fprintf(common, "gd unit 2\n%s\n%s\n%q\n%s", compilerKey(), *gd.Flag.LowerP, keyed, importsKey(importcfg))
 	commonSum := common.Sum(nil)
 
 	dir := unitCacheDir()
@@ -216,8 +221,8 @@ func compileUnits(archInit func(*ssagen.ArchInfo), gd *base.Invocation, args, un
 		gd.AtExit(func() { os.RemoveAll(tmp) })
 	}
 
-	objs := make([]string, len(units))
-	var todo []int
+	// The key of each unit's file.
+	keys := make([]string, len(units))
 	for i, u := range units {
 		src, err := os.ReadFile(u)
 		if err != nil {
@@ -226,12 +231,86 @@ func compileUnits(archInit func(*ssagen.ArchInfo), gd *base.Invocation, args, un
 		h := sha256.New()
 		h.Write(commonSum)
 		h.Write(src)
-		sum := fmt.Sprintf("%x", h.Sum(nil))
-		objs[i] = filepath.Join(dir, sum[:2], sum+".o")
-		if st, err := os.Stat(objs[i]); err != nil {
+		keys[i] = fmt.Sprintf("%x", h.Sum(nil))
+	}
+	cached := func(file string) bool {
+		st, err := os.Stat(file)
+		if err != nil {
+			return false
+		}
+		if now := time.Now(); now.Sub(st.ModTime()) > time.Hour {
+			os.Chtimes(file, now, now) // used: trimUnitCache keeps it
+		}
+		return true
+	}
+
+	useEsc := gd.Debug.NoUnitEsc == 0
+	var escs []string // the inputs of -unitesc, by unit
+	objs := make([]string, len(units))
+	if useEsc {
+		sums := make([]string, len(units))
+		var todo []int
+		for i, k := range keys {
+			sums[i] = filepath.Join(dir, k[:2], k+".esc")
+			if !cached(sums[i]) {
+				todo = append(todo, i)
+			}
+		}
+		if gd.Debug.Units != 0 {
+			fmt.Fprintf(os.Stderr, "units: %d of %d to analyse\n", len(todo), len(units))
+		}
+		runUnits(archInit, gd, units, todo, sums, func(i int, out string) []string {
+			a := append(append([]string(nil), keyed...), pass...)
+			return append(a, "-unit", "-unitsum", out, units[i])
+		})
+
+		// What each function that a unit defines was found to do,
+		// from the first unit that defines it.
+		defined := make(map[string]string)
+		declared := make([][]string, len(units))
+		for i, file := range sums {
+			data, err := os.ReadFile(file)
+			if err != nil {
+				gd.Fatalf("units: %v", err)
+			}
+			for _, line := range strings.Split(string(data), "\n") {
+				kind, rest, _ := strings.Cut(line, "\t")
+				switch kind {
+				case unitSumDefined:
+					name, sum, _ := strings.Cut(rest, "\t")
+					if _, ok := defined[name]; !ok {
+						defined[name] = sum
+					}
+				case unitSumDeclared:
+					declared[i] = append(declared[i], rest)
+				}
+			}
+		}
+		escs = make([]string, len(units))
+		for i, k := range keys {
+			var b strings.Builder
+			for _, name := range declared[i] {
+				if sum, ok := defined[name]; ok {
+					b.WriteString(name + "\t" + sum + "\n")
+				}
+			}
+			escs[i] = b.String()
+			h := sha256.New()
+			io.WriteString(h, k)
+			io.WriteString(h, escs[i])
+			k2 := fmt.Sprintf("%x", h.Sum(nil))
+			objs[i] = filepath.Join(dir, k2[:2], k2+".o")
+		}
+	} else {
+		for i, k := range keys {
+			objs[i] = filepath.Join(dir, k[:2], k+".o")
+		}
+	}
+
+	var todo []int
+	for i, o := range objs {
+		if !cached(o) {
 			todo = append(todo, i)
-		} else if now := time.Now(); now.Sub(st.ModTime()) > time.Hour {
-			os.Chtimes(objs[i], now, now) // used: trimUnitCache keeps it
 		}
 	}
 	if gd.Debug.Units != 0 {
@@ -240,12 +319,55 @@ func compileUnits(archInit func(*ssagen.ArchInfo), gd *base.Invocation, args, un
 	if len(todo) == 0 {
 		return objs
 	}
+	var escDir string
+	if useEsc {
+		tmp, err := os.MkdirTemp("", "gd-unitesc")
+		if err != nil {
+			gd.Fatalf("units: %v", err)
+		}
+		defer os.RemoveAll(tmp)
+		escDir = tmp
+	}
+	procs := runtime.GOMAXPROCS(0)
+	each := max(1, min(4, procs/min(procs, len(todo))))
+	runUnits(archInit, gd, units, todo, objs, func(i int, out string) []string {
+		a := append(append([]string(nil), keyed...), pass...)
+		if useEsc {
+			f := filepath.Join(escDir, strconv.Itoa(i))
+			if err := os.WriteFile(f, []byte(escs[i]), 0o666); err != nil {
+				gd.Fatalf("units: %v", err)
+			}
+			a = append(a, "-unitesc", f)
+		}
+		return append(a, "-unit", fmt.Sprintf("-c=%d", each), "-o", out, units[i])
+	})
+	trimUnitCache(dir, append(objs, escFiles(dir, keys, useEsc)...))
+	return objs
+}
 
+// escFiles returns the units' summaries' files, which the cache keeps.
+func escFiles(dir string, keys []string, useEsc bool) []string {
+	if !useEsc {
+		return nil
+	}
+	var files []string
+	for _, k := range keys {
+		files = append(files, filepath.Join(dir, k[:2], k+".esc"))
+	}
+	return files
+}
+
+// runUnits runs the compiler on the units todo, several at a time, with
+// the arguments that args returns, each writing the file of outs, and
+// exits if one fails.
+func runUnits(archInit func(*ssagen.ArchInfo), gd *base.Invocation, units []string, todo []int, outs []string, args func(i int, out string) []string) {
+	if len(todo) == 0 {
+		return
+	}
 	// Several at a time, each with a few threads of its own for the
 	// functions of a large one.
 	procs := runtime.GOMAXPROCS(0)
 	par := min(procs, len(todo))
-	each := max(1, min(4, procs/par))
 	sem := make(chan struct{}, par)
 	// And no more at a time than the memory that is free has room
 	// for: a unit's compilation is taken to need sixty times its
@@ -255,6 +377,14 @@ func compileUnits(archInit func(*ssagen.ArchInfo), gd *base.Invocation, args, un
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	failed := false
+	fail := func(err error) {
+		mu.Lock()
+		failed = true
+		mu.Unlock()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "units: %v\n", err)
+		}
+	}
 	for _, i := range todo {
 		wg.Add(1)
 		need := int64(256 << 20)
@@ -267,19 +397,13 @@ func compileUnits(archInit func(*ssagen.ArchInfo), gd *base.Invocation, args, un
 			defer wg.Done()
 			defer budget.give(need)
 			defer func() { <-sem }()
-			if err := os.MkdirAll(filepath.Dir(objs[i]), 0o777); err != nil {
-				mu.Lock()
-				failed = true
-				mu.Unlock()
-				fmt.Fprintf(os.Stderr, "units: %v\n", err)
+			if err := os.MkdirAll(filepath.Dir(outs[i]), 0o777); err != nil {
+				fail(err)
 				return
 			}
-			tmp := fmt.Sprintf("%s.%d.tmp", objs[i], os.Getpid())
+			tmp := fmt.Sprintf("%s.%d.tmp", outs[i], os.Getpid())
 			sub := &base.Invocation{InProcess: true, Stderr: gd.Stderr, Stdout: gd.Stdout}
-			var a []string
-			a = append(a, keyed...)
-			a = append(a, pass...)
-			a = append(a, "-unit", fmt.Sprintf("-c=%d", each), "-o", tmp, units[i])
+			a := args(i, tmp)
 			done := make(chan struct{})
 			go func() {
 				defer close(done)
@@ -289,16 +413,11 @@ func compileUnits(archInit func(*ssagen.ArchInfo), gd *base.Invocation, args, un
 			sub.RunAtExitFuncs()
 			if sub.Status != 0 {
 				os.Remove(tmp)
-				mu.Lock()
-				failed = true
-				mu.Unlock()
+				fail(nil)
 				return
 			}
-			if err := os.Rename(tmp, objs[i]); err != nil {
-				mu.Lock()
-				failed = true
-				mu.Unlock()
-				fmt.Fprintf(os.Stderr, "units: %v\n", err)
+			if err := os.Rename(tmp, outs[i]); err != nil {
+				fail(err)
 			}
 		}(i)
 	}
@@ -306,8 +425,6 @@ func compileUnits(archInit func(*ssagen.ArchInfo), gd *base.Invocation, args, un
 	if failed {
 		gd.ErrorExit()
 	}
-	trimUnitCache(dir, objs)
-	return objs
 }
 
 // A memBudget is the memory that compilations running at one time may
@@ -395,7 +512,7 @@ func trimUnitCache(dir string, keep []string) {
 		files, _ := os.ReadDir(filepath.Join(dir, sub.Name()))
 		for _, f := range files {
 			info, err := f.Info()
-			if err != nil || !strings.HasSuffix(f.Name(), ".o") {
+			if err != nil || !strings.HasSuffix(f.Name(), ".o") && !strings.HasSuffix(f.Name(), ".esc") {
 				continue
 			}
 			all = append(all, entry{filepath.Join(dir, sub.Name(), f.Name()), info.Size(), info.ModTime()})

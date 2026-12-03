@@ -272,6 +272,10 @@ func Main(archInit func(*ssagen.ArchInfo), gd *base.Invocation, args []string) {
 	// The files that are compiled by themselves (units.go): their
 	// objects, compiled now or kept from before, go with the package's.
 	files := gd.Flagset.Args()
+	if gd.Flag.UnitSum != "" {
+		// What the unit's compilation says, it says then.
+		gd.Flag.LowerM = 0
+	}
 	if !gd.Flag.Unit {
 		if units, rest := splitUnits(files); len(units) > 0 {
 			if len(rest) == 0 {
@@ -382,7 +386,18 @@ func Main(archInit func(*ssagen.ArchInfo), gd *base.Invocation, args []string) {
 	// Large values are also moved off stack in escape analysis;
 	// because large values may contain pointers, it must happen early.
 	gd.Timer.Start("fe", "escapes")
-	escape.Funcs(gd, typecheck.Target(gd).Funcs)
+	escFuncs := typecheck.Target(gd).Funcs
+	if gd.Flag.UnitEsc != "" {
+		escFuncs = applyUnitEsc(gd, escFuncs)
+	}
+	escape.Funcs(gd, escFuncs)
+	if gd.Flag.UnitSum != "" {
+		// What escape analysis found is all that is wanted (unitesc.go).
+		writeUnitSum(gd)
+		gd.ExitIfErrors()
+		gd.FlushErrors()
+		return
+	}
 
 	// gd Phase F4: synthesise compute fns for every detected
 	// trivial forwarder. Must run after escape (so GdForwarder

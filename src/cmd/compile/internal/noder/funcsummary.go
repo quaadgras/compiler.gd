@@ -382,3 +382,45 @@ func splitSummary(line string) []string {
 	}
 	return strings.Split(line, " ")
 }
+
+// UnitEscText is what escape analysis found of a function that one unit
+// of a package defines (gd/unitesc.go), for the units that declare it:
+// its parameters' notes, as text.
+func UnitEscText(name *ir.Name) string {
+	var w textSummary
+	params := name.Type().RecvParams()
+	w.Len(len(params))
+	for _, f := range params {
+		w.String(f.Note)
+	}
+	return w.b.String()
+}
+
+// ReadUnitEscText gives the parameters of name, a function that the
+// unit declares, the notes of text (UnitEscText), and reports whether
+// it did: not if the text is not of as many parameters.
+func ReadUnitEscText(name *ir.Name, text string) bool {
+	r := &summaryText{words: splitSummary(text)}
+	params := name.Type().RecvParams()
+	if r.Len() != len(params) || r.bad {
+		return false
+	}
+	notes := make([]string, len(params))
+	for i := range notes {
+		notes[i] = r.String()
+	}
+	if r.bad || len(r.words) != 0 {
+		return false
+	}
+	for i, f := range params {
+		f.Note = notes[i]
+	}
+	return true
+}
+
+// FuncSummaryEscape returns s as a word of a summary's text.
+func FuncSummaryEscape(s string) string {
+	var w textSummary
+	w.String(s)
+	return w.b.String()
+}

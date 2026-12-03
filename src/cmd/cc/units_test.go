@@ -6,12 +6,14 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"internal/testenv"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"cmd/cc/internal/ccmain"
 )
@@ -82,6 +84,65 @@ func TestUnits(t *testing.T) {
 	}
 	if got := goRun(t, dir); got != string(want) {
 		t.Errorf("after a change, output differs from g++'s\ngot:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// TestUnitEscapes checks that a unit's locals whose addresses are passed
+// to another unit's functions stay on the stack when those functions do
+// not keep them (escape analysis across units), and that one that is
+// kept is moved to the heap.
+func TestUnitEscapes(t *testing.T) {
+	gxx, err := exec.LookPath("g++")
+	if err != nil {
+		t.Skip("no g++")
+	}
+	testenv.MustHaveGoBuild(t)
+	// b.cc is given a function of a name of its own, so that its unit is
+	// compiled (and its diagnostics printed), not taken from the cache.
+	src := t.TempDir()
+	for _, name := range []string{"a.cc", "b.cc", "v.h"} {
+		b, err := os.ReadFile(filepath.Join("testdata/unitesc", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if name == "b.cc" {
+			b = fmt.Appendf(b, "int unique_%d() { return 0; }\n", time.Now().UnixNano())
+		}
+		if err := os.WriteFile(filepath.Join(src, name), b, 0o666); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := []string{filepath.Join(src, "a.cc"), filepath.Join(src, "b.cc")}
+	bin := filepath.Join(t.TempDir(), "want")
+	if out, err := exec.Command(gxx, append([]string{"-std=gnu++17", "-w", "-o", bin}, files...)...).CombinedOutput(); err != nil {
+		t.Fatalf("g++: %v\n%s", err, out)
+	}
+	want, err := exec.Command(bin).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	unitsModule(t, dir, files...)
+	got := filepath.Join(t.TempDir(), "got")
+	cmd := testenv.Command(t, testenv.GoToolPath(t), "build", "-gcflags=-m", "-o", got, ".")
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("go build: %v\n%s", err, out)
+	}
+	moved := map[string]bool{}
+	for _, line := range strings.Split(string(out), "\n") {
+		if _, v, ok := strings.Cut(line, "moved to heap: "); ok && strings.Contains(line, "b_cc_") {
+			moved[v] = true
+		}
+	}
+	for v, heap := range map[string]bool{"a": false, "b": true, "c": false} {
+		if moved[v] != heap {
+			t.Errorf("%s moved to heap: %v, want %v\n%s", v, moved[v], heap, out)
+		}
+	}
+	if out, err := exec.Command(got).Output(); err != nil || string(out) != string(want) {
+		t.Errorf("output %q (%v), want %q", out, err, want)
 	}
 }
 
