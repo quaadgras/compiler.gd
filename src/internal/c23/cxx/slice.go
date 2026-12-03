@@ -39,6 +39,11 @@ func SliceData[T any](s *[]T) *T { return unsafe.SliceData(*s) }
 
 // SliceEnd is the address after the last element.
 func SliceEnd[T any](s *[]T) *T {
+	if v := *s; len(v) < cap(v) {
+		// (What SliceRealloc made has an element after the last:
+		// its address, which Go gives without a check of C's.)
+		return &v[:len(v)+1][len(v)]
+	}
 	p := unsafe.SliceData(*s)
 	if p == nil {
 		return nil

@@ -471,7 +471,7 @@ func checkptrConvC(p unsafe.Pointer, elem *_type, n uintptr) unsafe.Pointer {
 	if a := uintptr(p); elem.Pointers() && a >= minLegalPointer && a&(cPtrBits|cPoison) == 0 {
 		// (What most conversions are: checkptrConvCMoved's, before
 		// anything else is asked, and not asked there again.)
-		if cConvPureDataHas(a, elem, false) || cConvFast(a, elem, false) {
+		if cConvPureDataHas(a, elem, false) || cConvFast(a, elem, false) || cConvRangeHas(a, elem, false) {
 			return p
 		}
 		tried = true
@@ -485,7 +485,7 @@ func checkptrConvC(p unsafe.Pointer, elem *_type, n uintptr) unsafe.Pointer {
 func checkptrConvCLoad(p unsafe.Pointer, elem *_type, n uintptr) unsafe.Pointer {
 	tried := false
 	if a := uintptr(p); elem.Pointers() && a >= minLegalPointer && a&(cPtrBits|cPoison) == 0 {
-		if cConvPureDataHas(a, elem, true) || cConvFast(a, elem, true) {
+		if cConvPureDataHas(a, elem, true) || cConvFast(a, elem, true) || cConvRangeHas(a, elem, true) {
 			return p
 		}
 		tried = true
@@ -540,13 +540,18 @@ func checkptrConvCMoved(p unsafe.Pointer, elem *_type, load, tried bool) unsafe.
 	// (A conversion in the data is kept under its address, once the
 	// address is known to be a variable's that has a type: one that
 	// is kept is that, whatever ok says.)
-	k, ok := cConvPureKey(a, elem, load)
+	// (The sweep's number from before the object is looked at: what
+	// is kept of where the object is holds until the next.)
+	gen := atomic.Load(&mheap_.sweepgen)
+	k, ok, rg := cConvPureKey(a, elem, load)
 	if cConvPureHas(&k) {
+		cConvRangeAdd(a, &rg, gen)
 		return p
 	}
 	r := checkptrConvCRest(p, elem, load)
 	if r == p && (ok || cConvPureData(a, &k)) {
 		cConvPureAdd(&k)
+		cConvRangeAdd(a, &rg, gen)
 	}
 	return r
 }
@@ -573,7 +578,8 @@ func checkptrConvCRest(p unsafe.Pointer, elem *_type, load bool) unsafe.Pointer 
 			return q
 		}
 	}
-	if s := spanOfHeap(a); s != nil && !s.isUserArenaChunk && s.spanclass.c() {
+	s := spanOfHeap(a)
+	if s != nil && !s.isUserArenaChunk && s.spanclass.c() {
 		i := s.objIndex(a)
 		limit := s.base() + i*s.elemsize + s.cSizeOf(i)
 		if a > limit {
@@ -590,39 +596,43 @@ func checkptrConvCRest(p unsafe.Pointer, elem *_type, load bool) unsafe.Pointer 
 		cClaim(s, i, a, elem, 1, load, true)
 		return p
 	}
-	if base, vsize, typ, typed, state := checkptrVar(a); state != varNone {
-		// A variable of the stack or of the data (stackvar.go),
-		// or what is in none that is known: the byte after a
-		// variable, a frame of the runtime's.
-		if state == varUnknown || elem.Size_ > vsize-(a-base) {
-			return unsafe.Pointer(a | cEnd)
-		}
-		if elem.Pointers() && a&(uintptr(min(elem.Align_, goarch.PtrSize))-1) != 0 {
-			checkptrStop("checkptr: misaligned pointer conversion")
-			return p
-		}
-		if !typed {
-			// Bytes, which a conversion claims.
+	// (What is in the heap is no variable of the stack or of the data,
+	// and is not looked for among them.)
+	if s == nil {
+		if base, vsize, typ, typed, state := checkptrVar(a); state != varNone {
+			// A variable of the stack or of the data (stackvar.go),
+			// or what is in none that is known: the byte after a
+			// variable, a frame of the runtime's.
+			if state == varUnknown || elem.Size_ > vsize-(a-base) {
+				return unsafe.Pointer(a | cEnd)
+			}
+			if elem.Pointers() && a&(uintptr(min(elem.Align_, goarch.PtrSize))-1) != 0 {
+				checkptrStop("checkptr: misaligned pointer conversion")
+				return p
+			}
+			if !typed {
+				// Bytes, which a conversion claims.
+				checkptrConvVar(a-base, vsize, typ, typed, elem, elem.Size_, load, true)
+				return p
+			}
+			// Its words are what its type says, which no conversion
+			// claims: a pointer that is not what is there (one before
+			// the first element of an array, made to be compared) is one
+			// that nothing is loaded or stored through.
+			mp := acquirem()
+			was, wasFail := mp.cprobe, mp.cprobeFail
+			mp.cprobe, mp.cprobeFail = true, false
 			checkptrConvVar(a-base, vsize, typ, typed, elem, elem.Size_, load, true)
+			failed := mp.cprobeFail
+			mp.cprobe, mp.cprobeFail = was, wasFail
+			releasem(mp)
+			if failed {
+				return unsafe.Pointer(a | cEnd)
+			}
 			return p
 		}
-		// Its words are what its type says, which no conversion
-		// claims: a pointer that is not what is there (one before
-		// the first element of an array, made to be compared) is one
-		// that nothing is loaded or stored through.
-		mp := acquirem()
-		was, wasFail := mp.cprobe, mp.cprobeFail
-		mp.cprobe, mp.cprobeFail = true, false
-		checkptrConvVar(a-base, vsize, typ, typed, elem, elem.Size_, load, true)
-		failed := mp.cprobeFail
-		mp.cprobe, mp.cprobeFail = was, wasFail
-		releasem(mp)
-		if failed {
-			return unsafe.Pointer(a | cEnd)
-		}
-		return p
 	}
-	if s := spanOfHeap(a); s != nil && !s.isUserArenaChunk {
+	if s != nil && !s.isUserArenaChunk {
 		// An object of Go's: its slot. A variable of C's that Go
 		// allocated is its value, and the byte after it is what a
 		// pointer to its end is in (cObjectIsC): a pointer there is to
@@ -1484,29 +1494,35 @@ const (
 // to elem, and whether a is in an object that Go allocated as a type,
 // in its first value: if not, k is of an address of the data, which a
 // may be or not (cConvPureData).
-func cConvPureKey(a uintptr, elem *_type, load bool) (k cConvPure, object bool) {
+func cConvPureKey(a uintptr, elem *_type, load bool) (k cConvPure, object bool, rg cConvRange) {
 	k.elem = uintptr(unsafe.Pointer(elem))
 	if load {
 		k.more = cConvPureLoad
 	}
 	if getg().m.cprobe {
-		return k, false
+		return k, false, rg
 	}
 	s := spanOfHeap(a)
 	if s == nil {
 		k.at = a
 		k.more |= cConvPureIsData | uintptr(cUnionGlobals.n.Load())
-		return k, false
+		return k, false, rg
 	}
 	if s.isUserArenaChunk || s.spanclass.c() {
-		return k, false
+		return k, false, rg
 	}
 	base := s.base() + s.objIndex(a)*s.elemsize
 	typ, tbase := checkptrObjectType(s, base)
 	if typ == nil || a < tbase {
-		return k, false
+		return k, false, rg
 	}
 	off, extent := a-tbase, base+s.elemsize-tbase
+	lo, hi, stride := a, a+1, uintptr(1)
+	if size := typ.Size_; size != 0 && size < 1<<32 && extent/size > 1 && !cObjectIsC(typ) {
+		// (Every value of the array that is whole in the object has
+		// the conversion at the same place in it.)
+		lo, hi, stride = tbase+off%size, tbase+extent/size*size, size
+	}
 	if size := typ.Size_; size != 0 && off >= size && !cObjectIsC(typ) {
 		// A later value of an array of the type (the elements of a
 		// slice, which a vector of C++'s is walked over by): the
@@ -1514,16 +1530,20 @@ func cConvPureKey(a uintptr, elem *_type, load bool) (k cConvPure, object bool) 
 		// the object what it says of it in the first.
 		i := off / size
 		if (i+1)*size > extent {
-			return k, false
+			return k, false, rg
 		}
 		off -= i * size
 	}
 	if off >= cConvPureOff || extent >= cConvPureExtent || elem.Size_ > typ.Size_ || off > typ.Size_-elem.Size_ {
-		return k, false
+		return k, false, rg
 	}
 	k.at = uintptr(unsafe.Pointer(typ))
 	k.more |= off | extent<<24
-	return k, true
+	rg = cConvRange{lo: lo, hi: hi, elem: k.elem, stride: uint32(stride)}
+	if load {
+		rg.elem |= 1
+	}
+	return k, true, rg
 }
 
 // cConvPureData reports whether a, which is in no object of the heap,
@@ -1551,6 +1571,62 @@ func cConvPureDataHas(a uintptr, elem *_type, load bool) bool {
 		k.more |= cConvPureLoad
 	}
 	return cConvPureHas(&k)
+}
+
+// A cConvRange is where in an object that Go allocated as a type a
+// conversion that cConvPure keeps passed: at lo, and at every stride
+// bytes after it that is before hi, the same place in each value of the
+// array that the object is. A P keeps them by the page of the address
+// and the type, and asks them once the object is known not to be C's: what a loop that steps a pointer of
+// C++'s through a vector converts is found by two comparisons and a
+// division, with nothing looked up.
+//
+// The object is the one that was looked at for as long as it is not
+// freed, and nothing frees it before the next sweep begins, since a
+// pointer of the program's was in it after the last began: gen is the
+// sweep's number (mheap_.sweepgen) from before the object was looked
+// at, and what has another is not used.
+type cConvRange struct {
+	lo, hi uintptr
+	elem   uintptr // *_type, and 1 if the conversion is one that is loaded through only
+	stride uint32
+	gen    uint32
+}
+
+func (pp *p) cConvRangeSlot(a, elem uintptr) *cConvRange {
+	h := a/pageSize ^ elem>>5 ^ elem
+	return &pp.cConvRanges[h%uintptr(len(pp.cConvRanges))]
+}
+
+// cConvRangeHas reports whether the conversion of a to a pointer to
+// elem is at a place of an object of Go's that is kept.
+func cConvRangeHas(a uintptr, elem *_type, load bool) bool {
+	e := uintptr(unsafe.Pointer(elem))
+	if load {
+		e |= 1
+	}
+	mp := acquirem()
+	ok := false
+	if pp := mp.p.ptr(); pp != nil && !mp.cprobe {
+		r := pp.cConvRangeSlot(a, e)
+		ok = r.elem == e && a-r.lo < r.hi-r.lo && uint32(a-r.lo)%r.stride == 0 && r.gen == atomic.Load(&mheap_.sweepgen)
+	}
+	releasem(mp)
+	return ok
+}
+
+// cConvRangeAdd keeps r, if cConvPureKey made one, for the page that
+// a is in.
+func cConvRangeAdd(a uintptr, r *cConvRange, gen uint32) {
+	if r.elem == 0 || r.hi-r.lo >= 1<<32 || runtimeFreegcEnabled {
+		return
+	}
+	mp := acquirem()
+	if pp := mp.p.ptr(); pp != nil && !mp.cprobe {
+		r.gen = gen
+		*pp.cConvRangeSlot(a, r.elem) = *r
+	}
+	releasem(mp)
 }
 
 func (pp *p) cConvPureSlot(k *cConvPure) *cConvPure {

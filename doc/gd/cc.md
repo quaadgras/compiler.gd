@@ -1279,6 +1279,18 @@ draws Godot's fonts with virtual calls in loops over vectors, spent over
 a third of a game's start in those checks.) A game's run takes 81.1G
 instructions for 132.2G.
 
+What that table is asked with still takes the object's span and type to
+make. So a P also keeps where in an object of Go's such a conversion
+passed (`cConvRange`): from an address, every so many bytes, to the end
+of the array, for a type; it is found by the page of the address, and
+holds until the next sweep begins, before which nothing frees the object.
+A pointer that steps through a vector is then checked by two comparisons
+and a division. The `end` of a vector is the address of the element that
+its array has after the last, which Go gives with no check of C's
+(`SliceEnd`). And a load of a number from a variable of C's that Go moved
+to the heap is no longer looked for among the variables of the program's
+data first. The game's run takes 72.2G instructions.
+
 libwebp, encoding a picture of 1024 by 768 lossily, takes 0.4 s, where it
 took 14 s, and 1.0 s without SIMD (native: 0.04 s, and 0.10 s without).
 astcenc, 256 by 256 at its medium setting, takes 1.4 s, where it took 25 s,

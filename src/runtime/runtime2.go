@@ -1003,6 +1003,7 @@ type p struct {
 	cHeaders     [64]cHeaderEnt    // gd: the spans of C's small objects that c23Header looked up, by page (cclaim.go)
 	dataCache    [256]dataCacheEnt // gd: the variables of the data that were looked up, by address (stackvar.go)
 	cConvPures   [512]cConvPure    // gd: the conversions of C's pointers that are of types only and passed (checkptr.go)
+	cConvRanges  [256]cConvRange   // gd: where in objects of Go's those conversions passed, by page (checkptr.go)
 	varCacheNext uint8
 
 	// gd: the conversions of pointers that passed their checks
