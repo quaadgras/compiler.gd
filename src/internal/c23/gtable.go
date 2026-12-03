@@ -12,7 +12,7 @@ func gTableSlot() *unsafe.Pointer
 // A gTable is what C's library keeps for one goroutine, which is a C
 // thread. Only its goroutine uses it.
 type gTable struct {
-	tls    map[*TLS]*Void   // the goroutine's _Thread_local objects (thread.go)
+	tls    []*Void          // the goroutine's _Thread_local objects, by TLS.id (thread.go)
 	Keys   map[uint32]*Void // its pthread_setspecific values (thread.go)
 	fe     fenvState        // its floating-point environment (fenv.go)
 	Sig    *SigThread       // its signal state (sigaction.go)

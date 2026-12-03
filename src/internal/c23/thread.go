@@ -19,9 +19,13 @@ import (
 // new (allocated and initialized) the first time it uses it.
 type TLS struct {
 	new func() *Void
+	id  uint32 // which of a goroutine's objects it is (gTable.tls)
 }
 
-func NewTLS(new func() *Void) *TLS { return &TLS{new: new} }
+// tlsCount is the number of TLSs that were made.
+var tlsCount atomic.Uint32
+
+func NewTLS(new func() *Void) *TLS { return &TLS{new: new, id: tlsCount.Add(1) - 1} }
 
 // gSelf returns the calling goroutine's table, which identifies it while
 // it runs.
@@ -36,17 +40,32 @@ func GSelf() *gTable {
 	return tb
 }
 
-// Get returns the calling goroutine's object.
+// Get returns the calling goroutine's object: the id'th of the table's,
+// an index and no lookup, since C++ reaches for a thread_local at every
+// call of the functions that have one.
 func (t *TLS) Get() *Void {
 	tb := GSelf()
-	if p, ok := tb.tls[t]; ok {
-		return p
+	if int(t.id) < len(tb.tls) {
+		if p := tb.tls[t.id]; p != nil {
+			return p
+		}
 	}
-	if tb.tls == nil {
-		tb.tls = map[*TLS]*Void{}
+	return t.make(tb)
+}
+
+// make is Get for the goroutine's first use of t.
+func (t *TLS) make(tb *gTable) *Void {
+	if int(t.id) >= len(tb.tls) {
+		tls := make([]*Void, max(int(t.id)+1, 2*len(tb.tls), 16))
+		copy(tls, tb.tls)
+		tb.tls = tls
 	}
 	p := t.new()
-	tb.tls[t] = p
+	if p == nil {
+		// (An object is never nil; one that is, is made again.)
+		return nil
+	}
+	tb.tls[t.id] = p
 	return p
 }
 
