@@ -51,6 +51,17 @@ these differences:
   (a class that the C file only declares): the unit may have pointers
   to it, and the unit that declares the struct in full, or the root,
   gives the type.
+- **What it says of another unit's is checked by who made the units.**
+  The linker binds names and looks at no types: a unit that declared
+  another's `char *` as an integer would have a pointer that nothing
+  gave it. cmd/cc's root compares, for every function and object that
+  more than one unit declares, the types that the units give it, and
+  the members of the structs of C's that those types name, as far as
+  their pointers lead (`unitsAgree`): units that do not agree are not
+  made into a package. A struct that one unit has only declared is the
+  other's. What is not compared yet: a struct that a unit declares and
+  another defines is a `*c23.Void` to the first, so the first may pass a
+  pointer to anything where the second takes a pointer to the struct.
 - **It initializes nothing.** A unit may not have an `init` function or
   a variable whose value Go computes when the package starts. What a
   unit has to do first is in functions that the root calls.

@@ -5,6 +5,8 @@
 package c23
 
 import (
+	"os"
+	"strconv"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -23,6 +25,11 @@ var deviceDirs = [...]string{"/dev/input/", "/dev/hidraw", "/dev/video", "/dev/u
 // ok is false if it is not.
 func openDevice(name string, flags int32) (fd int32, ok bool) {
 	dev := false
+	if strings.Contains(name, "/../") || strings.HasSuffix(name, "/..") {
+		// A name that leaves the directory is of some other device
+		// (/dev/input/../ptmx), whose requests are not these.
+		return 0, false
+	}
 	for _, d := range deviceDirs {
 		dev = dev || strings.HasPrefix(name, d)
 	}
@@ -229,3 +236,24 @@ func UnmapFile(p *Void, length uint64) {
 
 // CanMapFile reports whether memory of the system's is C's to use.
 const CanMapFile = runtimeAMD64
+
+// memFile reports whether f is the memory of a process (/proc/pid/mem,
+// by whatever name the program opened it): reads and writes of it are
+// of memory that the program was not given.
+func memFile(f *os.File) bool {
+	c, err := f.SyscallConn()
+	if err != nil {
+		return false
+	}
+	mem := false
+	c.Control(func(fd uintptr) {
+		const procfs = 0x9fa0
+		var st syscall.Statfs_t
+		if syscall.Fstatfs(int(fd), &st) != nil || st.Type != procfs {
+			return
+		}
+		link, err := os.Readlink("/proc/self/fd/" + strconv.Itoa(int(fd)))
+		mem = err != nil || strings.HasSuffix(link, "/mem")
+	})
+	return mem
+}

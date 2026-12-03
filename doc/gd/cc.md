@@ -117,11 +117,27 @@ func c0_name(c c23.UInt) *c23.Char {
 - **Pointers to functions** point to a descriptor (`c23.Func`). A call
   through one passes every pointer as a `*c23.Void`: C and C++ call
   functions whose types differ in what their pointers point to (a
-  virtual function's `this`), which to Go are different types.
+  virtual function's `this`), which to Go are different types. What
+  the call passes is whatever the program had a pointer to, of the type
+  that the pointer to the function was cast to: so a function with a
+  parameter that points to a type is not what its descriptor holds, but
+  a function that converts each such pointer, checked as a cast of a
+  `void *` is, and calls it (`convertsParams`). A comparison function
+  given to `qsort`, a thread's function, a callback kept in a struct
+  all go through it; one whose pointers are to bytes or to nothing that
+  is said is called as it is. A virtual function is no exception: the
+  table that the call found it in is the class's only if the program
+  did not store another's in the object. The conversions cost a virtual
+  call about 45 cycles for each pointer it is given, `this` being one.
 - **malloc** gives an object of spans that the runtime keeps for C
   (below): n bytes to every check, and words that are what the first
   conversion of a pointer over them claims them for, which later
-  conversions are compared with. `free` does nothing.
+  conversions are compared with. `free` does nothing. Where the
+  pointer that malloc gives is of a type that is larger than what was
+  asked for (`struct big *p = malloc(8)`), it is a pointer to the end
+  of its object, which nothing is loaded or stored through until a
+  conversion finds a type that fits; a struct that ends in an array is
+  the exception, as it is elsewhere, if the array begins in the object.
 - **A union** with no pointer in it is its bytes to Go. One that has a
   pointer is the bytes of its members without one and a pointer to an
   object of the heap, in which whatever of it has a pointer is
@@ -377,7 +393,12 @@ that ends:
   flock`; a stack that `pthread_attr_setstack` or `sigaltstack` is
   given is kept and not used. What the system fills in for the library
   (`stat`, `termios`, `getrusage`) is a variable of Go's first, and is
-  stored in C's memory by the library.
+  stored in C's memory by the library. The memory of a process as a
+  file (`/proc/self/mem`, by any name: the library asks what it opened)
+  is not opened. An integer that the program read somewhere
+  (`/proc/self/maps`) is not the address of anything it may use: not of
+  the runtime's memory, nor of the first thread's stack, the vdso or
+  the shadow (`rtProcOwned`).
 - **`free` and `realloc`.** `free` does nothing: the collector frees.
   `realloc` copies what the object has from its pointer on, if that is
   an object of the heap, and is a fault for anything else.
@@ -674,8 +695,9 @@ What this does not do yet:
   not say what kind of package its function is of.
 - **A store and its check are two steps**: another thread that claims
   the word between them is not seen.
-- **C's own atomics** (`_Atomic`) store what they are given with no
-  look at the word.
+- **C's own atomics** (`_Atomic`) store as other stores do: an integer
+  looks at the word first, and a pointer or a `uintptr_t` is stored as
+  the word that it is. The loads are not checked.
 - **`new`** and the variables that the compiler moves to the heap are
   Go objects still, with the byte after them.
 - **wasm.**
@@ -1136,6 +1158,9 @@ type union_value struct {
   what is stored (`c23.ConvHard`). Not for bytes, which are a view of
   anything already, nor for a class with a mutable member, nor in C,
   where a pointer to const converts to one that is not with no cast.
+  Not stopped yet: the view copied by `memcpy` into a pointer that is
+  not to const, which nothing converted
+  (`const_view_memcpy` in `TestUnsafe`'s status.txt).
 - **A pointer with no type** is converted by the runtime. C has a
   member at the union's address, and the union at a member's, so a
   `void *` that is one is converted to the other, in another function,

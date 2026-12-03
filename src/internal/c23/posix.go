@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"syscall"
 )
 
 // POSIX's file descriptors (unistd.h, fcntl.h): small ints that name
@@ -280,7 +281,7 @@ func Open(name string, flags int32, mode uint32) int32 {
 	if fd, ok := openDevice(name, flags); ok {
 		return fd
 	}
-	f, err := os.OpenFile(name, flag, GoMode(mode))
+	f, err := OpenFile(name, flag, GoMode(mode))
 	if err != nil {
 		SetErrnoOf(err)
 		return -1
@@ -319,4 +320,15 @@ func GoMode(mode uint32) os.FileMode {
 		m |= os.ModeSticky
 	}
 	return m
+}
+
+// OpenFile is os.OpenFile for a file that the program names, which is
+// not the memory of a process.
+func OpenFile(name string, flag int, perm os.FileMode) (*os.File, error) {
+	f, err := os.OpenFile(name, flag, perm)
+	if err == nil && memFile(f) {
+		f.Close()
+		return nil, syscall.EACCES
+	}
+	return f, err
 }

@@ -13,6 +13,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"runtime/debug"
 	"sort"
@@ -70,6 +71,8 @@ type unitInfo struct {
 	Undefs  map[string]string // those it calls and does not define: the Go name, and C's
 	Opaques []string          // the types it has only declared
 	Types   map[string]string // the classes it defines: the Go type, and its layout
+	Sigs    map[string]string // its functions and objects with external linkage: the Go name, and its type (unitSig)
+	Recs    map[string]string // the structs and unions of C's that those types name, and their members
 	Main    bool              // it has main
 	Sum     string            // the hash of its Go
 	Inputs  map[string]string // what the translation read, and its hash ("" for a file that was not there)
@@ -84,6 +87,16 @@ func (in *unitInfo) undef(goName, cName string) {
 		in.Undefs = map[string]string{}
 	}
 	in.Undefs[goName] = cName
+}
+
+// sig records the Go type that the unit gives to a function or an
+// object with external linkage, which every unit must give it alike:
+// nothing else checks what one unit passes to another.
+func (in *unitInfo) sig(goName, goType string) {
+	if in.Sigs == nil {
+		in.Sigs = map[string]string{}
+	}
+	in.Sigs[goName] = goType
 }
 
 func (in *unitInfo) setImports(used map[string]bool, libc map[string]bool) {
@@ -426,7 +439,7 @@ func translateUnitFiles(files []unitFile, o options, dir, root string) (translat
 				return
 			}
 		}
-	in := newInputs()
+		in := newInputs()
 		in.root, in.read = root, read
 		b, err := in.readFile(f)
 		if err != nil {
@@ -559,6 +572,18 @@ func readUnitInfo(name string) *unitInfo {
 	return in
 }
 
+// cNameOf is C's name of the Go name of a function or an object, for
+// an error.
+func cNameOf(goName string, o options) string {
+	n := strings.TrimPrefix(goName, o.prefix)
+	for _, kind := range []string{"c_", "g_"} {
+		if rest, ok := strings.CutPrefix(n, kind); ok {
+			return rest
+		}
+	}
+	return n
+}
+
 // unitRoot is the Go of the root of the units: the file of the package
 // that is compiled as Go is, which has what no unit can have alone.
 func unitRoot(infos []*unitInfo, o options) ([]byte, error) {
@@ -570,6 +595,9 @@ func unitRoot(infos []*unitInfo, o options) ([]byte, error) {
 	undef := map[string]string{}
 	undefIn := map[string]string{}
 	main := ""
+	if err := unitsAgree(infos, o); err != nil {
+		return nil, err
+	}
 	for _, in := range infos {
 		for _, p := range in.Imports {
 			imports[p] = true
@@ -665,4 +693,228 @@ func unitRoot(infos []*unitInfo, o options) ([]byte, error) {
 		b.WriteString("\nfunc init() { cc_init() }\n")
 	}
 	return []byte(b.String()), nil
+}
+
+// What the units of a package must agree on. Each is compiled by
+// itself, with its own declarations of what the others define, and the
+// linker joins them by name: so a unit that declared another's char *
+// as a long, or its struct with other members, would pass what it likes
+// for a pointer, and nothing would look. The root looks: every unit
+// says the type it gives to each function and object with external
+// linkage (unitSig), and the members of the structs and unions of C's
+// that those types name (C's are each unit's own: a tag does not say
+// which type it is), and two units that name the same thing must say
+// the same. A type that one of them has only declared is the other's:
+// what it points to is used by the one that knows what it is.
+
+// unitSig is the type t of the function or object s, as every unit that
+// declares it must have it.
+func (g *gen) unitSig(s *symbol, t *ctype) string {
+	return g.sigType(t, !strings.HasPrefix(s.name, "_Z"))
+}
+
+// sigType describes t by what its values are in memory and by the
+// names of what its pointers point to. cabi: the name it is for is not
+// mangled, so a class of C++'s in it may be a unit of C's struct.
+func (g *gen) sigType(t *ctype, cabi bool) string {
+	switch {
+	case t == nil:
+		return "?"
+	case t.isPtr():
+		if t.elem != nil && t.elem.kind == kVoid {
+			return "*void"
+		}
+		if t.elem != nil && t.elem.kind == kFunc {
+			// A descriptor, which says what it is of when it is
+			// called (c23.FuncOf): units need not agree on it, and
+			// Godot's do not, on EGL's functions whose pixmap is an
+			// integer to X11 and a pointer to Wayland.
+			return "*func"
+		}
+		return "*" + g.sigType(t.elem, cabi)
+	case t.kind == kArray:
+		if t.n < 0 {
+			return "[?]" + g.sigType(t.elem, cabi)
+		}
+		return fmt.Sprintf("[%d]%s", t.n, g.sigType(t.elem, cabi))
+	case t.kind == kStruct && t.rec != nil:
+		return g.sigRecord(t, cabi)
+	case t.kind == kFunc && t.fn != nil:
+		var b strings.Builder
+		b.WriteString("func(")
+		for i, p := range t.fn.params {
+			if i > 0 {
+				b.WriteString(", ")
+			}
+			b.WriteString(g.sigType(p, cabi))
+		}
+		if t.fn.variadic {
+			b.WriteString(", ...")
+		}
+		if !t.fn.proto && len(t.fn.params) == 0 {
+			b.WriteString("?")
+		}
+		b.WriteString(") ")
+		b.WriteString(g.sigType(t.fn.ret, cabi))
+		return b.String()
+	case t.kind == kVoid:
+		return "void"
+	case t.kind == kBool:
+		return "bool"
+	case t.kind == kIntCap || t.kind == kUIntCap:
+		return "intcap"
+	case t.isFloat():
+		return fmt.Sprintf("f%d", t.sizeof())
+	case t.isInteger():
+		if t.isUnsigned() {
+			return fmt.Sprintf("u%d", t.sizeof())
+		}
+		return fmt.Sprintf("i%d", t.sizeof())
+	case t.kind == kMemPtr:
+		return "memptr"
+	}
+	return fmt.Sprintf("k%d:%d", t.kind, t.sizeof())
+}
+
+// sigRecord is the name of a struct or a union in a type that units
+// must agree on. C's is named by its tag, and its members are kept
+// for the root to compare; one without a tag is its members.
+func (g *gen) sigRecord(t *ctype, cabi bool) string {
+	r := t.rec
+	kw := "struct "
+	if r.union {
+		kw = "union "
+	}
+	k := ""
+	if r.tag != "" {
+		k = completeKey(t)
+	}
+	if strings.HasPrefix(k, "c++:") && !r.cdecl && !(cabi && r.inst == nil && r.mtag == "" && k == fmt.Sprintf("c++:%d%s", len(r.tag), r.tag)) {
+		// A class of C++'s: one type in every unit, by its name
+		// (unitTypeName), whose layouts the root compares.
+		return g.mirror(t)
+	}
+	// (C++ gives a struct that only a typedef names the typedef's name
+	// for a tag: so it is C's name of it here too.)
+	name := r.tag
+	if name == "" {
+		name = r.tdName
+	}
+	if !r.complete {
+		if name == "" {
+			return kw + "?"
+		}
+		return kw + name
+	}
+	if g.sigBusy == nil {
+		g.sigBusy = map[*record]bool{}
+	}
+	if g.sigBusy[r] {
+		if name == "" {
+			return kw + "?"
+		}
+		return kw + name
+	}
+	g.sigBusy[r] = true
+	shape := g.sigMembers(r, cabi)
+	delete(g.sigBusy, r)
+	if name != "" {
+		key := kw + name
+		if old, ok := g.info.Recs[key]; !ok || old == shape {
+			if g.info.Recs == nil {
+				g.info.Recs = map[string]string{}
+			}
+			g.info.Recs[key] = shape
+			return key
+		}
+		// (Two types of the unit with one name, a tag's and a
+		// typedef's: the second is its members.)
+	}
+	return kw + "{" + shape + "}"
+}
+
+// sigMembers describes the members of r: where each is, and its type.
+func (g *gen) sigMembers(r *record, cabi bool) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%d/%d", r.size, r.align)
+	for _, f := range r.fields {
+		if f.bits >= 0 {
+			fmt.Fprintf(&b, "; %d.%d+%d %s", f.off, f.bitAt, f.bits, g.sigType(f.t, cabi))
+			continue
+		}
+		fmt.Fprintf(&b, "; %d %s", f.off, g.sigType(f.t, cabi))
+	}
+	return b.String()
+}
+
+// sigKey finds the structs and unions that a type names by tag.
+var sigKey = regexp.MustCompile(`(struct|union) [A-Za-z_][A-Za-z_0-9]*`)
+
+// unitsAgree checks that the units give one type to each name that
+// several of them declare.
+func unitsAgree(infos []*unitInfo, o options) error {
+	type pair struct {
+		key  string
+		a, b *unitInfo
+	}
+	same := map[pair]bool{}
+	// differ reports the struct or union of C's that the type x of a
+	// names and that b has with other members.
+	var differ func(x string, a, b *unitInfo) string
+	differ = func(x string, a, b *unitInfo) string {
+		for _, key := range sigKey.FindAllString(x, -1) {
+			ra, ok := a.Recs[key]
+			rb, ok2 := b.Recs[key]
+			if !ok || !ok2 || same[pair{key, a, b}] {
+				continue // (one that a unit has only declared is the other's)
+			}
+			same[pair{key, a, b}] = true
+			if ra != rb {
+				return key
+			}
+			if k := differ(ra, a, b); k != "" {
+				return k
+			}
+		}
+		return ""
+	}
+	first := map[string]*unitInfo{}
+	for _, in := range infos {
+		for _, name := range sorted(in.Sigs) {
+			sig := in.Sigs[name]
+			old, ok := first[name]
+			if !ok {
+				first[name] = in
+				continue
+			}
+			was := old.Sigs[name]
+			if !sameSig(was, sig) {
+				return fmt.Errorf("%s and %s declare %s differently:\n\t%s: %s\n\t%s: %s", old.File, in.File, cNameOf(name, o), old.File, was, in.File, sig)
+			}
+			if key := differ(sig, old, in); key != "" {
+				return fmt.Errorf("%s and %s declare %s with a %s that they define differently:\n\t%s: %s\n\t%s: %s", old.File, in.File, cNameOf(name, o), key, old.File, old.Recs[key], in.File, in.Recs[key])
+			}
+			if strings.HasPrefix(was, "[?]") {
+				first[name] = in
+			}
+		}
+	}
+	return nil
+}
+
+// sameSig reports whether two units' types of one name agree: an array
+// whose length one of them does not know is the other's array.
+func sameSig(a, b string) bool {
+	if a == b {
+		return true
+	}
+	if strings.HasPrefix(b, "[?]") {
+		a, b = b, a
+	}
+	if elem, ok := strings.CutPrefix(a, "[?]"); ok && strings.HasPrefix(b, "[") {
+		if i := strings.Index(b, "]"); i > 0 {
+			return b[i+1:] == elem
+		}
+	}
+	return false
 }

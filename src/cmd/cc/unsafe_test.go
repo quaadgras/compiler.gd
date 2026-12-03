@@ -52,8 +52,10 @@ func TestUnsafe(t *testing.T) {
 	if err != nil || len(files) == 0 {
 		t.Fatalf("no programs: %v", err)
 	}
+	cxx, _ := filepath.Glob("testdata/unsafe/*.cc")
+	files = append(files, cxx...)
 	for _, file := range files {
-		name := strings.TrimSuffix(filepath.Base(file), ".c")
+		name := strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
 		src, err := filepath.Abs(file)
 		if err != nil {
 			t.Fatal(err)

@@ -526,11 +526,15 @@ func runKeyDestructors() {
 // whose words carry capabilities) a lock chosen by the address.
 //
 // These are what translated C does to an _Atomic lvalue of its own, as
-// c23.Peek and c23.Poke are its loads and stores: the address is one
-// that the compiler checked where C made the pointer, and nothing is
-// checked here. A function of the library that is given a pointer to
-// an atomic object (atomic_flag_test_and_set, pthread_once) checks it
-// first (c23.Check).
+// c23.Peek and c23.Poke are its loads and stores. A load checks
+// nothing. What stores converts the address to a pointer to what it
+// stores, which the compiler checks as it checks C's conversions: the
+// pointer that C made is one that the compiler did not check if all
+// that was done with it was to pass it here (atomic_store through a
+// cast of a pointer to a pointer was an integer over the pointer, which
+// was then loaded). A function of the library that is given a pointer
+// to an atomic object (atomic_flag_test_and_set, pthread_once) checks
+// it first (c23.Check).
 
 type atomicT interface {
 	~int8 | ~uint8 | ~int16 | ~uint16 | ~int32 | ~uint32 | ~int64 | ~uint64 | ~float32 | ~float64
@@ -560,7 +564,6 @@ func AtomicLoad[T atomicT](p *Void) T {
 	return v
 }
 
-//go:nocheckptr
 func AtomicStore[T atomicT](p *Void, v T) {
 	n := unsafe.Sizeof(v)
 	a := unsafe.Pointer(p)
@@ -580,8 +583,6 @@ func AtomicStore[T atomicT](p *Void, v T) {
 
 // AtomicCAS replaces old at p with new if it is there (by bits, as C
 // compares).
-//
-//go:nocheckptr
 func AtomicCAS[T atomicT](p *Void, old, new T) bool {
 	n := unsafe.Sizeof(old)
 	a := unsafe.Pointer(p)
@@ -609,8 +610,6 @@ func memEq(a, b unsafe.Pointer, n uintptr) bool {
 // AtomicCmpXchg is atomic_compare_exchange: if p holds what expected
 // points to, desired replaces it; if not, what p holds is stored where
 // expected points.
-//
-//go:nocheckptr
 func AtomicCmpXchg[T atomicT](p, expected *Void, desired T) int32 {
 	var old T
 	switch any(old).(type) {
@@ -673,56 +672,93 @@ func bitOp[T atomicT](x T, op byte, y T) T {
 	return r
 }
 
-// Pointers.
+// Pointers, and intptr_t and uintptr_t (the functions that end in C),
+// whose word says whether it is a pointer: the word is loaded and
+// stored as PeekPtr and PokePtr, or PeekCap and PokeCap, do, with the
+// conversion that says what the word is.
 
-func AtomicLoadP(p *Void) *Void {
-	m := stripe(p)
-	m.Lock()
-	defer m.Unlock()
-	return peekWord(p)
-}
+func AtomicLoadP(p *Void) *Void { return atomicLoadW(p, false) }
+func AtomicLoadC(p *Void) *Void { return atomicLoadW(p, true) }
 
-func AtomicStoreP(p, v *Void) {
-	m := stripe(p)
-	m.Lock()
-	defer m.Unlock()
-	pokeWord(p, v)
-}
+func AtomicStoreP(p, v *Void) { atomicStoreW(p, v, false) }
+func AtomicStoreC(p, v *Void) { atomicStoreW(p, v, true) }
 
-func AtomicCASP(p, old, new *Void) bool {
-	m := stripe(p)
-	m.Lock()
-	defer m.Unlock()
-	if Addr(peekWord(p)) != Addr(old) {
-		return false
-	}
-	pokeWord(p, new)
-	return true
-}
+func AtomicCASP(p, old, new *Void) bool { return atomicCASW(p, old, new, false) }
+func AtomicCASC(p, old, new *Void) bool { return atomicCASW(p, old, new, true) }
 
 func AtomicCmpXchgP(p, expected, desired *Void) int32 {
-	m := stripe(p)
-	m.Lock()
-	defer m.Unlock()
-	cur := peekWord(p)
-	if Addr(cur) == Addr(peekWord(expected)) {
-		pokeWord(p, desired)
-		return 1
-	}
-	pokeWord(expected, cur)
-	return 0
+	return atomicCmpXchgW(p, expected, desired, false)
+}
+func AtomicCmpXchgC(p, expected, desired *Void) int32 {
+	return atomicCmpXchgW(p, expected, desired, true)
 }
 
 // AtomicFetchP applies op ('+' by bytes, '=') at p, returning what it held.
-func AtomicFetchP(p *Void, op byte, n int, v *Void) *Void {
+func AtomicFetchP(p *Void, op byte, n int, v *Void) *Void { return atomicFetchW(p, op, n, v, false) }
+func AtomicFetchC(p *Void, op byte, n int, v *Void) *Void { return atomicFetchW(p, op, n, v, true) }
+
+func peekWord(p *Void, cap bool) *Void {
+	if cap {
+		return PeekCap(p)
+	}
+	return PeekPtr(p)
+}
+
+func pokeWord(p, v *Void, cap bool) {
+	if cap {
+		PokeCap(p, v)
+	} else {
+		PokePtr(p, v)
+	}
+}
+
+func atomicLoadW(p *Void, cap bool) *Void {
 	m := stripe(p)
 	m.Lock()
 	defer m.Unlock()
-	old := peekWord(p)
+	return peekWord(p, cap)
+}
+
+func atomicStoreW(p, v *Void, cap bool) {
+	m := stripe(p)
+	m.Lock()
+	defer m.Unlock()
+	pokeWord(p, v, cap)
+}
+
+func atomicCASW(p, old, new *Void, cap bool) bool {
+	m := stripe(p)
+	m.Lock()
+	defer m.Unlock()
+	if Addr(peekWord(p, cap)) != Addr(old) {
+		return false
+	}
+	pokeWord(p, new, cap)
+	return true
+}
+
+func atomicCmpXchgW(p, expected, desired *Void, cap bool) int32 {
+	m := stripe(p)
+	m.Lock()
+	defer m.Unlock()
+	cur := peekWord(p, cap)
+	if Addr(cur) == Addr(peekWord(expected, cap)) {
+		pokeWord(p, desired, cap)
+		return 1
+	}
+	pokeWord(expected, cur, cap)
+	return 0
+}
+
+func atomicFetchW(p *Void, op byte, n int, v *Void, cap bool) *Void {
+	m := stripe(p)
+	m.Lock()
+	defer m.Unlock()
+	old := peekWord(p, cap)
 	if op == '=' {
-		pokeWord(p, v)
+		pokeWord(p, v, cap)
 	} else {
-		pokeWord(p, Add(old, n))
+		pokeWord(p, Add(old, n), cap)
 	}
 	return old
 }
@@ -778,16 +814,6 @@ func AtomicCmpXchgAgg(p, exp, des *Void, n uintptr) bool {
 	return false
 }
 
-// peekWord and pokeWord load and store the word at p, which holds a
-// pointer or an intptr_t of C's that is _Atomic: an lvalue of C's, which
-// the functions above are given the address of and check nothing of.
-//
-//go:nocheckptr
-func peekWord(p *Void) *Void { return *(**Void)(unsafe.Pointer(p)) }
-
-//go:nocheckptr
-func pokeWord(p, v *Void) { *(**Void)(unsafe.Pointer(p)) = v }
-
 // The atomic operations on C's integers of 4 and 8 bytes, which are the
 // machine's: each is a function small enough to be inlined where
 // cmd/cc calls it, as AtomicFetch and the others, which are for every
@@ -806,62 +832,49 @@ func AtomicLoad64[T atomic64](p *Void) T {
 	return T(atomic.LoadUint64((*uint64)(unsafe.Pointer(p))))
 }
 
-//go:nocheckptr
 func AtomicStore32[T atomic32](p *Void, v T) {
 	atomic.StoreUint32((*uint32)(unsafe.Pointer(p)), uint32(v))
 }
 
-//go:nocheckptr
 func AtomicStore64[T atomic64](p *Void, v T) {
 	atomic.StoreUint64((*uint64)(unsafe.Pointer(p)), uint64(v))
 }
 
-//go:nocheckptr
 func AtomicCAS32[T atomic32](p *Void, old, new T) bool {
 	return atomic.CompareAndSwapUint32((*uint32)(unsafe.Pointer(p)), uint32(old), uint32(new))
 }
 
-//go:nocheckptr
 func AtomicCAS64[T atomic64](p *Void, old, new T) bool {
 	return atomic.CompareAndSwapUint64((*uint64)(unsafe.Pointer(p)), uint64(old), uint64(new))
 }
 
 // AtomicAdd32 adds v at p and returns what p held, as AtomicFetch does;
 // AtomicSub32 takes v from it, and AtomicSwap32 stores v.
-//
-//go:nocheckptr
 func AtomicAdd32[T atomic32](p *Void, v T) T {
 	return T(atomic.AddUint32((*uint32)(unsafe.Pointer(p)), uint32(v))) - v
 }
 
-//go:nocheckptr
 func AtomicAdd64[T atomic64](p *Void, v T) T {
 	return T(atomic.AddUint64((*uint64)(unsafe.Pointer(p)), uint64(v))) - v
 }
 
-//go:nocheckptr
 func AtomicSub32[T atomic32](p *Void, v T) T {
 	return T(atomic.AddUint32((*uint32)(unsafe.Pointer(p)), -uint32(v))) + v
 }
 
-//go:nocheckptr
 func AtomicSub64[T atomic64](p *Void, v T) T {
 	return T(atomic.AddUint64((*uint64)(unsafe.Pointer(p)), -uint64(v))) + v
 }
 
-//go:nocheckptr
 func AtomicSwap32[T atomic32](p *Void, v T) T {
 	return T(atomic.SwapUint32((*uint32)(unsafe.Pointer(p)), uint32(v)))
 }
 
-//go:nocheckptr
 func AtomicSwap64[T atomic64](p *Void, v T) T {
 	return T(atomic.SwapUint64((*uint64)(unsafe.Pointer(p)), uint64(v)))
 }
 
 // AtomicCmpXchg32 is AtomicCmpXchg for an integer of 4 bytes.
-//
-//go:nocheckptr
 func AtomicCmpXchg32[T atomic32](p, expected *Void, desired T) int32 {
 	e := (*uint32)(unsafe.Pointer(expected))
 	for {
@@ -877,8 +890,6 @@ func AtomicCmpXchg32[T atomic32](p, expected *Void, desired T) int32 {
 }
 
 // AtomicCmpXchg64 is AtomicCmpXchg for an integer of 8 bytes.
-//
-//go:nocheckptr
 func AtomicCmpXchg64[T atomic64](p, expected *Void, desired T) int32 {
 	e := (*uint64)(unsafe.Pointer(expected))
 	for {

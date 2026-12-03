@@ -2025,7 +2025,16 @@ func (p *parser) thunk(m, over *symbol, off int64, at pos) *symbol {
 			name = "_ZTchn" + itoa(off) + "_" + rawType(retBase.unqual()) + "_" + strings.TrimPrefix(m.name, "_Z")
 		}
 	}
-	sym := &symbol{name: name, src: m.src, kind: symFunc, t: m.t, global: true, linkage: m.linkage, p: at, sc: m.sc,
+	// Its first parameter is a pointer to nothing that is said: this,
+	// as the call has it, is the subobject at off, not an object of
+	// m's class. The pointer to that is made, and checked, where
+	// the thunk moves it back.
+	tft := *ft
+	tft.params = append([]*ctype{ptrTo(tVoid)}, ft.params[1:]...)
+	tft.recv = nil
+	tt := *m.t
+	tt.fn = &tft
+	sym := &symbol{name: name, src: m.src, kind: symFunc, t: &tt, global: true, linkage: m.linkage, p: at, sc: m.sc,
 		comdat: true, implicit: true}
 	p.u.syms = append(p.u.syms, sym)
 	// Defined when it is used: by the tables.
@@ -2036,7 +2045,7 @@ func (p *parser) thunk(m, over *symbol, off int64, at pos) *symbol {
 func (p *parser) thunkBody(sym, m *symbol, ft *funcType, retBase *ctype, off int64, at pos) {
 	p.synth(sym, func(ps []*symbol) []stmt {
 		this := &varRef{node{ps[0].t, at}, ps[0]}
-		args := []expr{p.offsetPtr(this, -off, ps[0].t.elem, true, at)}
+		args := []expr{p.offsetPtr(this, -off, ft.params[0].elem, true, at)}
 		for _, s := range ps[1:] {
 			args = append(args, &varRef{node{s.t, at}, s})
 		}

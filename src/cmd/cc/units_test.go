@@ -179,3 +179,47 @@ func TestCxxUnits(t *testing.T) {
 		})
 	}
 }
+
+// TestUnitsDisagree checks that units whose declarations of a function
+// or an object with external linkage do not agree are refused: each is
+// compiled by itself, so nothing else would see that one of them passes
+// an integer where the other takes a pointer.
+func TestUnitsDisagree(t *testing.T) {
+	const victim = "char victim[16];\n"
+	for _, test := range []struct {
+		name, a, b string
+		ok         bool
+	}{
+		{"object", "extern long x;\nint main(void) { x = 1; return 0; }\n", "char *x;\n", false},
+		{"parameter", "void set(long v);\nint main(void) { set(1); return 0; }\n", "void set(char *p) { *p = 88; }\n", false},
+		{"result", "long *get(void);\nint main(void) { *get() = 1; return 0; }\n", victim + "long get(void) { return (long)victim; }\n", false},
+		{"pointee", "void set(long *v);\nint main(void) { long v; set(&v); return 0; }\n", "void set(char **p) { **p = 88; }\n", false},
+		{"member", "struct T { long a, b; };\nvoid put(struct T *t);\nint main(void) { struct T t = {0}; put(&t); return 0; }\n",
+			"struct T { long a; char *b; };\nvoid put(struct T *t) { *t->b = 88; }\n", false},
+		{"length", "extern char tab[4096];\nint main(void) { tab[4000] = 1; return 0; }\n", "char tab[8];\n", false},
+		{"unsized", "extern int tab[];\nint main(void) { return tab[1]; }\n", "int tab[4];\n", true},
+		{"opaque", "struct T;\nstruct T *get(void);\nvoid put(struct T *t);\nint main(void) { put(get()); return 0; }\n",
+			"struct T { long a; char *b; } v;\nstruct T *get(void) { return &v; }\nvoid put(struct T *t) { t->a = 1; }\n", true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			src := t.TempDir()
+			a, b := filepath.Join(src, "a.c"), filepath.Join(src, "b.c")
+			if err := os.WriteFile(a, []byte(test.a), 0o666); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(b, []byte(test.b), 0o666); err != nil {
+				t.Fatal(err)
+			}
+			var stdout, stderr bytes.Buffer
+			code := ccmain.Run([]string{"-units", t.TempDir(), "-main", a, b}, &stdout, &stderr)
+			switch {
+			case test.ok && code != 0:
+				t.Errorf("refused:\n%s", stderr.String())
+			case !test.ok && code == 0:
+				t.Errorf("units that disagree were translated")
+			case !test.ok && !strings.Contains(stderr.String(), "differently"):
+				t.Errorf("refused for another reason:\n%s", stderr.String())
+			}
+		})
+	}
+}

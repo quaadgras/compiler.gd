@@ -5,6 +5,7 @@
 package runtime
 
 import (
+	"internal/goarch"
 	"internal/runtime/atomic"
 	"unsafe"
 )
@@ -119,7 +120,36 @@ func cNativeOwned(a uintptr) bool {
 	if _, _, kind := cObjectOf(a); kind != cObjNone {
 		return false
 	}
-	return !rtMemOwned(a) && !rtMem.full.Load()
+	return !rtMemOwned(a) && !rtProcOwned(a) && !rtMem.full.Load()
+}
+
+// rtProcOwned reports whether a is an address of what the process had
+// when it started, which is no library's and which the runtime did not
+// ask for: the first thread's stack, where the system put the arguments,
+// the environment and the auxiliary vector, and where m0's g0 runs, with
+// what the system maps above it (the vdso and its data); and the shadow
+// of C's memory. An integer that is such an address is no pointer that C
+// was given (c23IntPtr), and it is not native code's memory
+// (cNativeOwned): a program read the stack's addresses from
+// /proc/self/maps and stored through them.
+//
+// The stack is taken to be the 8 MB below the arguments (it grows down
+// from them, and the runtime uses little of it) and what is above them:
+// the system maps what libraries ask for below the room that it leaves
+// for the stack to grow.
+func rtProcOwned(a uintptr) bool {
+	if uint64(a)-cShadowBase < cShadowBytes {
+		return true
+	}
+	if rtVdsoOwned(a) {
+		return true
+	}
+	t := uintptr(unsafe.Pointer(argv))
+	if t == 0 || goarch.PtrSize < 8 {
+		return false
+	}
+	const below, above = 8 << 20, 1 << 30
+	return t-below <= a && a-t < above
 }
 
 // rtMemNext returns the first address from a to end that is Go's (as

@@ -227,7 +227,7 @@ func Fopen(name, mode *c23.Void) *c23.Void {
 		c23.SetErrno(c23.EINVAL)
 		return (*c23.Void)(nil)
 	}
-	f, err := os.OpenFile(c23.GoString(name), flag, 0o666)
+	f, err := c23.OpenFile(c23.GoString(name), flag, 0o666)
 	if err != nil {
 		c23.SetErrnoOf(err)
 		return (*c23.Void)(nil)
@@ -259,7 +259,7 @@ func Freopen(name, mode, p *c23.Void) *c23.Void {
 		f.Close()
 		return (*c23.Void)(nil)
 	}
-	nf, err := os.OpenFile(path, flag, 0o666)
+	nf, err := c23.OpenFile(path, flag, 0o666)
 	if err != nil {
 		c23.SetErrnoOf(err)
 		f.Close()

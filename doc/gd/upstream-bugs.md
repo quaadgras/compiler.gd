@@ -71,3 +71,10 @@ workaround is in ~/git/godot under `#ifdef __GD_CC__`, with its commit.
   only slow under cc (stop-the-world repairs). Local: 8492ff0f3f.
 - `fork()` in `OS_Unix` (a Go program can't fork). Local: dfd07210c7.
 
+- glad's EGL declarations (`thirdparty/glad/glad/egl.h`) differ between
+  Godot's own files: `EGLNativePixmapType` is X11's `Pixmap`, an integer,
+  where `drivers/egl/egl_manager.cpp` includes it and `struct
+  wl_egl_pixmap *` where the Wayland display server does, so
+  `glad_eglCopyBuffers` and three more are pointers to functions of two
+  types. Harmless natively (both are a word). cc's units compare what
+  they declare and leave pointers to functions to the call.

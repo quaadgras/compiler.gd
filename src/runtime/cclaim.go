@@ -987,7 +987,7 @@ func c23IntPtr(v uintptr) unsafe.Pointer {
 	} else {
 		// The program's own code and data, and what the runtime
 		// keeps for itself (rtmem.go).
-		addr = rtMemOwned(v)
+		addr = rtMemOwned(v) || rtProcOwned(v)
 		for datap := &firstmoduledata; datap != nil && !addr; datap = datap.next {
 			addr = datap.text <= v && v < datap.etext
 		}

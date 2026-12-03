@@ -39,7 +39,35 @@ func AllocOf[T any](n uint64) *T {
 	if n != uint64(uintptr(n)) {
 		return nil
 	}
+	var z T
+	if uintptr(n) < unsafe.Sizeof(z) {
+		return (*T)(allocShort(uintptr(n), abi.TypeFor[T]()))
+	}
 	return (*T)(malloc(uintptr(n), unsafe.Pointer(abi.TypeFor[T]()), false))
+}
+
+// allocShort is malloc(n) for a pointer to t, which is larger than n
+// bytes: a pointer to the end of its object, which nothing is loaded or
+// stored through, as the conversion of a pointer to so few bytes is
+// (runtime.checkptrConvC). A T that is not all there has no member that
+// is: the members are reached with no check. Not for a struct that may
+// be allocated without all of the array it ends with, if what is before
+// the array fits (the runtime's cShortOK).
+//
+//go:nocheckptr
+//go:noinline
+func allocShort(n uintptr, t *abi.Type) unsafe.Pointer {
+	p := malloc(n, unsafe.Pointer(t), false)
+	if p == nil || endTag == 0 {
+		return p
+	}
+	if st := t.StructType(); st != nil && len(st.Fields) > 0 {
+		f := &st.Fields[len(st.Fields)-1]
+		if f.Typ.Kind() == abi.Array && f.Typ.Size_ >= 64<<10 && f.Offset <= n {
+			return p
+		}
+	}
+	return unsafe.Add(p, endTag)
 }
 
 // AllocRaw is malloc(n) that is given no type: any word of it may hold

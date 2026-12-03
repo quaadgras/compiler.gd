@@ -15,8 +15,9 @@ import (
 
 // Backtrace is backtrace: the addresses of the functions that the
 // program is in, the caller first, in the size words at buffer.
-//
-//go:nocheckptr
+// The words are the program's: each is stored as a pointer of C's is,
+// in what buffer points into, and a buffer that does not have size of
+// them is a fault.
 func Backtrace(buffer *c23.Void, size int32) int32 {
 	if size <= 0 {
 		return 0
@@ -24,22 +25,21 @@ func Backtrace(buffer *c23.Void, size int32) int32 {
 	pcs := make([]uintptr, size)
 	n := runtime.Callers(2, pcs)
 	for i := range n {
-		c23.StorePtr(c23.Add(buffer, i*int(c23.WordSize)), c23.FromInt(pcs[i]))
+		c23.PokePtr(c23.Add(buffer, i*int(c23.WordSize)), c23.FromInt(pcs[i]))
 	}
 	return int32(n)
 }
 
 // lines are the functions at the size addresses at buffer, one a line:
-// "function (file:line)".
-//
-//go:nocheckptr
+// "function (file:line)". The addresses are read as far as what buffer
+// points into goes.
 func lines(buffer *c23.Void, size int32) []string {
 	if size <= 0 {
 		return nil
 	}
-	in := unsafe.Slice((**c23.Void)(unsafe.Pointer(buffer)), size)
 	var ls []string
-	for _, p := range in {
+	for i := range int(size) {
+		p := c23.PeekPtr(c23.Add(buffer, i*int(c23.WordSize)))
 		frames := runtime.CallersFrames([]uintptr{c23.Addr(p)})
 		for {
 			f, more := frames.Next()
@@ -54,16 +54,14 @@ func lines(buffer *c23.Void, size int32) []string {
 
 // BacktraceSymbols is backtrace_symbols: an array of the lines, which
 // free takes back.
-//
-//go:nocheckptr
 func BacktraceSymbols(buffer *c23.Void, size int32) *c23.Void {
 	ls := lines(buffer, size)
 	w := int(c23.WordSize)
 	arr := c23.NewArray[unsafe.Pointer](uintptr((len(ls) + 1) * w))
 	for i, l := range ls {
-		c23.StorePtr(c23.Add(arr, i*w), c23.CString(l))
+		c23.PokePtr(c23.Add(arr, i*w), c23.CString(l))
 	}
-	c23.StorePtr(c23.Add(arr, len(ls)*w), nil)
+	c23.PokePtr(c23.Add(arr, len(ls)*w), nil)
 	return arr
 }
 

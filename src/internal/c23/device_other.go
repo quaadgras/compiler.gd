@@ -6,7 +6,10 @@
 
 package c23
 
-import "syscall"
+import (
+	"os"
+	"syscall"
+)
 
 func openDevice(name string, flags int32) (fd int32, ok bool) { return 0, false }
 func NativeRead(fd int32, b []byte) (int, error)              { return 0, syscall.EBADF }
@@ -50,3 +53,5 @@ func MapFile(fd int, length uint64, off int64, write bool) (*Void, error) {
 func UnmapFile(p *Void, length uint64) {}
 
 const CanMapFile = false && runtimeAMD64
+
+func memFile(f *os.File) bool { return false }

@@ -124,12 +124,22 @@ func isAtomic(l lval) bool {
 
 func atomicLoad(addr string, t *ctype) string {
 	if goType(t) == "*c23.Void" {
-		return fmt.Sprintf("c23.AtomicLoadP(%s)", addr)
+		return fmt.Sprintf("c23.AtomicLoad%s(%s)", atomicWord(t), addr)
 	}
 	if n := atomicBits(t); n != 0 {
 		return fmt.Sprintf("c23.AtomicLoad%d[%s](%s)", n, goType(t), addr)
 	}
 	return fmt.Sprintf("c23.AtomicLoad[%s](%s)", goType(t), addr)
+}
+
+// atomicWord is what the names of internal/c23's atomic operations on a
+// word that holds a pointer end in: C for an intptr_t or a uintptr_t,
+// whose word says whether it is a pointer, and P for a pointer.
+func atomicWord(t *ctype) string {
+	if t.isCap() {
+		return "C"
+	}
+	return "P"
 }
 
 // atomicBits is 32 or 64 for an integer type of 4 or 8 bytes, whose
@@ -150,7 +160,7 @@ func atomicBits(t *ctype) int {
 
 func atomicCAS(addr string, t *ctype, old, new string) string {
 	if goType(t) == "*c23.Void" {
-		return fmt.Sprintf("c23.AtomicCASP(%s, %s, %s)", addr, old, new)
+		return fmt.Sprintf("c23.AtomicCAS%s(%s, %s, %s)", atomicWord(t), addr, old, new)
 	}
 	if n := atomicBits(t); n != 0 {
 		return fmt.Sprintf("c23.AtomicCAS%d(%s, %s(%s), %s(%s))", n, addr, goType(t), old, goType(t), new)
@@ -280,7 +290,7 @@ func (g *gen) storeL(l lval, v string, c expr) {
 		g.p("c23.AtomicStoreAgg(%s, %s, %d)", l.addr, g.toOld(v, l.t), l.t.sizeof())
 	case isAtomic(l):
 		if goType(l.t) == "*c23.Void" {
-			g.p("c23.AtomicStoreP(%s, %s)", l.addr, g.toOld(v, l.t))
+			g.p("c23.AtomicStore%s(%s, %s)", atomicWord(l.t), l.addr, g.toOld(v, l.t))
 		} else {
 			if k, ok := c.(*intConst); ok {
 				v = constLit(l.t, k.v)
@@ -1173,6 +1183,7 @@ func (g *gen) funcName(s *symbol, at pos) string {
 				}
 				fmt.Fprintf(&g.funcs, "func %s%s\n\n", g.names[def], strings.TrimPrefix(g.funcSig(ft, names), "func"))
 				g.info.undef(g.names[def], s.name)
+				g.info.sig(g.names[def], g.unitSig(def, def.t))
 			}
 			return g.names[def]
 		}
@@ -1360,13 +1371,13 @@ func (g *gen) builtinCode(e *builtinCall) string {
 		}
 		if goType(et) == "*c23.Void" {
 			if op == '=' {
-				return fmt.Sprintf("c23.AtomicFetchP(%s, '=', 0, %s)", p, v)
+				return fmt.Sprintf("c23.AtomicFetch%s(%s, '=', 0, %s)", atomicWord(et), p, v)
 			}
 			n := fmt.Sprintf("int(%s)*%d", v, max(elemSizeOf(et.unqual()), 1))
 			if op == '-' {
 				n = "-" + n
 			}
-			return fmt.Sprintf("c23.AtomicFetchP(%s, '+', %s, nil)", p, n)
+			return fmt.Sprintf("c23.AtomicFetch%s(%s, '+', %s, nil)", atomicWord(et), p, n)
 		}
 		if n := atomicBits(et); n != 0 {
 			if name := map[int64]string{'+': "Add", '-': "Sub", '=': "Swap"}[op]; name != "" {
@@ -1381,7 +1392,7 @@ func (g *gen) builtinCode(e *builtinCall) string {
 			return fmt.Sprintf("c23.B2U8(c23.AtomicCmpXchgAgg(%s, %s, %s, %d))", p, ex, d, et.sizeof())
 		}
 		if goType(et) == "*c23.Void" {
-			return fmt.Sprintf("uint8(c23.AtomicCmpXchgP(%s, %s, %s))", p, ex, d)
+			return fmt.Sprintf("uint8(c23.AtomicCmpXchg%s(%s, %s, %s))", atomicWord(et), p, ex, d)
 		}
 		if n := atomicBits(et); n != 0 {
 			return fmt.Sprintf("uint8(c23.AtomicCmpXchg%d(%s, %s, %s(%s)))", n, p, ex, goType(et), d)

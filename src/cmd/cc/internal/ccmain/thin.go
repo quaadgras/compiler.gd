@@ -1579,6 +1579,9 @@ func (g *gen) tglobalVar(s *symbol) {
 	}
 	if s.t.kind == kArray && s.t.n < 0 && s.storage == sExtern && !s.defined {
 		if g.o.unit != "" && s.t.elem.isComplete() {
+			if s.linkage == 'e' {
+				g.info.sig(name, g.unitSig(s, s.t))
+			}
 			// Another unit's array, whose length this one does not
 			// know: declared with one element, which the linker makes
 			// the array that the other unit defines. (It is used
@@ -1601,6 +1604,20 @@ func (g *gen) tglobalVar(s *symbol) {
 		g.errorf(s.p, "storage size of %q isn't known", s.name)
 	}
 	shared := g.o.unit != "" && sharedVar(s)
+	if g.o.unit != "" && s.linkage == 'e' {
+		// What every unit that names the object must agree on: its
+		// type, and how its Go variable holds it.
+		how := ""
+		switch {
+		case s.tls:
+			how = "thread_local "
+		case overAligned(s):
+			how = "aligned "
+		case align16(s):
+			how = "align16 "
+		}
+		g.info.sig(name, how+g.unitSig(s, s.t))
+	}
 	if s.tls {
 		// Each thread's, made when it first uses it.
 		w := &g.vars
@@ -2067,7 +2084,7 @@ func (g *gen) tfuncPtr(s *symbol) string {
 		if t := g.calleeType(s); t != nil {
 			ft = t.fn
 		}
-		if sameCall(ft) {
+		if sameCall(ft) && !g.convertsParams(ft) {
 			direct = name
 		}
 	}
@@ -2295,6 +2312,36 @@ func sameCall(ft *funcType) bool {
 		}
 	}
 	return true
+}
+
+// convertsParams reports whether a call through a pointer to a function
+// of type ft converts a pointer that it is given to a pointer of a type:
+// a parameter that points to something other than bytes, or to nothing
+// that is said. Such a function is not its descriptor's own
+// (tfuncPtr's direct): what the call passes is whatever the program had
+// a pointer to, of the type that the pointer to the function was cast
+// to, or that the table of virtual functions it was found in is of, and
+// the function loads and stores through its parameter with no check. So
+// the conversion is made, and checked, by the function that stands
+// between (erased).
+//
+// A virtual function is no exception: the call's own types are the
+// function's only if the table is the class's, and it is not if the
+// program stored another class's table in the object or copied an
+// object of another class over it. The conversions cost a virtual call
+// about 45 cycles for each pointer (this is one).
+func (g *gen) convertsParams(ft *funcType) bool {
+	for _, pt := range ft.params {
+		if g.et(pt) != voidPtr {
+			continue
+		}
+		switch g.gt(pt) {
+		case voidPtr, "*c23.Char", "*c23.UChar", "*c23.SChar", "*uint8", "*int8", "*byte":
+			continue
+		}
+		return true
+	}
+	return false
 }
 
 // erased is the Go function literal that calls the function name, of

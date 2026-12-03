@@ -42,7 +42,7 @@ type options struct {
 	link   bool
 	extern func(name string) bool
 	read   ReadFile // reads the sources: os.ReadFile, if nil
-	debug bool   // write the assertions that Go lays each record out as C does
+	debug  bool     // write the assertions that Go lays each record out as C does
 }
 
 type genError struct{ msg string }
@@ -70,6 +70,7 @@ type pkgGen struct {
 	recN      int
 	uses      map[string]bool  // imports used
 	stubs     map[*symbol]bool // undefined functions that have a stub (options.undef)
+	sigBusy   map[*record]bool // the structs whose members sigRecord is describing
 	// The 1:1 translation's objects whose initializer is in their Go
 	// declaration (thin.go's staticInit), and, while one's is being made,
 	// what it refers to.
@@ -500,6 +501,7 @@ func (g *gen) unit() {
 		}
 		if g.o.unit != "" && f.sym.linkage == 'e' {
 			g.info.def(g.names[f.sym], f.sym.comdat)
+			g.info.sig(g.names[f.sym], g.unitSig(f.sym, f.sym.t))
 		}
 		g.function(f)
 	}
