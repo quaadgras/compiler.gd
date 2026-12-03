@@ -751,7 +751,7 @@ func (g *gen) tconv(x string, from, to *ctype) string {
 // unionNumberCast is p, a pointer to the bytes of a union that keeps its
 // pointers apart (the address of the union, of its first member, or of
 // its first byte: Variant's reinterpret_cast of _mem), converted to to, a
-// pointer to a number or a vector that fits in them: as a pointer to such
+// pointer to a number, a vector or a struct of numbers that fits in them: as a pointer to such
 // a member of the union is (tlv's c23.RPtr), with nothing to check. The
 // conversion was one of the runtime's, and the word where a union begins
 // is one that no fast check passes.
@@ -760,7 +760,10 @@ func (g *gen) unionNumberCast(p expr, to *ctype) (string, bool) {
 		return "", false
 	}
 	t := to.elem
-	if !(t.isArith() || t.isVector()) || t.isCap() || t.q&qAtomic != 0 || t.sizeof() == 0 || t.alignof() > 8 {
+	// (Or to a struct of numbers: Godot's Vector3 and Color, which a
+	// Variant has in its bytes.)
+	plain := t.kind == kStruct && t.isComplete() && t.rec != nil && !t.rec.union && !hasPointers(t)
+	if !(t.isArith() || t.isVector() || plain) || t.isCap() || t.q&qAtomic != 0 || t.sizeof() == 0 || t.alignof() > 8 {
 		return "", false
 	}
 	var u expr // the union

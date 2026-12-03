@@ -33,7 +33,24 @@ struct V {
 		return *this;
 	}
 };
+// A struct of numbers in the bytes (Godot's Vector3 in a Variant), read
+// through a pointer to const and written through one that is not.
+struct P3 {
+	float x, y, z;
+};
+struct W {
+	int type = 0;
+	union { unsigned char _mem[16]; long n; void *ptr; } _data;
+	P3 &p() { return *reinterpret_cast<P3 *>(_data._mem); }
+	const P3 &p() const { return *reinterpret_cast<const P3 *>(_data._mem); }
+};
+static float sum(const W &w) { return w.p().x + w.p().y + w.p().z; }
 int main() {
+	W w;
+	w.p() = P3{1.5f, 2.5f, 3.0f};
+	W w2 = w;
+	w2.p().y = 10;
+	printf("%g %g\n", sum(w), sum(w2));
 	V a("hello"), b(2.5), c;
 	char *before = a.s().p;
 	c = static_cast<V &&>(a);
