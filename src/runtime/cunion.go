@@ -169,7 +169,7 @@ func c23UnionBox(slot *unsafe.Pointer, typ *_type) unsafe.Pointer {
 			if p := *(*unsafe.Pointer)(ov); p != nil {
 				if typ.Kind() == abi.Pointer {
 					if elem := (*ptrtype)(unsafe.Pointer(typ)).Elem; elem.Size_ != 0 {
-						p = checkptrConvC1(p, elem, false)
+						p = checkptrConvC1(p, elem, false, false)
 					}
 				}
 				*(*unsafe.Pointer)(v) = p

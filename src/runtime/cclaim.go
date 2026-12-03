@@ -487,7 +487,7 @@ func cConvProbeElem(v uintptr, elem *_type, c bool) uintptr {
 	r := v
 	switch {
 	case c:
-		r = uintptr(checkptrConvC1(unsafe.Pointer(v), elem, false))
+		r = uintptr(checkptrConvC1(unsafe.Pointer(v), elem, false, false))
 	case !elem.Pointers() && elem.Align_ == 1:
 		if cByteOver(v&^cPtrBits, elem.Size_) {
 			mp.cprobeFail = true

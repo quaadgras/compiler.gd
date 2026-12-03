@@ -467,38 +467,49 @@ func checkptrConvC(p unsafe.Pointer, elem *_type, n uintptr) unsafe.Pointer {
 	if cShadowOn && !elem.Pointers() && elem.Align_ > 1 && cShadowClaimScalars(uintptr(p), elem.Size_) {
 		return p
 	}
-	if a := uintptr(p); elem.Pointers() && a >= minLegalPointer && a&(cPtrBits|cPoison) == 0 && cConvFast(a, elem, false) {
+	tried := false
+	if a := uintptr(p); elem.Pointers() && a >= minLegalPointer && a&(cPtrBits|cPoison) == 0 {
 		// (What most conversions are: checkptrConvCMoved's, before
-		// anything else is asked.)
-		return p
+		// anything else is asked, and not asked there again.)
+		if cConvPureDataHas(a, elem, false) || cConvFast(a, elem, false) {
+			return p
+		}
+		tried = true
 	}
-	return checkptrConvC1(p, elem, false)
+	return checkptrConvC1(p, elem, false, tried)
 }
 
 // checkptrConvCLoad is checkptrConvC for a conversion whose result the
 // compiler knows to be loaded through and nothing else: what is not
 // stored through may have integers where the memory has pointers.
 func checkptrConvCLoad(p unsafe.Pointer, elem *_type, n uintptr) unsafe.Pointer {
-	if a := uintptr(p); elem.Pointers() && a >= minLegalPointer && a&(cPtrBits|cPoison) == 0 && cConvFast(a, elem, true) {
-		return p
+	tried := false
+	if a := uintptr(p); elem.Pointers() && a >= minLegalPointer && a&(cPtrBits|cPoison) == 0 {
+		if cConvPureDataHas(a, elem, true) || cConvFast(a, elem, true) {
+			return p
+		}
+		tried = true
 	}
-	return checkptrConvC1(p, elem, true)
+	return checkptrConvC1(p, elem, true, tried)
 }
 
-func checkptrConvC1(p unsafe.Pointer, elem *_type, load bool) unsafe.Pointer {
+// checkptrConvC1 is the rest of checkptrConvC and checkptrConvCLoad:
+// tried says that cConvFast did not take the conversion.
+func checkptrConvC1(p unsafe.Pointer, elem *_type, load, tried bool) unsafe.Pointer {
 	// (If the stack was copied the address that was looked up is of
 	// the old one: checkptrArithmeticC.)
 	for {
 		gp := getg()
 		moves := gp.stackMoves
-		r := checkptrConvCMoved(p, elem, load)
+		r := checkptrConvCMoved(p, elem, load, tried)
 		if gp.stackMoves == moves {
 			return r
 		}
+		tried = false
 	}
 }
 
-func checkptrConvCMoved(p unsafe.Pointer, elem *_type, load bool) unsafe.Pointer {
+func checkptrConvCMoved(p unsafe.Pointer, elem *_type, load, tried bool) unsafe.Pointer {
 	a := uintptr(p)
 	if a < minLegalPointer || a&cPoison != 0 {
 		// Null, an integer that C keeps in a pointer, or a pointer
@@ -516,7 +527,7 @@ func checkptrConvCMoved(p unsafe.Pointer, elem *_type, load bool) unsafe.Pointer
 	tagged := a&cPtrBits != 0
 	a &^= cPtrBits
 	p = unsafe.Pointer(a)
-	if !tagged && elem.Pointers() && cConvFast(a, elem, load) {
+	if !tagged && !tried && elem.Pointers() && cConvFast(a, elem, load) {
 		return p
 	}
 	if tagged {
@@ -526,8 +537,11 @@ func checkptrConvCMoved(p unsafe.Pointer, elem *_type, load bool) unsafe.Pointer
 	// and of an object that Go allocated as a type, is of the types
 	// and of nothing that is in the memory: a conversion that gave
 	// its pointer gives it again (cConvPure).
+	// (A conversion in the data is kept under its address, once the
+	// address is known to be a variable's that has a type: one that
+	// is kept is that, whatever ok says.)
 	k, ok := cConvPureKey(a, elem, load)
-	if ok && cConvPureHas(&k) {
+	if cConvPureHas(&k) {
 		return p
 	}
 	r := checkptrConvCRest(p, elem, load)
@@ -1443,8 +1457,9 @@ func c23Whole(p unsafe.Pointer, n uintptr) {
 //     into): the check of a conversion at an address in it to a type
 //     says the same each time;
 //   - an object that Go allocated as a type (a variable of C's that is
-//     in the heap): the check of a conversion at an offset in the first
-//     value of that type says the same in every such object.
+//     in the heap, the array of a slice): the check of a conversion at
+//     an offset in a value of that type that is whole in the object
+//     says the same in every such object, and in each of its values.
 //
 // Whether a union is there is of the types too, and of the unions of
 // the data that the runtime was told of, whose number is part of what
@@ -1492,6 +1507,17 @@ func cConvPureKey(a uintptr, elem *_type, load bool) (k cConvPure, object bool) 
 		return k, false
 	}
 	off, extent := a-tbase, base+s.elemsize-tbase
+	if size := typ.Size_; size != 0 && off >= size && !cObjectIsC(typ) {
+		// A later value of an array of the type (the elements of a
+		// slice, which a vector of C++'s is walked over by): the
+		// check says of a conversion in one value that is whole in
+		// the object what it says of it in the first.
+		i := off / size
+		if (i+1)*size > extent {
+			return k, false
+		}
+		off -= i * size
+	}
 	if off >= cConvPureOff || extent >= cConvPureExtent || elem.Size_ > typ.Size_ || off > typ.Size_-elem.Size_ {
 		return k, false
 	}
@@ -1511,6 +1537,20 @@ func cConvPureData(a uintptr, k *cConvPure) bool {
 	}
 	_, _, _, typed, state := checkptrVar(a)
 	return state == varFound && typed
+}
+
+// cConvPureDataHas reports whether a is in the program's data and the
+// conversion at a to a pointer to elem is kept: asked before anything is
+// looked up, for the load from a vtable that every virtual call makes.
+func cConvPureDataHas(a uintptr, elem *_type, load bool) bool {
+	if md := &firstmoduledata; a < md.noptrdata || a >= md.enoptrbss || getg().m.cprobe {
+		return false
+	}
+	k := cConvPure{at: a, elem: uintptr(unsafe.Pointer(elem)), more: cConvPureIsData | uintptr(cUnionGlobals.n.Load())}
+	if load {
+		k.more |= cConvPureLoad
+	}
+	return cConvPureHas(&k)
 }
 
 func (pp *p) cConvPureSlot(k *cConvPure) *cConvPure {
