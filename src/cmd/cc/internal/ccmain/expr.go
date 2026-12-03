@@ -1619,6 +1619,7 @@ func (p *parser) compoundLiteral(t *ctype, at pos) expr {
 		defer func() { p.u.statics = append(p.u.statics, sym) }()
 	} else {
 		sym = p.newLocal("complit", t, at)
+		sym.t = t // the object itself: aligned as its type name says (newLocal's is a value)
 		sym.addr = true
 	}
 	if sym.global {

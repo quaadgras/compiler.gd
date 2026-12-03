@@ -818,8 +818,15 @@ func (g *gen) firstMember(p expr, to *ctype) (expr, bool) {
 	if !from.isPtr() || from.isRef() || !to.isPtr() || to.isRef() || from.elem.kind == kVoid || to.elem.kind == kVoid || to.elem.kind == kFunc {
 		return nil, false
 	}
-	switch p.(type) {
+	switch p := p.(type) {
 	case *addrOf, *decay:
+	case *varRef:
+		// this, which is an object's address too: a base that is
+		// the class's first member, where the class was not laid
+		// out yet when the conversion was parsed (offsetPtr).
+		if !isNonNull(p) {
+			return nil, false
+		}
 	default:
 		return nil, false
 	}

@@ -460,14 +460,14 @@ enum memory_order {
 };
 template <class T>
 struct atomic {
-	T __v;
+	mutable T __v; // mutable: load takes its address as it is, with no conversion to check
 	atomic() noexcept = default;
 	constexpr atomic(T v) noexcept : __v(v) {}
 	atomic(const atomic &) = delete;
 	atomic &operator=(const atomic &) = delete;
 	static constexpr bool is_always_lock_free = true;
 	bool is_lock_free() const noexcept { return true; }
-	T load(memory_order = memory_order_seq_cst) const noexcept { return __cc_atomic_load(const_cast<T *>(&__v)); }
+	T load(memory_order = memory_order_seq_cst) const noexcept { return __cc_atomic_load(&__v); }
 	void store(T v, memory_order = memory_order_seq_cst) noexcept { __cc_atomic_store(&__v, v); }
 	T exchange(T v, memory_order = memory_order_seq_cst) noexcept { return __cc_atomic_fetch(&__v, '=', v); }
 	bool compare_exchange_strong(T &e, T d, memory_order = memory_order_seq_cst, memory_order = memory_order_seq_cst) noexcept { return __cc_atomic_cmpxchg(&__v, &e, d); }
@@ -494,14 +494,14 @@ struct atomic {
 };
 template <class T>
 struct atomic<T *> {
-	T *__v;
+	mutable T *__v;
 	atomic() noexcept = default;
 	constexpr atomic(T *v) noexcept : __v(v) {}
 	atomic(const atomic &) = delete;
 	atomic &operator=(const atomic &) = delete;
 	static constexpr bool is_always_lock_free = true;
 	bool is_lock_free() const noexcept { return true; }
-	T *load(memory_order = memory_order_seq_cst) const noexcept { return __cc_atomic_load(const_cast<T **>(&__v)); }
+	T *load(memory_order = memory_order_seq_cst) const noexcept { return __cc_atomic_load(&__v); }
 	void store(T *v, memory_order = memory_order_seq_cst) noexcept { __cc_atomic_store(&__v, v); }
 	T *exchange(T *v, memory_order = memory_order_seq_cst) noexcept { return __cc_atomic_fetch(&__v, '=', v); }
 	bool compare_exchange_strong(T *&e, T *d, memory_order = memory_order_seq_cst, memory_order = memory_order_seq_cst) noexcept { return __cc_atomic_cmpxchg(&__v, &e, d); }
@@ -515,12 +515,12 @@ struct atomic<T *> {
 	}
 };
 struct atomic_flag {
-	bool __v = false;
+	mutable bool __v = false;
 	atomic_flag() noexcept = default;
 	atomic_flag(const atomic_flag &) = delete;
 	bool test_and_set(memory_order = memory_order_seq_cst) noexcept { return __cc_atomic_fetch(&__v, '=', true); }
 	void clear(memory_order = memory_order_seq_cst) noexcept { __cc_atomic_store(&__v, false); }
-	bool test(memory_order = memory_order_seq_cst) const noexcept { return __cc_atomic_load(const_cast<bool *>(&__v)); }
+	bool test(memory_order = memory_order_seq_cst) const noexcept { return __cc_atomic_load(&__v); }
 };
 inline void atomic_thread_fence(memory_order) noexcept { __cc_atomic_fence(); }
 inline void atomic_signal_fence(memory_order) noexcept { __cc_atomic_fence(); }

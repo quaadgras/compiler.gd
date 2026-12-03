@@ -230,16 +230,23 @@ func isBaseOf(base, derived *ctype) bool {
 // ptr cannot be one (nonNull).
 func (p *parser) offsetPtr(ptr expr, off int64, to *ctype, nonNull bool, at pos) expr {
 	pt := ptrTo(to.unqual().qualified(ptr.ty().elem.q))
-	if off == 0 {
+	var path []*field
+	if from := ptr.ty().elem; off >= 0 && from.kind == kStruct && from.rec.complete {
+		path = basePath(to.rec, from.rec)
+	}
+	if off == 0 && (path == nil || !nonNull) {
 		return &cast{node{pt, at}, ptr}
 	}
 	move := func(x expr) expr {
 		bytes := &cast{node{ptrTo(tChar), at}, x}
 		return &cast{node{pt, at}, &binary{node{ptrTo(tChar), at}, "+", bytes, p.intc(off, tLong, at)}}
 	}
-	if from := ptr.ty().elem; off > 0 && from.kind == kStruct && from.rec.complete {
-		// To a base: the member of the object that it is.
-		if path := basePath(to.rec, from.rec); path != nil {
+	if from := ptr.ty().elem; path != nil {
+		// To a base: the member of the object that it is. (Of an
+		// object that is there, the base that is its first member
+		// too: the conversion of the pointer is a check of the
+		// runtime's, which the member is not.)
+		{
 			move = func(x expr) expr {
 				var e expr = &deref{node{from, at}, x}
 				for _, f := range path {
@@ -271,6 +278,9 @@ func isNonNull(ptr expr) bool {
 	switch e := ptr.(type) {
 	case *addrOf:
 		return true
+	case *varRef:
+		// this, which a member function is not called without.
+		return e.sym != nil && e.sym.name == "this" && !e.sym.global
 	case *cast:
 		return isNonNull(e.x)
 	case *seqExpr:

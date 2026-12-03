@@ -1260,7 +1260,24 @@ Other changes that came with this are of all C's:
   pointer to one, is reached without a check (`c23.RPtr` of the bytes),
   and those bytes are zeroed as bytes;
 - the array of a `std::vector` of values without pointers is in C's
-  memory.
+  memory;
+- `this` as a pointer to a base that is the class's first member, and a
+  member of such a base, is that member (`&this._anon0`), not a
+  conversion of the pointer: every `begin`, `end` and `size` of a
+  `std::vector` converted its `this` to its slice, a check of the
+  runtime's each time (`isNonNull`, `firstMember`);
+- the value of a `std::atomic` is `mutable`, so that `load`, which is
+  const, takes its address with no conversion that claims the memory.
+
+The runtime keeps the conversions whose check is of types only
+(`cConvPure`, a table of each P): into a variable of the data that has a
+type, which every virtual call's load from a vtable is, and into a value
+of an array that Go allocated, which the elements of a `std::vector` are
+as a pointer walks over them. (The first was kept and never looked up,
+and the second was kept for an array's first value only: msdfgen, which
+draws Godot's fonts with virtual calls in loops over vectors, spent over
+a third of a game's start in those checks.) A game's run takes 81.1G
+instructions for 132.2G.
 
 libwebp, encoding a picture of 1024 by 768 lossily, takes 0.4 s, where it
 took 14 s, and 1.0 s without SIMD (native: 0.04 s, and 0.10 s without).
