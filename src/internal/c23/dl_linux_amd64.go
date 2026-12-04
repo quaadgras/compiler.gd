@@ -636,7 +636,7 @@ func callback(frame unsafe.Pointer) {
 	fn := callbackFuncs[id/callbackChunk].Load()[id%callbackChunk]
 	plan, ok := callbackPlans.Load(fn)
 	if !ok {
-		plan, _ = callbackPlans.LoadOrStore(fn, callbackPlanOf(fn.f))
+		plan, _ = callbackPlans.LoadOrStore(fn, callbackPlanOf(fn.erased()))
 	}
 	plan.(*callbackPlan).run(f)
 }

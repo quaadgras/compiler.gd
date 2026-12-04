@@ -2104,6 +2104,13 @@ func (g *gen) tfuncPtr(s *symbol) string {
 		case direct != "":
 			// In the table of the functions of its Go type.
 			g.fdEntry(g.funcSig(ft, nil), g.erasedSig(ft), name, d)
+		case !isLibcGo(name) && g.typedCall(ft) && g.o.unit != "":
+			// The function itself, of its own type: what converts
+			// the pointers for a call of another type is made of
+			// it when there is one, by its type.
+			g.fdEntryTyped(g.funcSig(ft, nil), g.erasedSig(ft), name, d, g.erasedMaker(ft))
+		case !isLibcGo(name) && g.typedCall(ft):
+			fmt.Fprintf(&g.descInit, "%s = c23.NewFuncTyped(%s, %s)\n%s", d, name, g.erasedMaker(ft), initSplit)
 		case strings.HasPrefix(f, "func(") && g.o.unit != "":
 			// The function that the descriptor calls it through is
 			// one function, which every unit that makes the
@@ -2111,15 +2118,9 @@ func (g *gen) tfuncPtr(s *symbol) string {
 			// more function for each unit.
 			fa := "fa_" + strings.TrimPrefix(d, "fd_")
 			fmt.Fprintf(&g.funcs, "//go:dupok\nfunc %s%s\n\n", fa, strings.TrimPrefix(f, "func"))
-			if g.typedCall(ft) {
-				g.fdEntryTyped(g.erasedSig(ft), g.erasedSig(ft), fa, d, name, g.funcSig(ft, nil))
-			} else {
-				g.fdEntry(g.erasedSig(ft), g.erasedSig(ft), fa, d)
-			}
+			g.fdEntry(g.erasedSig(ft), g.erasedSig(ft), fa, d)
 		case g.o.unit != "":
 			fmt.Fprintf(&g.descInit, "if %s == nil {\n%s = c23.NewFunc(%s)\n}\n%s", d, d, f, initSplit)
-		case !isLibcGo(name) && g.typedCall(ft):
-			fmt.Fprintf(&g.descInit, "%s = c23.NewFunc2(%s, %s)\n%s", d, f, name, initSplit)
 		default:
 			fmt.Fprintf(&g.descInit, "%s = c23.NewFunc(%s)\n%s", d, f, initSplit)
 		}
@@ -2363,6 +2364,44 @@ func (g *gen) convertsParams(ft *funcType) bool {
 // the calls through pointers of other types only.
 func (g *gen) typedCall(ft *funcType) bool {
 	return sameCall(ft) && !ft.variadic && ft.ret.kind != kStruct && g.convertsParams(ft)
+}
+
+// erasedMaker is the name of the function that makes, of a function
+// whose pointers are to types (typedCall) and that is called as
+// erasedSig(ft) has it, the function of that type that calls through
+// pointers of other types call: it converts each pointer that it is
+// given to the type of the function's parameter, checked
+// (c23.ConvArg), and calls the function with them. One for all the
+// functions that are called alike, where there was one for each
+// function.
+func (g *gen) erasedMaker(ft *funcType) string {
+	es := g.erasedSig(ft)
+	h := sha256.Sum256([]byte(es))
+	name := fmt.Sprintf("%sfe_%x", g.o.prefix, h[:8])
+	if g.descs[name] {
+		return name
+	}
+	g.descs[name] = true
+	var ps, args []string
+	for i, pt := range ft.params {
+		a := fmt.Sprintf("a%d", i)
+		ps = append(ps, a+" "+g.et(pt))
+		if g.et(pt) == voidPtr {
+			a = fmt.Sprintf("c23.ConvArg(unsafe.Pointer(%s), typ, %d)", a, i)
+		}
+		args = append(args, a)
+	}
+	res, call := "", fmt.Sprintf("g(%s)", strings.Join(args, ", "))
+	if ft.ret.kind != kVoid {
+		res, call = " "+g.et(ft.ret), "return "+call
+	}
+	dup := ""
+	if g.o.unit != "" {
+		dup = "//go:dupok\n"
+	}
+	fmt.Fprintf(&g.funcs, "%sfunc %s(f, typ unsafe.Pointer) any {\n\tg := c23.AsFunc[%s](f)\n\treturn func(%s)%s { %s }\n}\n\n", dup, name, es, strings.Join(ps, ", "), res, call)
+	g.uses["c23"] = true
+	return name
 }
 
 // typedSlow is the name of the function that makes, of a pointer to a

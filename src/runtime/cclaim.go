@@ -951,6 +951,17 @@ func c23Convert(p unsafe.Pointer, elem *_type, n uintptr) {
 	checkptrAlignmentC(p, elem, n)
 }
 
+// c23ConvertPtr is the conversion of p to a pointer to an elem that a
+// package of C's makes, checked as the compiler's is, for a conversion
+// that is made by the type: of an argument of a call through a pointer
+// to a function, to the type of the function's parameter
+// (internal/c23's ConvArg). The result is the pointer to use.
+//
+//go:linkname c23ConvertPtr
+func c23ConvertPtr(p unsafe.Pointer, elem *_type) unsafe.Pointer {
+	return checkptrConvC(p, elem, 1)
+}
+
 // c23InObject says where the address r is in what p points into: 0 if
 // out of it, 1 if in it, 2 if at its end. It is for arithmetic on an
 // intptr_t that is a pointer, whose result is a pointer still if it

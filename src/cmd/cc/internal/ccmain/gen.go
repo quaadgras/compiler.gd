@@ -200,30 +200,30 @@ func writeInits(b *strings.Builder, name, text string) {
 // An fdGroup is the functions of one Go type that have descriptors.
 type fdGroup struct {
 	sig, erased string
+	maker       string // sig's pointers are to types: what makes of a function of it one of the type erased (erasedMaker)
 	funcs, vars []string
-	typed       [][2]string // for each: the function itself and its Go type, if funcs has the one that converts for it
 }
 
 // fdEntry records that the Go function f, of type sig, has the
 // descriptor that the variable d holds, and is called through pointers
 // as a function of type erased.
-func (pg *pkgGen) fdEntry(sig, erased, f, d string) { pg.fdEntryTyped(sig, erased, f, d, "", "") }
+func (pg *pkgGen) fdEntry(sig, erased, f, d string) { pg.fdEntryTyped(sig, erased, f, d, "") }
 
-// fdEntryTyped is fdEntry for f that converts the pointers it is given
-// and calls the function typed, of Go type tsig: a call through a
-// pointer of that type calls typed itself (c23.Typed).
-func (pg *pkgGen) fdEntryTyped(sig, erased, f, d, typed, tsig string) {
+// fdEntryTyped is fdEntry for f whose pointers are to types, if maker
+// is given: a call through a pointer of the type sig calls f itself
+// (c23.Typed), and one of another type what maker makes of it.
+func (pg *pkgGen) fdEntryTyped(sig, erased, f, d, maker string) {
 	if pg.fdIndex == nil {
 		pg.fdIndex = map[string]*fdGroup{}
 	}
-	gr := pg.fdIndex[sig]
+	key := sig + maker
+	gr := pg.fdIndex[key]
 	if gr == nil {
-		gr = &fdGroup{sig: sig, erased: erased}
-		pg.fdIndex[sig] = gr
+		gr = &fdGroup{sig: sig, erased: erased, maker: maker}
+		pg.fdIndex[key] = gr
 		pg.fdGroups = append(pg.fdGroups, gr)
 	}
 	gr.funcs, gr.vars = append(gr.funcs, f), append(gr.vars, d)
-	gr.typed = append(gr.typed, [2]string{typed, tsig})
 }
 
 // fdTables writes what makes the descriptors of the functions that have
@@ -235,36 +235,29 @@ func (pg *pkgGen) fdEntryTyped(sig, erased, f, d, typed, tsig string) {
 // the types they need.)
 func (pg *pkgGen) fdTables() {
 	types := map[string]string{}
-	var typeInit, descs, pairs, pairVars strings.Builder
-	typeOf := func(sig string) string {
-		t := types[sig]
+	var typeInit, descs strings.Builder
+	for _, gr := range pg.fdGroups {
+		key, into := gr.erased, "FuncInto"
+		if gr.maker != "" {
+			key, into = gr.sig+" "+gr.maker, "FuncIntoTyped"
+		}
+		t := types[key]
 		if t == "" {
 			t = fmt.Sprintf("%sfdt_%s%d", pg.o.prefix, pg.unitPre(), len(types))
-			types[sig] = t
+			types[key] = t
 			fmt.Fprintf(&pg.vars, "var %s unsafe.Pointer\n", t)
-			fmt.Fprintf(&typeInit, "\t%s = c23.FuncType((%s)(nil))\n%s", t, sig, initSplit)
-		}
-		return t
-	}
-	for _, gr := range pg.fdGroups {
-		t := typeOf(gr.erased)
-		for j, f := range gr.funcs {
-			if ty := gr.typed[j]; ty[0] != "" {
-				// A table's: no code for each.
-				fmt.Fprintf(&pairs, "\t{%s, %s},\n", f, ty[0])
-				fmt.Fprintf(&pairVars, "\t&%s,\n", gr.vars[j])
-				continue
+			if gr.maker != "" {
+				fmt.Fprintf(&typeInit, "\t%s = c23.FuncTypeTyped((%s)(nil), %s)\n%s", t, gr.sig, gr.maker, initSplit)
+			} else {
+				fmt.Fprintf(&typeInit, "\t%s = c23.FuncType((%s)(nil))\n%s", t, gr.erased, initSplit)
 			}
+		}
+		for j, f := range gr.funcs {
 			// (The function's value is read from a variable that the
 			// compiler does not keep: nothing is left on the stack
 			// for the collector to be told of.)
-			fmt.Fprintf(&descs, "\t{\n\t\tf := %s\n\t\tc23.FuncInto(&%s, *(*unsafe.Pointer)(unsafe.Pointer(&f)), %s)\n\t}\n%s", f, gr.vars[j], t, initSplit)
+			fmt.Fprintf(&descs, "\t{\n\t\tf := %s\n\t\tc23.%s(&%s, *(*unsafe.Pointer)(unsafe.Pointer(&f)), %s)\n\t}\n%s", f, into, gr.vars[j], t, initSplit)
 		}
-	}
-	if pairs.Len() > 0 {
-		t := fmt.Sprintf("%sfdp_%s", pg.o.prefix, pg.unitPre())
-		fmt.Fprintf(&pg.vars, "var %sf = [...]c23.FuncPair{\n%s}\n\nvar %sv = [...]**c23.Void{\n%s}\n\n", t, pairs.String(), t, pairVars.String())
-		fmt.Fprintf(&descs, "\tc23.FuncsInto(%sv[:], %sf[:])\n%s", t, t, initSplit)
 	}
 	old := pg.descInit.String()
 	pg.descInit.Reset()

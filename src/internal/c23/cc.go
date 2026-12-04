@@ -49,15 +49,37 @@ func Val[T any](v T) T { return v }
 // Handle it is an interface and nothing else, which C cannot look into
 // or change, in an object of the heap that was allocated as a Func.
 type Func struct {
+	// The function, of the type that a call through a pointer has:
+	// with every pointer an unsafe.Pointer. Nil if t is the function.
 	f any
-	// The function itself, if f is one that converts the pointers it
-	// is given and calls it: what a call through a pointer of the
-	// function's own type calls (Typed).
-	t any
+	// The function itself, of its own type, whose pointers are to
+	// types: what a call through a pointer of that type calls
+	// (Typed). A call of any other type calls the function that mk
+	// makes of it, which converts each pointer to the type of the
+	// parameter, checked (erased).
+	t  any
+	mk func(f, typ unsafe.Pointer) any
+	er atomic.Pointer[any]
 	// The function that funcAs last made of f, and its type.
 	as atomic.Pointer[funcAsLast]
 	// The address of native code's function, if f is one.
 	native uintptr
+}
+
+// erased is the function of fn as calls through pointers have it, with
+// every pointer an unsafe.Pointer: f, or the one that is made of t the
+// first time it is asked for.
+func (fn *Func) erased() any {
+	if fn.f != nil || fn.t == nil {
+		return fn.f
+	}
+	if e := fn.er.Load(); e != nil {
+		return *e
+	}
+	t := (*abi.EmptyInterface)(unsafe.Pointer(&fn.t))
+	f := fn.mk(t.Data, unsafe.Pointer(t.Type))
+	fn.er.CompareAndSwap(nil, &f)
+	return *fn.er.Load()
 }
 
 type funcAsLast struct {
@@ -82,19 +104,72 @@ func NewFunc(f any) *Void {
 	return seal(unsafe.Pointer(p))
 }
 
-// NewFunc2 is NewFunc for f that converts the pointers it is given,
-// checked, and calls typed, the function that the pointer is to.
+// NewFuncTyped is NewFunc for the function typed, whose pointers are
+// to types: a call through a pointer of its own type calls it (Typed),
+// and one of another type the function that erase makes of it, given
+// the function as the pointer that its value is, and its type.
 //
 //go:nocheckptr
 //go:noinline
-func NewFunc2(f, typed any) *Void {
+func NewFuncTyped(typed any, erase func(f, typ unsafe.Pointer) any) *Void {
 	p := (*Func)(newObject(funcType))
-	p.f, p.t = f, typed
+	p.t, p.mk = typed, erase
 	if q := nativeFuncPtr(p); q != nil {
 		return q
 	}
 	return seal(unsafe.Pointer(p))
 }
+
+// A funcTyped is a Go type of functions whose pointers are to types,
+// and what makes of one a function that calls through pointers call.
+type funcTyped struct {
+	t     *abi.Type
+	erase func(f, typ unsafe.Pointer) any
+}
+
+// FuncTypeTyped returns what FuncIntoTyped is given for the functions
+// of like's type, a nil function (NewFuncTyped).
+func FuncTypeTyped(like any, erase func(f, typ unsafe.Pointer) any) unsafe.Pointer {
+	return unsafe.Pointer(&funcTyped{(*abi.EmptyInterface)(unsafe.Pointer(&like)).Type, erase})
+}
+
+// FuncIntoTyped is FuncInto for a function whose pointers are to
+// types: typ is FuncTypeTyped's.
+//
+//go:nocheckptr
+//go:noinline
+func FuncIntoTyped(d **Void, fv, typ unsafe.Pointer) {
+	if *d != nil {
+		return
+	}
+	ft := (*funcTyped)(typ)
+	var f any
+	e := (*abi.EmptyInterface)(unsafe.Pointer(&f))
+	e.Type, e.Data = ft.t, fv
+	*d = NewFuncTyped(f, ft.erase)
+}
+
+// ConvArg is the argument p of a call through a pointer, converted to
+// the type of the parameter i of a function of the Go type typ, which
+// points to a type: checked, as a conversion that a package of C's
+// writes is. (To bytes, or to nothing that is said, it is p.)
+//
+//go:nocheckptr
+func ConvArg(p, typ unsafe.Pointer, i int) *Void {
+	t := (*abi.FuncType)(typ).In(i)
+	if t.Kind() != abi.Pointer {
+		return (*Void)(p)
+	}
+	switch elem := t.Elem(); {
+	case elem.Size_ == 0, elem.Size_ == 1 && (elem.Kind() == abi.Int8 || elem.Kind() == abi.Uint8):
+		return (*Void)(p)
+	default:
+		return (*Void)(convertPtr(p, elem))
+	}
+}
+
+//go:linkname convertPtr runtime.c23ConvertPtr
+func convertPtr(p unsafe.Pointer, elem *abi.Type) unsafe.Pointer
 
 // NewFuncAs is NewFunc for the function f seen as one of the type of
 // like, a nil function: the type that a call through the pointer has
@@ -186,6 +261,13 @@ func FuncOf[F any](p *Void) F {
 	if f, ok := fn.f.(F); ok {
 		return f
 	}
+	if e := fn.er.Load(); e != nil {
+		// (A function whose pointers are to types, called through
+		// a pointer of another type before.)
+		if f, ok := (*e).(F); ok {
+			return f
+		}
+	}
 	return funcAs(fn, p, (*F)(nil)).(F)
 }
 
@@ -242,24 +324,6 @@ func AsFunc[F any](p unsafe.Pointer) F { return *(*F)(unsafe.Pointer(&p)) }
 //go:nocheckptr
 func FuncPtr[F any](f F) unsafe.Pointer { return *(*unsafe.Pointer)(unsafe.Pointer(&f)) }
 
-// A FuncPair is a function that converts the pointers it is given,
-// checked, and the function T that it calls (NewFunc2).
-type FuncPair struct{ F, T any }
-
-// FuncsInto makes the descriptors of the functions of pairs and stores
-// each in the variable that d has a pointer to at its place, if the
-// variable has none: the tables are the program's data, and nothing
-// runs for each function.
-//
-//go:nocheckptr
-func FuncsInto(d []**Void, pairs []FuncPair) {
-	for i, v := range d {
-		if *v == nil {
-			*v = NewFunc2(pairs[i].F, pairs[i].T)
-		}
-	}
-}
-
 // funcAs returns fn's function as one of the type that like, a nil
 // pointer, points to: a call of native code's, or one that C allows with
 // a function or a pointer type without a prototype on one side.
@@ -274,16 +338,20 @@ func funcAs(fn *Func, p *Void, like any) any {
 		return l.f
 	}
 	ft := reflect.TypeOf(like).Elem()
+	fnf := fn.erased()
+	if reflect.TypeOf(fnf) == ft {
+		return fnf
+	}
 	if resultWords(ft) != 0 {
 		// A struct's words are the result: from a function that
 		// stores the struct through an address, native code's, or
 		// one that was declared to return what was not known yet.
 		st := throughAddress(ft)
 		var g any
-		if nf, ok := fn.f.(nativeFunc); ok {
+		if nf, ok := fnf.(nativeFunc); ok {
 			g = nativeAs(nf, st)
-		} else if reflect.TypeOf(fn.f) == st {
-			g = fn.f
+		} else if reflect.TypeOf(fnf) == st {
+			g = fnf
 		}
 		if g != nil {
 			f := resultAs(reflect.ValueOf(g), ft)
@@ -291,15 +359,15 @@ func funcAs(fn *Func, p *Void, like any) any {
 			return f
 		}
 	}
-	if nf, ok := fn.f.(nativeFunc); ok {
+	if nf, ok := fnf.(nativeFunc); ok {
 		f := nativeAs(nf, ft)
 		fn.as.Store(&funcAsLast{lt, f})
 		return f
 	}
-	if g, ok := adapt(fn.f, ft); ok {
+	if g, ok := adapt(fnf, ft); ok {
 		return g
 	}
-	RaiseFault(fmt.Sprintf("call of a %T through a pointer to a function of type %v", fn.f, ft), Addr(p))
+	RaiseFault(fmt.Sprintf("call of a %T through a pointer to a function of type %v", fnf, ft), Addr(p))
 	return nil
 }
 
