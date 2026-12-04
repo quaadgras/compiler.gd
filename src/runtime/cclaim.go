@@ -426,6 +426,9 @@ func cConvProbe(v uintptr, id uint32) uintptr {
 // the conversion is asked about as one of Go's: a pointer to a byte is
 // then to a byte that is no part of a pointer.
 func cConvProbeType(v uintptr, t *_type, c bool) uintptr {
+	if cVirtValue(v) && t.Kind() == abi.Pointer {
+		return cConvProbeElem(v, (*ptrtype)(unsafe.Pointer(t)).Elem, c)
+	}
 	if v < minLegalPointer || v&(cPoison|cEnd) != 0 {
 		return v
 	}
@@ -473,6 +476,15 @@ func c23ConvHard(p unsafe.Pointer, elem *_type) unsafe.Pointer {
 
 // cConvProbeElem is cConvProbeType for a pointer to elem.
 func cConvProbeElem(v uintptr, elem *_type, c bool) uintptr {
+	if cVirtValue(v) {
+		// A table of C++'s: in a word for one it is asked about
+		// when it is called, and it is nothing to anything else
+		// (cvirt.go).
+		if elem == cVirtElem {
+			return v | cVirtTag
+		}
+		return v
+	}
 	if v < minLegalPointer || v&(cPoison|cEnd) != 0 || elem.Size_ == 0 {
 		return v
 	}
@@ -579,6 +591,11 @@ func cClaimScalars(b *cBits, w, k uintptr) bool {
 func cClaimWord(s *mspan, b *cBits, w, a uintptr, have, want, id uint32) {
 	mp := acquirem()
 	v := *(*uintptr)(unsafe.Pointer(a))
+	if cVirtValue(v) && cVirtWord(want, id) {
+		// A table of C++'s that was written there as something
+		// else: it is asked about when it is called (cvirt.go).
+		atomic.Casuintptr((*uintptr)(unsafe.Pointer(a)), v, v|cVirtTag)
+	}
 	if want >= cUntyped {
 		if want == cTyped {
 			ids := s.cIDsOf()
@@ -987,7 +1004,7 @@ func c23IntPtr(v uintptr) unsafe.Pointer {
 	} else {
 		// The program's own code and data, and what the runtime
 		// keeps for itself (rtmem.go).
-		addr = rtMemOwned(v) || rtProcOwned(v)
+		addr = rtMemOwned(v) || rtProcOwned(v) || cVirtIn(v)
 		for datap := &firstmoduledata; datap != nil && !addr; datap = datap.next {
 			addr = datap.text <= v && v < datap.etext
 		}
@@ -1147,7 +1164,11 @@ func c23PtrStore(p unsafe.Pointer, v unsafe.Pointer) unsafe.Pointer {
 		return v // the store faults
 	}
 	a &^= cPtrBits
-	cVirtUnseal(a, a+1)
+	if cVirtValue(uintptr(v)) {
+		// A table of C++'s, read from another object: it is asked
+		// about when it is called (cvirt.go).
+		v = unsafe.Pointer(uintptr(v) | cVirtTag)
+	}
 	s := spanOfHeap(a)
 	if gp := getg(); s == nil || gp.stack.lo <= a && a < gp.stack.hi {
 		// A variable of the stack or of the data: what its type
@@ -1697,9 +1718,6 @@ func c23Memmove(dst, src unsafe.Pointer, n uintptr) {
 	if cMoveFast(uintptr(dst), uintptr(src), n) {
 		return
 	}
-	// (A table of C++'s that is copied over is not the object's any
-	// more: cvirt.go.)
-	cVirtUnseal(uintptr(dst)&^cPtrBits, uintptr(dst)&^cPtrBits+n)
 	ds := cMoveBounds(dst, n)
 	ss := cMoveBounds(src, n)
 	// (Nothing to ask where no word that is copied to holds a
@@ -1751,6 +1769,7 @@ func c23Memmove1(dst, src unsafe.Pointer, n uintptr, ds, ss *mspan) {
 			bulkBarrierPreWrite(wlo, sr+(wlo-d), whi-wlo, nil)
 		}
 		memmove(dst, src, n)
+		cVirtTagWords(d, d+n)
 		return
 	}
 	base := ds.base()
@@ -1868,6 +1887,9 @@ func c23Memmove1(dst, src unsafe.Pointer, n uintptr, ds, ss *mspan) {
 		}
 	}
 	memmove(dst, src, n)
+	// (A table of C++'s that was copied is asked about when it is
+	// called: cvirt.go.)
+	cVirtTagWords(d, d+n)
 }
 
 // c23Memset is memset for C. The bytes are in the object that the

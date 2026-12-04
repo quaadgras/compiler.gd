@@ -230,6 +230,7 @@ type symbol struct {
 	uses      []*symbol // what a function of a header of intrinsics uses (useFunc)
 	isParam   bool
 	weak      bool    // __attribute__((weak)): null if not defined
+	vt        *vtInfo // C++: the table of virtual functions that it is (cxxvirt.go)
 	cleanup   *symbol // __attribute__((cleanup(f))): f(&it) when its block is left
 	nested    bool    // GNU's nested function
 	vlaSize   string  // the Go temp with a VLA's size in bytes

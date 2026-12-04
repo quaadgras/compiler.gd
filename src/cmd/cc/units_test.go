@@ -200,10 +200,20 @@ func TestUnitsDisagree(t *testing.T) {
 		{"unsized", "extern int tab[];\nint main(void) { return tab[1]; }\n", "int tab[4];\n", true},
 		{"opaque", "struct T;\nstruct T *get(void);\nvoid put(struct T *t);\nint main(void) { put(get()); return 0; }\n",
 			"struct T { long a; char *b; } v;\nstruct T *get(void) { return &v; }\nvoid put(struct T *t) { t->a = 1; }\n", true},
+		// C++: a class's virtual functions are the methods of one
+		// interface of the package's.
+		{"virtual.cc", "struct S { long n; virtual long f(long v) { return v; } };\nS *get();\nint main() { return get()->f(1) != 0; }\n",
+			"struct S { long n; virtual long f(char *p) { *p = 88; return 0; } };\nS *get() { return new S; }\n", false},
+		{"virtuals.cc", "struct S { long n; virtual long f(long v) { return v; } };\nS *get();\nint main() { return get()->f(1) != 1; }\n",
+			"struct S { long n; virtual long f(long v) { return v; } };\nS *get() { return new S; }\n", true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			src := t.TempDir()
-			a, b := filepath.Join(src, "a.c"), filepath.Join(src, "b.c")
+			ext := ".c"
+			if strings.HasSuffix(test.name, ".cc") {
+				ext = ".cc"
+			}
+			a, b := filepath.Join(src, "a"+ext), filepath.Join(src, "b"+ext)
 			if err := os.WriteFile(a, []byte(test.a), 0o666); err != nil {
 				t.Fatal(err)
 			}

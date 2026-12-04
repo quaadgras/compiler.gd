@@ -263,8 +263,8 @@ What is there, by step of the order above:
    have constructors.
 2. **Inheritance and virtual functions**: bases as leading fields with
    no name, empty bases that take no room, conversions to a base and
-   back; tables of virtual functions as C arrays of function pointers,
-   virtual and deleting destructors, pure virtual functions; static
+   back; tables of virtual functions as Go interfaces (cc.md; arrays of
+   pointers to functions on wasm), virtual and deleting destructors, pure virtual functions; static
    locals initialized the first time they are reached; `bool` as the
    type of comparisons; `new T[n]{...}` and `delete[]`; pointers to
    members (a data member's is its offset, a member function's two

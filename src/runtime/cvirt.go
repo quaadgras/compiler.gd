@@ -6,129 +6,209 @@ package runtime
 
 import (
 	"internal/abi"
+	"internal/goarch"
 	"internal/runtime/atomic"
 	"unsafe"
 )
 
 // The virtual functions of a class of C++ are the methods of a Go type,
-// and the word of an object that says which class it is of holds the
-// table of an interface (an itab): a virtual call is a call of a method
-// of the interface value that the table and the object are (c23.Virtual).
+// and the word of an object that says which class it is of says where a
+// table is (cVirtTable, c23.VTable) that has the table of an interface
+// (an itab): a virtual call is a call of a method of the interface
+// value that the itab and the object are (c23.Virtual).
 //
 // An interface value of Go's is safe because nothing but the compiler
 // writes its two words. An object's table is in memory that the program
-// has: a copy of another object's bytes over it, or a pointer stored
-// through a void **, would make the functions of one class run on an
-// object of another. So the word is sealed: a bit of its shadow byte
-// (cWordSealed) says that the table there is of a class that the object
-// at the word is, as its words are claimed. A constructor sets it when
-// it stores the table (c23VirtSeal), and a call that does not find it
-// asks (c23VirtCheck), which sets it if the answer is yes. It is cleared
-// by what could make it wrong: a store to the word that is not a
-// constructor's (c23PtrStore, a copy), and the words of the object
-// being claimed for something else (cRepair). Bytes stored over the
-// word claim it again, which is the second.
+// has: a copy of another object's bytes over it, or the memory being
+// used for something else, would make the functions of one class run on
+// an object of another. Three things keep that from happening.
 //
-// A word with no shadow byte (an object of Go's heap, a system without
-// the shadow) is never sealed: every call of it asks.
-
-// cWordSealed is the bit, in the byte of a word that is whole in its
-// object (cWordIn): the bits of cWordPart mean nothing there.
-const cWordSealed = 0x04
-
-// c23VirtSeal is called by a constructor that stored its class's table
-// in the word at p, the first of the object or of a base's part of it.
+// The word says itself whether its table is known to be of a class that
+// the object is, as the object's words are claimed: it is then the
+// table's value, and otherwise that value with cVirtTag, which a call
+// sees in the word that it has to load anyway. Only a constructor, whose
+// object is of its class, and c23VirtCheck store the value without the
+// bit. c23VirtCheck is what a call that finds the bit asks: the table
+// is one of the program's and the object converts to its class, as any
+// pointer is converted. Everything else that puts a table in a word
+// puts the bit on it: a copy (c23Memmove1), a store through a pointer
+// to a pointer (c23PtrStore), a word that held it as something else and
+// is claimed for a table (cClaimWord, cConvProbeElem). And when the
+// words of an object are claimed for something else, the tables in the
+// object get the bit (cRepair), since what they were checked against
+// is gone. A table is recognised by its value: all are in one region
+// that nothing else is in, so no type has to be known where words are
+// copied.
 //
-//go:linkname c23VirtSeal
-//go:nosplit
-func c23VirtSeal(p unsafe.Pointer) {
-	if !cShadowOn {
-		return
-	}
-	a := uintptr(p)
-	if a < minLegalPointer || a&(cPoison|cEnd|7) != 0 {
-		return
-	}
-	sp := cShadowOf(a &^ cPtrBits)
-	if atomic.Load8(sp)&(cWordIn|3) == cWordIn|cTyped {
-		atomic.Or8(sp, cWordSealed)
-	}
+// That leaves a table of a class that the object is, called through a
+// pointer to another class that the memory is also good for: two
+// classes that are laid out alike. A table lists the classes that its
+// class is derived from, itself last (display), and a call compares the
+// entry at the depth of its own class with that class: one more load.
+// The functions of a class's table begin with its base's, with the
+// base's types, so a table that has the call's class in its list has a
+// function of the call's type in the entry that is called.
+//
+// And the tables are the runtime's: the program can read the word of
+// an object as a pointer to anything, and must not store through what
+// it reads. So a table's value is its address with cPoison, a pointer
+// that the program was not given: a load or a store through it faults,
+// a conversion leaves it as it is, and c23.Virtual, which knows what it
+// is, takes the bit off. The address as an integer is no pointer
+// either (c23IntPtr).
+
+// cVirtTag is the bit of a table's address in a word: the table has
+// not been checked against the object since the word was written.
+const cVirtTag = 1
+
+// cVirtDepth is how many classes a table lists.
+const cVirtDepth = 29
+
+// cVirtTable is a table of virtual functions: c23.VTable.
+type cVirtTable struct {
+	itab    unsafe.Pointer // of the interface of the class's virtual functions, and the type that has them for methods
+	elem    *_type         // what an object with the table is: the class's struct, or the struct of the base that the table is for a part of
+	n       uintptr        // the classes in display
+	display [cVirtDepth]unsafe.Pointer
 }
 
-// cVirtUnseal clears the seals of the words from lo to hi.
-//
-//go:nosplit
-func cVirtUnseal(lo, hi uintptr) {
-	if !cShadowOn {
-		return
-	}
-	for a := lo &^ 7; a < hi; a += 8 {
-		sp := cShadowOf(a)
-		if b := atomic.Load8(sp); b&(cWordIn|cWordSealed) == cWordIn|cWordSealed {
-			atomic.And8(sp, ^uint8(cWordSealed))
-		}
-	}
+// cVirtSize is how much address space the tables have.
+const cVirtSize = (1 << 30) * (goarch.PtrSize / 8)
+
+// The tables: all in one region, so that an address says that it is one.
+var cVirt struct {
+	lock   mutex
+	lo     uintptr        // the region
+	next   atomic.Uintptr // the first address that no table is at
+	mapped uintptr
 }
 
-// c23VirtCheck is called before a virtual call of the object at this
-// whose word is not sealed: tab is what the word holds, and inter the
-// interface that the call is of. It returns if the call may be made,
-// and seals the word if it has a byte.
-//
-//go:linkname c23VirtCheck
-func c23VirtCheck(this, tab unsafe.Pointer, inter *_type) {
-	it := cVirtItab(uintptr(tab))
-	if it == nil {
-		throw("checkptr: virtual call of an object whose table is no class's")
-	}
-	if !cVirtImplements(it.Inter, (*interfacetype)(unsafe.Pointer(inter))) {
-		throw("checkptr: virtual call of an object whose table is of a class that is not derived from the call's")
-	}
-	if it.Type.Kind() != abi.Pointer {
-		throw("checkptr: virtual call of an object whose table is no class's")
-	}
-	elem := (*ptrtype)(unsafe.Pointer(it.Type)).Elem
-	if q := checkptrConvC(this, elem, 1); q != this {
-		throw("checkptr: virtual call of an object that is not of its table's class")
-	}
-	c23VirtSeal(this)
-}
+// cVirtElem is the type of c23.VTable, once the program has a table.
+var cVirtElem *_type
 
-// cVirtItab returns the table at a if it is one that the compiler made.
-func cVirtItab(a uintptr) *itab {
-	for md := &firstmoduledata; md != nil; md = md.next {
-		p := md.types + md.itaboffset
-		end := p + md.itabsize
-		if a < p || a >= end {
-			continue
-		}
-		for p < end {
-			it := (*itab)(unsafe.Pointer(p))
-			if p == a {
-				return it
-			}
-			p += uintptr(it.Size())
-		}
-	}
-	return nil
-}
-
-// cVirtImplements reports whether the methods of want are the first of
-// have's, in order: the functions of a class's table begin with its
-// base's.
-func cVirtImplements(have, want *interfacetype) bool {
-	if have == want {
-		return true
-	}
-	if len(have.Methods) < len(want.Methods) {
+// cVirtWord reports whether a word of class c and id is one for a
+// table: a pointer to a c23.VTable.
+func cVirtWord(c, id uint32) bool {
+	if c != cTyped || id == 0 || id >= cGoID || cVirtElem == nil {
 		return false
 	}
-	ht, wt := toRType(&have.Type), toRType(&want.Type)
-	for i := range want.Methods {
-		h, w := &have.Methods[i], &want.Methods[i]
-		if ht.nameOff(h.Name).Name() != wt.nameOff(w.Name).Name() || ht.typeOff(h.Typ) != wt.typeOff(w.Typ) {
-			return false
+	t := cTypeOf(id)
+	return t != nil && t.Kind() == abi.Pointer && (*ptrtype)(unsafe.Pointer(t)).Elem == cVirtElem
+}
+
+// cVirtIs reports whether v, with no tag, is the address of a table.
+//
+//go:nosplit
+func cVirtIs(v uintptr) bool {
+	lo := cVirt.lo
+	return lo != 0 && v >= lo && v < cVirt.next.Load() && (v-lo)%unsafe.Sizeof(cVirtTable{}) == 0
+}
+
+// cVirtIn reports whether v is an address in the tables' region.
+//
+//go:nosplit
+func cVirtIn(v uintptr) bool {
+	lo := cVirt.lo
+	return lo != 0 && v-lo < cVirtSize
+}
+
+// cVirtValue reports whether v is what a word that holds a table
+// holds: the address of one with cPoison, with the tag or not.
+//
+//go:nosplit
+func cVirtValue(v uintptr) bool {
+	lo := cVirt.lo
+	return lo != 0 && v&^cVirtTag-cPoison-lo < cVirtSize
+}
+
+// c23VirtRegister makes the table of the objects of type elem whose
+// functions are the methods of itab, of a class that is derived from
+// the classes of chain, the first base first and itself last: each is
+// the type of the interface of its virtual functions. vtable is the
+// type of c23.VTable.
+//
+//go:linkname c23VirtRegister
+func c23VirtRegister(itab unsafe.Pointer, elem, vtable *_type, chain []unsafe.Pointer) unsafe.Pointer {
+	if len(chain) > cVirtDepth {
+		throw("a class of C++ with virtual functions is derived from too many, one from the other")
+	}
+	const size = unsafe.Sizeof(cVirtTable{})
+	lock(&cVirt.lock)
+	cVirtElem = vtable
+	if cVirt.lo == 0 {
+		v := sysReserve(nil, cVirtSize, "C++ tables")
+		if v == nil {
+			throw("out of address space for the tables of C++'s virtual functions")
+		}
+		cVirt.next.Store(uintptr(v))
+		cVirt.mapped = uintptr(v)
+		cVirt.lo = uintptr(v)
+	}
+	a := cVirt.next.Load()
+	if a+size > cVirt.lo+cVirtSize {
+		throw("too many tables of C++'s virtual functions")
+	}
+	if a+size > cVirt.mapped {
+		const chunk = 1 << 20
+		sysMap(unsafe.Pointer(cVirt.mapped), chunk, &memstats.other_sys, "C++ tables")
+		sysUsed(unsafe.Pointer(cVirt.mapped), chunk, chunk)
+		cVirt.mapped += chunk
+	}
+	t := (*cVirtTable)(unsafe.Pointer(a))
+	t.itab = itab
+	t.elem = elem
+	t.n = uintptr(len(chain))
+	copy(t.display[:], chain)
+	cVirt.next.Store(a + size)
+	unlock(&cVirt.lock)
+	return unsafe.Pointer(a | cPoison)
+}
+
+// c23VirtCheck is called by a virtual call of the object at this whose
+// word holds w, a table's value with cVirtTag. It returns the value
+// if it is of a class that the object is, having stored it in the word,
+// and stops the program otherwise.
+//
+//go:linkname c23VirtCheck
+func c23VirtCheck(this unsafe.Pointer, w uintptr) unsafe.Pointer {
+	v := w &^ cVirtTag
+	if !cVirtValue(w) || !cVirtIs(v&^cPoison) {
+		throw("checkptr: virtual call of an object whose table is no class's")
+	}
+	if q := checkptrConvC(this, (*cVirtTable)(unsafe.Pointer(v&^cPoison)).elem, 1); q != this {
+		throw("checkptr: virtual call of an object that is not of its table's class")
+	}
+	// (Not if the word was written meanwhile: that is asked about
+	// by the next call.)
+	atomic.Casuintptr((*uintptr)(unsafe.Pointer(uintptr(this)&^cPtrBits)), w, v)
+	return unsafe.Pointer(v)
+}
+
+// c23VirtFail is called by a virtual call of an object whose table is
+// not of a class that is derived from the call's.
+//
+//go:linkname c23VirtFail
+func c23VirtFail() {
+	throw("checkptr: virtual call of an object whose table is of a class that is not derived from the call's")
+}
+
+// cVirtTagWords puts cVirtTag on the tables that the words from lo to
+// hi hold: they were copied there, or the object that they are in is
+// being used for something else.
+//
+//go:nosplit
+func cVirtTagWords(lo, hi uintptr) {
+	vlo := cVirt.lo
+	if vlo == 0 {
+		return
+	}
+	const word = goarch.PtrSize
+	for a := alignUp(lo, word); a+word <= hi; a += word {
+		p := (*uintptr)(unsafe.Pointer(a))
+		if v := *p; v-cPoison-vlo < cVirtSize && v&cVirtTag == 0 {
+			// (A store that came between is the program's race:
+			// what it stored is asked about, whichever stays.)
+			atomic.Casuintptr(p, v, v|cVirtTag)
 		}
 	}
-	return true
 }

@@ -74,12 +74,14 @@ func cRepair(base, size uintptr) {
 	if debug.crepairs != 0 {
 		cRepairSite(gp)
 	}
-	cVirtUnseal(base, base+size)
 	pc, sp := sys.GetCallerPC(), sys.GetCallerSP()
 	stw := stopTheWorldGC(stwCRepair)
 	systemstack(func() {
 		cRepairWorld(gp, pc, sp, base, base+size)
 	})
+	// The tables of C++'s that the object holds were of classes
+	// that it was: they are asked about again (cvirt.go).
+	cVirtTagWords(base, base+size)
 	cRepairs.Add(1)
 	startTheWorldGC(stw)
 }

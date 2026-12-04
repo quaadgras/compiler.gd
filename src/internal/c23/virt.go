@@ -9,34 +9,71 @@ import (
 	"unsafe"
 )
 
-// VTable is what the word of an object of C++'s that says its class
-// points to: the table of an interface of Go's, whose methods the
-// class's virtual functions are (runtime/cvirt.go). No type of C's is
-// a pointer to it, so no pointer of C's is to the word as something
-// that it may store there.
+// The virtual functions of C++ (runtime/cvirt.go, doc/gd/cc.md). cmd/cc
+// declares an interface for each class that has them, whose methods are
+// the entries of the class's table by number, and for each table a type
+// that has the functions for methods:
+//
+//	type vt_struct_Shape interface { V0000(*struct_Shape) Long; V0001() }
+//	type vr_g__ZTV2Sq struct_Sq
+//	func (this *vr_g__ZTV2Sq) V0000(o *struct_Shape) Long { return c__ZNK2Sq4areaEPK5Shape((*struct_Sq)(this), o) }
+//	var g__ZTV2Sq = c23.NewTable(vt_struct_Sq((*vr_g__ZTV2Sq)(nil)), (*struct_Sq)(nil), c23.Class[vt_struct_Shape](), c23.Class[vt_struct_Sq]())
+//
+// A constructor stores the table with SetTable, and a virtual call is
+// Virtual[vt_struct_Shape](unsafe.Pointer(p), 0).V0000(o).
+
+// VTable is a table of virtual functions: what the word of an object
+// that says its class says. The runtime makes them. A pointer to one
+// that the program's memory holds is not its address: it has a bit
+// that no address has (virtPoison), so that what the program reads
+// from an object is nothing that it can load or store through.
 type VTable struct {
-	_ [0]func()
-	_ uintptr
+	itab    unsafe.Pointer            // of the class's interface and the type that has the functions for methods
+	elem    unsafe.Pointer            // the type of an object with the table
+	n       uintptr                   // the classes in display
+	display [virtDepth]unsafe.Pointer // the classes that the class is derived from, itself last: the types of their interfaces
 }
+
+// virtDepth is how many classes a table lists (runtime.cVirtDepth).
+const virtDepth = 29
+
+// virtTag is the bit of a table's address in an object's word that
+// says that the table is to be checked against the object.
+const virtTag = 1
+
+// virtPoison is the bit of a table's address in memory that no address
+// has (runtime.cPoison).
+const virtPoison = (^uintptr(0) >> 63) << 55
 
 // ifaceWords is an interface value.
 type ifaceWords struct {
-	tab, data unsafe.Pointer
-	inline    complex128
+	tab    unsafe.Pointer
+	data   unsafe.Pointer
+	inline complex128
 }
 
-//go:linkname virtSeal runtime.c23VirtSeal
-func virtSeal(p unsafe.Pointer)
-
 //go:linkname virtCheck runtime.c23VirtCheck
-func virtCheck(this, tab unsafe.Pointer, inter *abi.Type)
+//go:noescape
+func virtCheck(this unsafe.Pointer, w uintptr) uintptr
 
-// TableOf is the table of the interface value i: I is the interface of
-// a class's virtual functions, and i a nil pointer to the class.
+//go:linkname virtFail runtime.c23VirtFail
+func virtFail()
+
+//go:linkname virtRegister runtime.c23VirtRegister
+func virtRegister(itab unsafe.Pointer, elem, vtable *abi.Type, chain []unsafe.Pointer) *VTable
+
+// Class is what a table lists a class as: the type of the interface I
+// of its virtual functions.
+func Class[I any]() unsafe.Pointer { return unsafe.Pointer(abi.TypeFor[I]()) }
+
+// NewTable makes the table of the objects that are a T, whose virtual
+// functions are the methods of i, a nil pointer of the type that has
+// them as the interface of T's class. chain is the classes that the
+// class is derived from, the first base first, and itself.
 //
 //go:nocheckptr
-func TableOf[I any](i I) *VTable {
-	return (*VTable)((*ifaceWords)(unsafe.Pointer(&i)).tab)
+func NewTable[I, T any](i I, _ *T, chain ...unsafe.Pointer) *VTable {
+	return virtRegister((*ifaceWords)(unsafe.Pointer(&i)).tab, abi.TypeFor[T](), abi.TypeFor[VTable](), chain)
 }
 
 // SetTable is what a constructor does first: it stores tab, its class's
@@ -44,27 +81,35 @@ func TableOf[I any](i I) *VTable {
 // it that is a base's.
 //
 //go:nocheckptr
-func SetTable(p **VTable, tab *VTable) {
-	*p = tab
-	virtSeal(unsafe.Pointer(p))
+func SetTable(p unsafe.Pointer, tab *VTable) {
+	*(**VTable)(p) = tab
 }
 
-// Virtual is the object at this, whose first word holds tab, as the
-// interface I of the virtual functions of the class that the call is
-// of: a call of a method of it is the virtual call.
+// Virtual is the object at this as the interface I of the virtual
+// functions of the class that the call is of, which is derived from
+// depth classes, one from the other: a call of a method of it is the
+// virtual call.
 //
 //go:nocheckptr
-func Virtual[I any](this unsafe.Pointer, tab *VTable) I {
-	if *(*uint8)(unsafe.Pointer(uintptr(shadowBase) + uintptr(this)>>3))&(wordIn|wordSealed) != wordIn|wordSealed {
-		virtCheck(this, unsafe.Pointer(tab), abi.TypeFor[I]())
+func Virtual[I any](this unsafe.Pointer, depth int) I {
+	v := *(*uintptr)(this)
+	if v&virtTag != 0 {
+		// Copied there, or the object was used for something
+		// else: is the table of a class that the object is?
+		v = virtCheck(this, v)
 	}
-	w := ifaceWords{tab: unsafe.Pointer(tab), data: this}
+	vt := (*VTable)(unsafe.Add(unsafe.Pointer(nil), v^virtPoison))
+	// The table's class is the call's, or derived from it: the
+	// entry that is called is then a function of the call's type.
+	if depth >= virtDepth || vt.display[depth] != unsafe.Pointer(abi.TypeFor[I]()) {
+		virtFail()
+	}
+	w := ifaceWords{tab: vt.itab, data: this}
 	return *(*I)(unsafe.Pointer(&w))
 }
 
-// The shadow of C's memory (runtime/cshadow.go, cvirt.go).
-const (
-	shadowBase = 0x4000_0000_0000
-	wordIn     = 0x80
-	wordSealed = 0x04
-)
+// As is p as a pointer to a T, with no check: this, in a virtual
+// function, which the table that the call found it in says is one.
+//
+//go:nocheckptr
+func As[T any](p unsafe.Pointer) *T { return (*T)(p) }

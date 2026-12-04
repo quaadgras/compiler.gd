@@ -125,10 +125,36 @@ func c0_name(c c23.UInt) *c23.Char {
   `void *` is, and calls it (`convertsParams`). A comparison function
   given to `qsort`, a thread's function, a callback kept in a struct
   all go through it; one whose pointers are to bytes or to nothing that
-  is said is called as it is. A virtual function is no exception: the
-  table that the call found it in is the class's only if the program
-  did not store another's in the object. The conversions cost a virtual
-  call about 45 cycles for each pointer it is given, `this` being one.
+  is said is called as it is.
+- **Virtual functions** are the methods of Go interfaces (wasm keeps
+  tables of pointers to functions, which are called as the pointers
+  above are). A class that has them has an interface whose methods are
+  the entries of its table by number, `V0000`, `V0001`, each of the
+  type of the function that first had the entry, without `this`; a
+  derived class's interface begins with its base's. A table is a
+  `*c23.VTable`, made when the program starts of the itab of that
+  interface and a Go type that is the class's struct by another name
+  and has the functions for methods. A constructor stores it in the
+  object (`c23.SetTable`) and a call is
+  `c23.Virtual[vt_struct_Shape](unsafe.Pointer(p), 0).V0002(args)`:
+  the interface value that the table's itab and the object are, with
+  arguments of their own types and nothing converted. What keeps that
+  safe when the object's memory is the program's to write is in
+  `runtime/cvirt.go`. The word says whether its table has been checked
+  against the object: every copy of a table, by `memcpy` or a store,
+  and every use of the object's memory for something else, puts a bit
+  on it, and the call that finds the bit asks whether the object
+  converts to the table's class, as a cast would, before it takes the
+  bit off. A table lists the classes that its class is derived from,
+  and a call compares the entry at its own class's depth, so that a
+  cast to a class that is laid out alike finds no function of another
+  type. And the value in the word is no address (it has the bit of a
+  pointer that the program was not given), so what the program reads
+  from an object is nothing it can store through. A call costs two
+  loads, a test and a comparison more than g++'s: 10.5 cycles where
+  the checked conversions of `this` and one pointer cost 154. The
+  entries of a base after the first are thunks that still convert
+  `this`, checked.
 - **malloc** gives an object of spans that the runtime keeps for C
   (below): n bytes to every check, and words that are what the first
   conversion of a pointer over them claims them for, which later

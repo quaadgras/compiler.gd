@@ -163,6 +163,7 @@ func (s *scope) findMember(name string, seen map[*scope]bool) *symbol {
 // class's object.
 type subTable struct {
 	off   int64     // of the subobject in the class's object
+	cls   *ctype    // the class of the subobject: the base whose table this is, for an object of the class
 	funcs []*symbol // each entry's function
 	entry []*symbol // each entry: the function, or its thunk
 	table *symbol
@@ -1845,10 +1846,10 @@ func (p *parser) buildVtable(t *ctype, at pos) {
 			continue
 		}
 		if b != ci.primary {
-			ci.subs = append(ci.subs, &subTable{off: b.f.off, funcs: append([]*symbol(nil), bc.vfuncs...), entry: append([]*symbol(nil), bc.vfuncs...)})
+			ci.subs = append(ci.subs, &subTable{off: b.f.off, cls: b.t.unqual(), funcs: append([]*symbol(nil), bc.vfuncs...), entry: append([]*symbol(nil), bc.vfuncs...)})
 		}
 		for _, s := range bc.subs {
-			ci.subs = append(ci.subs, &subTable{off: b.f.off + s.off, funcs: append([]*symbol(nil), s.funcs...), entry: append([]*symbol(nil), s.entry...)})
+			ci.subs = append(ci.subs, &subTable{off: b.f.off + s.off, cls: s.cls, funcs: append([]*symbol(nil), s.funcs...), entry: append([]*symbol(nil), s.entry...)})
 		}
 	}
 	deleting := func(dtor *symbol) *symbol {
@@ -1927,8 +1928,10 @@ func (p *parser) buildVtable(t *ctype, at pos) {
 		}
 	}
 	ci.vtable = p.vtableOf("_ZTV"+rawType(t.unqual()), ci.vfuncs, inBlock(ci.scope), at)
+	ci.vtable.vt = &vtInfo{cls: t.unqual()}
 	for _, s := range ci.subs {
 		s.table = p.vtableOf("_ZTVn"+itoa(s.off)+"_"+rawType(t.unqual()), s.entry, inBlock(ci.scope), at)
+		s.table.vt = &vtInfo{cls: s.cls}
 	}
 	if d := ci.delDtor; d != nil {
 		dtor := ci.scope.vars["~"+t.rec.tag]
@@ -1967,6 +1970,18 @@ func (p *parser) useVirtual(ci *classInfo) {
 
 // fillVtable defines the table vt, of funcs.
 func (p *parser) fillVtable(vt *symbol, funcs []*symbol, at pos) {
+	if ifaceTables() {
+		// The functions are the methods of a Go type (cxxvirt.go).
+		for _, f := range funcs {
+			if !f.pure {
+				f.used = true
+			}
+		}
+		vt.vt.funcs = funcs
+		vt.defined = true
+		vt.storage = sAuto
+		return
+	}
 	in := &initializer{}
 	for i, f := range funcs {
 		var x expr = &intConst{node{fnPtrType, at}, 0}
@@ -2085,6 +2100,9 @@ func (p *parser) setVptr(t *ctype, at pos) []stmt {
 		if off != 0 {
 			this = &binary{node{ptrTo(tChar), at}, "+", &cast{node{ptrTo(tChar), at}, this}, p.intc(off, tLong, at)}
 		}
+		if ifaceTables() {
+			return &exprStmt{p.setTable(this, vt, at)}
+		}
 		slot := &deref{node{vpt, at}, &cast{node{ptrTo(vpt), at}, this}}
 		val := &decay{node{vpt, at}, &varRef{node{vt.t, at}, vt}}
 		return &exprStmt{&assign{node{vpt, at}, "=", slot, val, vpt}}
@@ -2100,6 +2118,9 @@ func (p *parser) setVptr(t *ctype, at pos) []stmt {
 // object this points to (a pointer to a class with virtual functions,
 // with no effects) holds, as a pointer to a function of type ft.
 func (p *parser) virtualFn(this expr, slot int, ft *ctype, at pos) expr {
+	if ifaceTables() {
+		return &cast{node{ptrTo(ft), at}, p.virtualOf(this, slot, at)}
+	}
 	vpt := ptrTo(fnPtrType)
 	var vptr expr = &deref{node{vpt, at}, &cast{node{ptrTo(vpt), at}, this}}
 	if v, ok := vptrMember(this, at); ok {

@@ -32,9 +32,10 @@ type scope struct {
 }
 
 type parser struct {
-	nbind        int  // structured bindings so far
-	explicitSpec bool // an explicit specialization of a member is being defined
-	unevaluated  int  // within the operand of a sizeof, or the like
+	ccFuncs      map[string]*symbol // the functions that only the generator knows (cxxvirt.go)
+	nbind        int                // structured bindings so far
+	explicitSpec bool               // an explicit specialization of a member is being defined
+	unevaluated  int                // within the operand of a sizeof, or the like
 	file         string
 	toks         []token
 	pos          int

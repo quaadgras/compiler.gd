@@ -49,28 +49,30 @@ type genError struct{ msg string }
 
 // pkgGen generates the Go of a package: one or more units.
 type pkgGen struct {
-	hasUnions bool // a union with pointers was declared: see mirror
-	o         options
-	libcPkgs  map[string]bool // the packages of internal/c23/... it calls (libcpkg.go)
-	file      string
-	units     []*unit
-	types     strings.Builder   // the mirror types
-	vars      strings.Builder   // package-level variables
-	inits     strings.Builder   // func init's statements
-	tdescs    map[string]string // the variable holding each mirror type's c23.Type
-	tdVars    strings.Builder   // their declarations
-	descInit  strings.Builder   // the function descriptors' assignments
-	funcs     strings.Builder
-	mirrors   map[string]string // a record's layout key to its mirror's name
-	strs      map[string]string
-	ext       map[string]*symbol // the definitions with external linkage
-	names     map[*symbol]string
-	descs     map[string]bool    // function descriptors made
-	objs      map[*symbol]string // the Go expression of an object's value, known statically
-	recN      int
-	uses      map[string]bool  // imports used
-	stubs     map[*symbol]bool // undefined functions that have a stub (options.undef)
-	sigBusy   map[*record]bool // the structs whose members sigRecord is describing
+	hasUnions  bool // a union with pointers was declared: see mirror
+	o          options
+	libcPkgs   map[string]bool // the packages of internal/c23/... it calls (libcpkg.go)
+	file       string
+	units      []*unit
+	types      strings.Builder   // the mirror types
+	vars       strings.Builder   // package-level variables
+	inits      strings.Builder   // func init's statements
+	tdescs     map[string]string // the variable holding each mirror type's c23.Type
+	tdVars     strings.Builder   // their declarations
+	descInit   strings.Builder   // the function descriptors' assignments
+	funcs      strings.Builder
+	mirrors    map[string]string // a record's layout key to its mirror's name
+	strs       map[string]string
+	ext        map[string]*symbol // the definitions with external linkage
+	names      map[*symbol]string
+	descs      map[string]bool    // function descriptors made
+	objs       map[*symbol]string // the Go expression of an object's value, known statically
+	recN       int
+	uses       map[string]bool  // imports used
+	stubs      map[*symbol]bool // undefined functions that have a stub (options.undef)
+	sigBusy    map[*record]bool // the structs whose members sigRecord is describing
+	vtIfaces   map[string]bool  // the interfaces of virtual functions that are declared (cxxvirt.go)
+	vtDeclared map[*symbol]bool // the tables of virtual functions that are declared
 	// The 1:1 translation's objects whose initializer is in their Go
 	// declaration (thin.go's staticInit), and, while one's is being made,
 	// what it refers to.
@@ -731,7 +733,11 @@ func (g *gen) record(t *ctype) string {
 			if bits && pos < f.off {
 				fields = append(fields, fmt.Sprintf("_ [%d]uint8", f.off-pos))
 			}
-			fields = append(fields, fmt.Sprintf("%s %s", g.fieldName(f, i), g.mirror(f.t)))
+			ft := g.mirror(f.t)
+			if f.vptr && ifaceTables() {
+				ft = "*c23.VTable"
+			}
+			fields = append(fields, fmt.Sprintf("%s %s", g.fieldName(f, i), ft))
 			pos = f.off + f.t.sizeof()
 		}
 		if bits && pos < r.size {

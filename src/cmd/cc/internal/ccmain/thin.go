@@ -1573,6 +1573,10 @@ func (g *gen) fillFuncs(x string, t *ctype, in *initializer) bool {
 }
 
 func (g *gen) tglobalVar(s *symbol) {
+	if s.vt != nil && ifaceTables() {
+		g.vtableVar(s)
+		return
+	}
 	name := g.names[s]
 	if _, ok := libcVars[s.name]; ok && s.storage == sExtern && !s.defined {
 		return // the library's object: found where it is used (tglobal)
@@ -2505,6 +2509,20 @@ func (g *gen) tcall(c *call) string {
 	var fn string
 	direct := false
 	callee := c.ft
+	cargs := c.args
+	virtual := false
+	if st := ccCall(c, ccSetTable); st != nil {
+		return g.setTableCode(st)
+	}
+	if cls, slot, ok := virtualCallee(c.fn); ok {
+		// A virtual call: of a method of the object as its class's
+		// interface, which has the arguments but this.
+		fn = g.virtualCall(c.args[0], cls, slot)
+		direct = true
+		callee = slotType(cls, slot)
+		cargs = c.args[1:]
+		virtual = true
+	}
 	lib, isLib := g.libcCallee(c)
 	thin := ""
 	if isLib {
@@ -2552,7 +2570,7 @@ func (g *gen) tcall(c *call) string {
 	if !direct || fn == "" {
 		return g.tcallPtr(c)
 	}
-	libGo := direct && isLibcGo(fn)
+	libGo := direct && !virtual && isLibcGo(fn)
 	var args []string
 	var sret string
 	if into := g.u.callInto[c]; into != nil {
@@ -2574,7 +2592,7 @@ func (g *gen) tcall(c *call) string {
 			args = append(args, sret)
 		}
 	}
-	for i, a := range c.args {
+	for i, a := range cargs {
 		v := g.rv(a)
 		at := a.ty()
 		isP := at.isPtr() || at.kind == kNullptr || at.kind == kStruct || at.kind == kArray
