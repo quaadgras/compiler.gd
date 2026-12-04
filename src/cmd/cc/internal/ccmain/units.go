@@ -853,6 +853,14 @@ func (g *gen) sigRecord(t *ctype, cabi bool) string {
 		}
 		return kw + name
 	}
+	// (Once for each struct: a struct's members were described again
+	// for every type that named it, which for structs that hold
+	// structs that hold structs, as ufbx's scene does, was eleven
+	// minutes for one file.)
+	memo := sigMemo{r, cabi, inC}
+	if key, ok := g.sigDone[memo]; ok {
+		return key
+	}
 	g.sigBusy[r] = true
 	shape := g.sigMembers(r, cabi)
 	delete(g.sigBusy, r)
@@ -863,12 +871,23 @@ func (g *gen) sigRecord(t *ctype, cabi bool) string {
 				g.info.Recs = map[string]string{}
 			}
 			g.info.Recs[key] = shape
+			if g.sigDone == nil {
+				g.sigDone = map[sigMemo]string{}
+			}
+			g.sigDone[memo] = key
 			return key
 		}
 		// (Two types of the unit with one name, a tag's and a
 		// typedef's: the second is its members.)
 	}
 	return kw + "{" + shape + "}"
+}
+
+// A sigMemo is a struct or union that sigRecord has described, by its
+// name, and how it was asked for.
+type sigMemo struct {
+	r         *record
+	cabi, inC bool
 }
 
 // sigMembers describes the members of r: where each is, and its type.

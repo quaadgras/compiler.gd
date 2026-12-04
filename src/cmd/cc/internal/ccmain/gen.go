@@ -68,11 +68,12 @@ type pkgGen struct {
 	descs      map[string]bool    // function descriptors made
 	objs       map[*symbol]string // the Go expression of an object's value, known statically
 	recN       int
-	uses       map[string]bool  // imports used
-	stubs      map[*symbol]bool // undefined functions that have a stub (options.undef)
-	sigBusy    map[*record]bool // the structs whose members sigRecord is describing
-	vtIfaces   map[string]bool  // the interfaces of virtual functions that are declared (cxxvirt.go)
-	vtDeclared map[*symbol]bool // the tables of virtual functions that are declared
+	uses       map[string]bool    // imports used
+	stubs      map[*symbol]bool   // undefined functions that have a stub (options.undef)
+	sigBusy    map[*record]bool   // the structs whose members sigRecord is describing
+	sigDone    map[sigMemo]string // the structs that sigRecord described, and the name each has
+	vtIfaces   map[string]bool    // the interfaces of virtual functions that are declared (cxxvirt.go)
+	vtDeclared map[*symbol]bool   // the tables of virtual functions that are declared
 	// The 1:1 translation's objects whose initializer is in their Go
 	// declaration (thin.go's staticInit), and, while one's is being made,
 	// what it refers to.
