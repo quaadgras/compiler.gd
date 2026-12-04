@@ -23,6 +23,11 @@ type xposmap struct {
 	// The next two fields provide a single-item cache for common case of repeated lines from same file.
 	lastIndex int32            // -1 means no entry in cache
 	lastMap   *biasedSparseMap // map found at maps[lastIndex]
+	// gd: the maps that may have entries, for clear: a function with
+	// many inlined calls has thousands of maps (one for each position
+	// base), and clearing every one for each block was most of the
+	// time of the nil check passes for a function of many blocks.
+	dirty []*biasedSparseMap
 }
 
 // newXposmap constructs an xposmap valid for inputs which have a file index in the keys of x,
@@ -38,11 +43,11 @@ func newXposmap(x map[int]lineRange) *xposmap {
 
 // clear removes data from the map but leaves the sparse skeleton.
 func (m *xposmap) clear() {
-	for _, l := range m.maps {
-		if l != nil {
-			l.clear()
-		}
+	for _, l := range m.dirty {
+		l.clear()
 	}
+	clear(m.dirty)
+	m.dirty = m.dirty[:0]
 	m.lastIndex = -1
 	m.lastMap = nil
 }
@@ -64,6 +69,9 @@ func (m *xposmap) set(p src.XPos, v int32) {
 	s := m.mapFor(p.FileIndex())
 	if s == nil {
 		panic(fmt.Sprintf("xposmap.set(%d), file index not found in map\n", p.FileIndex()))
+	}
+	if s.size() == 0 {
+		m.dirty = append(m.dirty, s)
 	}
 	s.set(p.Line(), v)
 }

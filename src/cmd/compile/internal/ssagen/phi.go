@@ -68,8 +68,61 @@ type phiState struct {
 	hasPhi *sparseSet   // has a phi
 	hasDef *sparseSet   // has a write of the variable we're processing
 
+	// gd: the dominance frontier of each block, by block ID: the blocks
+	// that an edge from the block's subtree of the dominator tree
+	// reaches and that the block does not strictly dominate, each with
+	// a block that such an edge is from. Nil if it would be too large
+	// to keep (insertVarPhis then walks the subtrees, as it did).
+	df [][]dfEdge
+
 	// miscellaneous
 	placeholder *ssa.Value // value to use as a "not set yet" placeholder.
+}
+
+// A dfEdge is a block of a dominance frontier, and a block of the
+// subtree that has an edge to it.
+type dfEdge struct {
+	to, from *ssa.Block
+}
+
+// frontiers computes s.df (Cooper, Harvey and Kennedy's way: from each
+// predecessor of a block up the dominator tree to the block's
+// immediate dominator).
+//
+// gd: insertVarPhis walked, for each variable, the subtree of every
+// block that sets it, to find those edges again. A function of C's has
+// thousands of variables that live across its whole body, set where
+// the paths of a switch in a loop join (glslang's yyparse, a parser
+// that bison wrote): each walk was most of the function's blocks, and
+// placing the phis took two minutes of the two and a half that
+// compiling the function took.
+func (s *phiState) frontiers() {
+	n := s.f.NumBlocks()
+	df := make([][]dfEdge, n)
+	total, limit := 0, 64*n+1<<16
+	reachable := func(b *ssa.Block) bool { return b == s.f.Entry || s.idom[b.ID] != nil }
+	for _, b := range s.f.Blocks {
+		if !reachable(b) {
+			continue
+		}
+		stop := s.idom[b.ID]
+		for _, e := range b.Preds {
+			p := e.Block()
+			if !reachable(p) {
+				continue
+			}
+			for r := p; r != nil && r != stop; r = s.idom[r.ID] {
+				if l := df[r.ID]; len(l) > 0 && l[len(l)-1].to == b {
+					continue // from another predecessor already
+				}
+				df[r.ID] = append(df[r.ID], dfEdge{b, p})
+				if total++; total > limit {
+					return
+				}
+			}
+		}
+	}
+	s.df = df
 }
 
 func (s *phiState) insertPhis() {
@@ -175,6 +228,8 @@ levels:
 	s.hasDef = newSparseSet(s.f.NumBlocks())
 	s.placeholder = s.s.entryNewValue0(ssa.OpUnknown, types.TypeInvalid)
 
+	s.frontiers()
+
 	// Generate phi ops for each variable.
 	for n := range vartypes {
 		s.insertVarPhis(n, vars[n], defs[n], vartypes[n])
@@ -230,6 +285,39 @@ func (s *phiState) insertVarPhis(n int, var_ ir.Node, defs []*ssa.Block, typ *ty
 		// Insert phis at target blocks.
 		if queued.contains(currentRoot.ID) {
 			s.s.Fatalf("root already in queue")
+		}
+		if s.df != nil {
+			// gd: a phi in each block of the root's frontier (see
+			// frontiers).
+			for _, e := range s.df[currentRoot.ID] {
+				c := e.to
+				if hasPhi.contains(c.ID) {
+					continue
+				}
+				hasPhi.add(c.ID)
+				v := c.NewValue0I(s.s.blockStarts[e.from.ID], ssa.OpPhi, typ, int64(n))
+				if var_.Op() == ir.ONAME {
+					s.s.addNamedValue(var_.(*ir.Name), v)
+				}
+				for range c.Preds {
+					v.AddArg(s.placeholder)
+				}
+				if !hasDef.contains(c.ID) {
+					heap.Push(priq, c)
+					hasDef.add(c.ID)
+				}
+			}
+			continue
+		}
+		if s.level[currentRoot.ID] == 0 {
+			// gd: the entry block, which is the last (the roots come
+			// deepest first). Everything is in its subtree, so no
+			// edge leaves it and no phi is found: the walk below
+			// would visit every block of the function to learn that,
+			// for every variable that is set at the function's start,
+			// as each of the hoisted variables of a function of C's
+			// is (glslang's yyparse: a minute).
+			continue
 		}
 		q = append(q, currentRoot)
 		queued.add(currentRoot.ID)
