@@ -107,6 +107,9 @@ func lexRaw(file, s string, line int) (toks []token, err error) {
 	errf := func(format string, args ...any) error {
 		return fmt.Errorf("%s:%d: %s", file, line, fmt.Sprintf(format, args...))
 	}
+	// (About a token for every five bytes of C: room for them at
+	// once, see convert.)
+	toks = make([]token, 0, len(s)/5+8)
 	bol, space := true, false
 	i := 0
 	add := func(kind tokKind, text string) {

@@ -207,7 +207,7 @@ func preprocessIn(srcs []source, incDirs []string, in *inputs) (toks []token, er
 	}
 	p.files = append(p.files, "<built-in>")
 	p.run()
-	var out []token
+	out := make([]token, 0, len(p.out))
 	space := false
 	for _, t := range p.out {
 		if t.kind == tkPlacemark {
@@ -266,6 +266,12 @@ func (p *pp) run() {
 			if t.text == "struct" || t.text == "union" {
 				t.pack = p.pack
 			}
+		}
+		if len(p.out) == cap(p.out) {
+			// (Twice the room, not a quarter more: see convert.)
+			out := make([]token, len(p.out), max(2*cap(p.out), 1<<16))
+			copy(out, p.out)
+			p.out = out
 		}
 		p.out = append(p.out, t)
 	}
@@ -1626,7 +1632,10 @@ const predefined = `
 // literals get their values and types; adjacent string literals are
 // concatenated.
 func convert(in []token) ([]token, error) {
-	var out []token
+	// (As many as there are, nearly: an array that grows as it is
+	// appended to is copied several times over, and a file's tokens
+	// are hundreds of megabytes.)
+	out := make([]token, 0, len(in))
 	for i := 0; i < len(in); i++ {
 		t := in[i]
 		var err error
