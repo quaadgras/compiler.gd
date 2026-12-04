@@ -201,12 +201,18 @@ func writeInits(b *strings.Builder, name, text string) {
 type fdGroup struct {
 	sig, erased string
 	funcs, vars []string
+	typed       [][2]string // for each: the function itself and its Go type, if funcs has the one that converts for it
 }
 
 // fdEntry records that the Go function f, of type sig, has the
 // descriptor that the variable d holds, and is called through pointers
 // as a function of type erased.
-func (pg *pkgGen) fdEntry(sig, erased, f, d string) {
+func (pg *pkgGen) fdEntry(sig, erased, f, d string) { pg.fdEntryTyped(sig, erased, f, d, "", "") }
+
+// fdEntryTyped is fdEntry for f that converts the pointers it is given
+// and calls the function typed, of Go type tsig: a call through a
+// pointer of that type calls typed itself (c23.Typed).
+func (pg *pkgGen) fdEntryTyped(sig, erased, f, d, typed, tsig string) {
 	if pg.fdIndex == nil {
 		pg.fdIndex = map[string]*fdGroup{}
 	}
@@ -217,6 +223,7 @@ func (pg *pkgGen) fdEntry(sig, erased, f, d string) {
 		pg.fdGroups = append(pg.fdGroups, gr)
 	}
 	gr.funcs, gr.vars = append(gr.funcs, f), append(gr.vars, d)
+	gr.typed = append(gr.typed, [2]string{typed, tsig})
 }
 
 // fdTables writes what makes the descriptors of the functions that have
@@ -228,21 +235,36 @@ func (pg *pkgGen) fdEntry(sig, erased, f, d string) {
 // the types they need.)
 func (pg *pkgGen) fdTables() {
 	types := map[string]string{}
-	var typeInit, descs strings.Builder
-	for _, gr := range pg.fdGroups {
-		t := types[gr.erased]
+	var typeInit, descs, pairs, pairVars strings.Builder
+	typeOf := func(sig string) string {
+		t := types[sig]
 		if t == "" {
 			t = fmt.Sprintf("%sfdt_%s%d", pg.o.prefix, pg.unitPre(), len(types))
-			types[gr.erased] = t
+			types[sig] = t
 			fmt.Fprintf(&pg.vars, "var %s unsafe.Pointer\n", t)
-			fmt.Fprintf(&typeInit, "\t%s = c23.FuncType((%s)(nil))\n%s", t, gr.erased, initSplit)
+			fmt.Fprintf(&typeInit, "\t%s = c23.FuncType((%s)(nil))\n%s", t, sig, initSplit)
 		}
+		return t
+	}
+	for _, gr := range pg.fdGroups {
+		t := typeOf(gr.erased)
 		for j, f := range gr.funcs {
+			if ty := gr.typed[j]; ty[0] != "" {
+				// A table's: no code for each.
+				fmt.Fprintf(&pairs, "\t{%s, %s},\n", f, ty[0])
+				fmt.Fprintf(&pairVars, "\t&%s,\n", gr.vars[j])
+				continue
+			}
 			// (The function's value is read from a variable that the
 			// compiler does not keep: nothing is left on the stack
 			// for the collector to be told of.)
 			fmt.Fprintf(&descs, "\t{\n\t\tf := %s\n\t\tc23.FuncInto(&%s, *(*unsafe.Pointer)(unsafe.Pointer(&f)), %s)\n\t}\n%s", f, gr.vars[j], t, initSplit)
 		}
+	}
+	if pairs.Len() > 0 {
+		t := fmt.Sprintf("%sfdp_%s", pg.o.prefix, pg.unitPre())
+		fmt.Fprintf(&pg.vars, "var %sf = [...]c23.FuncPair{\n%s}\n\nvar %sv = [...]**c23.Void{\n%s}\n\n", t, pairs.String(), t, pairVars.String())
+		fmt.Fprintf(&descs, "\tc23.FuncsInto(%sv[:], %sf[:])\n%s", t, t, initSplit)
 	}
 	old := pg.descInit.String()
 	pg.descInit.Reset()

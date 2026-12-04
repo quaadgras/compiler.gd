@@ -50,6 +50,10 @@ func Val[T any](v T) T { return v }
 // or change, in an object of the heap that was allocated as a Func.
 type Func struct {
 	f any
+	// The function itself, if f is one that converts the pointers it
+	// is given and calls it: what a call through a pointer of the
+	// function's own type calls (Typed).
+	t any
 	// The function that funcAs last made of f, and its type.
 	as atomic.Pointer[funcAsLast]
 	// The address of native code's function, if f is one.
@@ -72,6 +76,20 @@ var funcType = abi.TypeFor[Func]()
 func NewFunc(f any) *Void {
 	p := (*Func)(newObject(funcType))
 	p.f = f
+	if q := nativeFuncPtr(p); q != nil {
+		return q
+	}
+	return seal(unsafe.Pointer(p))
+}
+
+// NewFunc2 is NewFunc for f that converts the pointers it is given,
+// checked, and calls typed, the function that the pointer is to.
+//
+//go:nocheckptr
+//go:noinline
+func NewFunc2(f, typed any) *Void {
+	p := (*Func)(newObject(funcType))
+	p.f, p.t = f, typed
 	if q := nativeFuncPtr(p); q != nil {
 		return q
 	}
@@ -169,6 +187,77 @@ func FuncOf[F any](p *Void) F {
 		return f
 	}
 	return funcAs(fn, p, (*F)(nil)).(F)
+}
+
+// Typed returns the function that p points to, as the pointer that a
+// Go function value is, if it is of the Go type t (FuncTypeOf): the
+// type of the pointer that the call is through, with the pointers that
+// C's type says. The call then passes the pointers that it has, as a
+// call of the function by its name does. Any other is called as FuncOf
+// has it, with every pointer converted by the function that the
+// descriptor holds, checked: slow makes a function of the type t that
+// does. cmd/cc writes a call through such a pointer as
+//
+//	c23.AsFunc[F](c23.Typed(p, c23.FuncTypeOf[F](), slow))(args)
+//
+// (Typed is one function for all the types, where FuncOf is one for
+// each.)
+//
+//go:noinline
+//go:nocheckptr
+func Typed(p *Void, t unsafe.Pointer, slow func(*Void) unsafe.Pointer) unsafe.Pointer {
+	fn := funcAt(p)
+	if e := (*abi.EmptyInterface)(unsafe.Pointer(&fn.t)); unsafe.Pointer(e.Type) == t {
+		return e.Data
+	}
+	return typedSlow(fn, p, t, slow)
+}
+
+// typedSlow is Typed for a function of another type: the function that
+// slow makes of it, which is kept, as funcAs keeps its.
+//
+//go:nocheckptr
+func typedSlow(fn *Func, p *Void, t unsafe.Pointer, slow func(*Void) unsafe.Pointer) unsafe.Pointer {
+	if l := fn.as.Load(); l != nil && unsafe.Pointer(l.t) == t {
+		return (*abi.EmptyInterface)(unsafe.Pointer(&l.f)).Data
+	}
+	var f any
+	e := (*abi.EmptyInterface)(unsafe.Pointer(&f))
+	e.Type, e.Data = (*abi.Type)(t), slow(p)
+	fn.as.Store(&funcAsLast{t: (*abi.Type)(t), f: f})
+	return e.Data
+}
+
+// FuncTypeOf is the Go type F of a function, as Typed is given it.
+func FuncTypeOf[F any]() unsafe.Pointer { return unsafe.Pointer(abi.TypeFor[F]()) }
+
+// AsFunc is the function of type F that p is the pointer of: what
+// Typed returned for F.
+//
+//go:nocheckptr
+func AsFunc[F any](p unsafe.Pointer) F { return *(*F)(unsafe.Pointer(&p)) }
+
+// FuncPtr is the pointer that the function value f is.
+//
+//go:nocheckptr
+func FuncPtr[F any](f F) unsafe.Pointer { return *(*unsafe.Pointer)(unsafe.Pointer(&f)) }
+
+// A FuncPair is a function that converts the pointers it is given,
+// checked, and the function T that it calls (NewFunc2).
+type FuncPair struct{ F, T any }
+
+// FuncsInto makes the descriptors of the functions of pairs and stores
+// each in the variable that d has a pointer to at its place, if the
+// variable has none: the tables are the program's data, and nothing
+// runs for each function.
+//
+//go:nocheckptr
+func FuncsInto(d []**Void, pairs []FuncPair) {
+	for i, v := range d {
+		if *v == nil {
+			*v = NewFunc2(pairs[i].F, pairs[i].T)
+		}
+	}
 }
 
 // funcAs returns fn's function as one of the type that like, a nil

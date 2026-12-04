@@ -5,6 +5,7 @@
 package ccmain
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"regexp"
 	"slices"
@@ -2110,9 +2111,15 @@ func (g *gen) tfuncPtr(s *symbol) string {
 			// more function for each unit.
 			fa := "fa_" + strings.TrimPrefix(d, "fd_")
 			fmt.Fprintf(&g.funcs, "//go:dupok\nfunc %s%s\n\n", fa, strings.TrimPrefix(f, "func"))
-			g.fdEntry(g.erasedSig(ft), g.erasedSig(ft), fa, d)
+			if g.typedCall(ft) {
+				g.fdEntryTyped(g.erasedSig(ft), g.erasedSig(ft), fa, d, name, g.funcSig(ft, nil))
+			} else {
+				g.fdEntry(g.erasedSig(ft), g.erasedSig(ft), fa, d)
+			}
 		case g.o.unit != "":
 			fmt.Fprintf(&g.descInit, "if %s == nil {\n%s = c23.NewFunc(%s)\n}\n%s", d, d, f, initSplit)
+		case !isLibcGo(name) && g.typedCall(ft):
+			fmt.Fprintf(&g.descInit, "%s = c23.NewFunc2(%s, %s)\n%s", d, f, name, initSplit)
 		default:
 			fmt.Fprintf(&g.descInit, "%s = c23.NewFunc(%s)\n%s", d, f, initSplit)
 		}
@@ -2346,6 +2353,52 @@ func (g *gen) convertsParams(ft *funcType) bool {
 		return true
 	}
 	return false
+}
+
+// typedCall reports whether a call through a pointer to a function of
+// type ft calls the function it finds with the pointers that it has,
+// of the types that they have, when the function is of that very type
+// (c23.Typed): what a call of the function by its name does. The
+// function that converts each pointer, checked (erased), is then for
+// the calls through pointers of other types only.
+func (g *gen) typedCall(ft *funcType) bool {
+	return sameCall(ft) && !ft.variadic && ft.ret.kind != kStruct && g.convertsParams(ft)
+}
+
+// typedSlow is the name of the function that makes, of a pointer to a
+// function that is not of the Go type typed (of C's ft), a function of
+// that type: one that calls it as calls through pointers do, with every
+// pointer an unsafe.Pointer.
+func (g *gen) typedSlow(ft *funcType, typed string) string {
+	h := sha256.Sum256([]byte(typed))
+	name := fmt.Sprintf("%sfb_%x", g.o.prefix, h[:8])
+	if g.descs[name] {
+		return name
+	}
+	g.descs[name] = true
+	var ps, args []string
+	for i, pt := range ft.params {
+		a := fmt.Sprintf("a%d", i)
+		ps = append(ps, a+" "+g.gt(pt))
+		if g.et(pt) == voidPtr {
+			a = g.retype(a, g.gt(pt), voidPtr)
+		}
+		args = append(args, a)
+	}
+	res, call := "", fmt.Sprintf("e(%s)", strings.Join(args, ", "))
+	switch rt := ft.ret; {
+	case rt.kind == kVoid:
+	case g.et(rt) == voidPtr:
+		res, call = " "+g.gt(rt), "return "+g.retype(call, voidPtr, g.gt(rt))
+	default:
+		res, call = " "+g.gt(rt), "return "+call
+	}
+	dup := ""
+	if g.o.unit != "" {
+		dup = "//go:dupok\n"
+	}
+	fmt.Fprintf(&g.funcs, "%sfunc %s(p *c23.Void) unsafe.Pointer {\n\te := c23.FuncOf[%s](p)\n\treturn c23.FuncPtr(func(%s)%s { %s })\n}\n\n", dup, name, g.erasedSig(ft), strings.Join(ps, ", "), res, call)
+	return name
 }
 
 // erased is the Go function literal that calls the function name, of
@@ -2681,6 +2734,31 @@ func (g *gen) tcallPtr(c *call) string {
 		return g.tcall(&d)
 	}
 	fp := g.vptr(g.rv(c.fn), c.fn.ty())
+	if g.typedCall(c.ft) && len(c.args) == len(c.ft.params) && g.u.callInto[c] == nil {
+		// The function itself, if it is of the call's type: the
+		// arguments as they are.
+		typed := true
+		for i, a := range c.args {
+			if g.gt(a.ty()) != g.gt(c.ft.params[i]) {
+				typed = false
+			}
+		}
+		if typed {
+			var args []string
+			for _, a := range c.args {
+				v := g.rv(a)
+				if !isSimple(v) && !isPure(v) && !isVarAddr(v) {
+					// C evaluates the arguments before the call.
+					t := g.tmp(g.gt(a.ty()))
+					g.p("%s = %s", t, v)
+					v = t
+				}
+				args = append(args, v)
+			}
+			sig := g.funcSig(c.ft, nil)
+			return fmt.Sprintf("c23.AsFunc[%s](c23.Typed(%s, c23.FuncTypeOf[%s](), %s))(%s)", sig, fp, sig, g.typedSlow(c.ft, sig), strings.Join(args, ", "))
+		}
+	}
 	var args []string
 	var sret, result string
 	words := retWords(c.ft.ret)
