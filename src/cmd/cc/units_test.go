@@ -204,6 +204,37 @@ func TestUnitsDisagree(t *testing.T) {
 			"union U { unsigned u; int i; unsigned char c[4]; };\nstruct T { unsigned a; union U b; };\nvoid put(struct T *t) { t->b.i = 1; }\n", true},
 		{"shorter", "struct T { unsigned a, b; };\nvoid put(struct T *t);\nint main(void) { struct T t = {0}; put(&t); return 0; }\n",
 			"struct T { unsigned a, b, c; };\nvoid put(struct T *t) { t->c = 1; }\n", false},
+		// An object that is declared as a struct of numbers shorter
+		// than the one it is defined as, and not as a longer one.
+		{"prefix", "struct H { unsigned a; };\nextern struct H obj;\nint main(void) { return obj.a != 1; }\n",
+			"struct D { unsigned a, b, c; };\nstruct D obj = {1, 2, 3};\n", true},
+		{"longer", "struct H { unsigned a, b, c, d; };\nextern struct H obj;\nint main(void) { return obj.d; }\n",
+			"struct D { unsigned a; };\nstruct D obj = {1};\n", false},
+		{"prefixptr", "struct H { unsigned long a; };\nextern struct H obj;\nint main(void) { obj.a = 1; return 0; }\n",
+			"struct D { char *p; long n; };\nstruct D obj;\n", false},
+		// A struct declared in a struct of C's, which C++ has as a
+		// member class.
+		{"nested.cc", "struct Outer { struct In { int a, b; } in; struct In2 { char *p; } in2; long n; };\nextern \"C\" void put(struct Outer *o);\nint main() { Outer o = {}; put(&o); return o.in.a != 1; }\n",
+			"", true},
+		// A class that one unit only declares, in C's part of a header.
+		{"declared.cc", "extern \"C\" { struct T; }\nT *get();\nvoid put(T *t);\nint main() { put(get()); return 0; }\n",
+			"struct T { long a; char *b; };\nT v;\nT *get() { return &v; }\nvoid put(T *t) { t->a = 1; }\n", true},
+		// A struct that one unit declares before C's part of the
+		// header that defines it.
+		{"declfirst.cc", "struct T;\nextern \"C\" { struct T { long a; char *b; }; }\nT *get();\nvoid put(T *t);\nint main() { put(get()); return 0; }\n",
+			"extern \"C\" { struct T { long a; char *b; }; }\nT v;\nT *get() { return &v; }\nvoid put(T *t) { t->a = 1; }\n", true},
+		// A class that one unit only declares, and another defines in
+		// C's part of a header.
+		{"declonly.cc", "struct T;\nT *get();\nvoid put(T *t);\nint main() { put(get()); return 0; }\n",
+			"extern \"C\" { struct T { long a; char *b; }; }\nT v;\nT *get() { return &v; }\nvoid put(T *t) { t->a = 1; }\n", true},
+		// A function whose result is of a class with no name, which
+		// each unit has its own of: one if they are laid out alike.
+		{"unnamed.cc", "static const struct { long operator()(long v) const { return v + 1; } } inc;\ntemplate <class F> struct Wrap { F f; long n; };\nstruct S { auto get() const { return Wrap<decltype(inc)>{inc, 2}; } };\nlong use();\nint main() { S s; return s.get().n + use() != 4; }\n",
+			"static const struct { long operator()(long v) const { return v + 1; } } inc;\ntemplate <class F> struct Wrap { F f; long n; };\nstruct S { auto get() const { return Wrap<decltype(inc)>{inc, 2}; } };\nlong use() { S s; return s.get().n; }\n", true},
+		// An instance of a template with a class of an unnamed
+		// namespace is the unit's own.
+		{"anon.cc", "namespace { struct F { long k; long operator()(long v) const { return v * k; } }; }\ntemplate <class T> long apply(T f, long v) { return f(v); }\nlong other();\nint main() { return apply(F{2}, 3) + other() != 15; }\n",
+			"namespace { struct F { long k; long operator()(long v) const { return v * k + 1; } }; }\ntemplate <class T> long apply(T f, long v) { return f(v); }\nlong other() { return apply(F{4}, 2); }\n", true},
 		// C++: a class's virtual functions are the methods of one
 		// interface of the package's.
 		{"virtual.cc", "struct S { long n; virtual long f(long v) { return v; } };\nS *get();\nint main() { return get()->f(1) != 0; }\n",
@@ -218,6 +249,11 @@ func TestUnitsDisagree(t *testing.T) {
 				ext = ".cc"
 			}
 			a, b := filepath.Join(src, "a"+ext), filepath.Join(src, "b"+ext)
+			if test.name == "nested.cc" {
+				// (The other unit is C.)
+				b = filepath.Join(src, "b.c")
+				test.b = "struct Outer { struct In { int a, b; } in; struct In2 { char *p; } in2; long n; };\nvoid put(struct Outer *o) { o->in.a = 1; }\n"
+			}
 			if err := os.WriteFile(a, []byte(test.a), 0o666); err != nil {
 				t.Fatal(err)
 			}

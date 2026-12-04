@@ -87,7 +87,10 @@ func (p *parser) cxxDeclareFunc(name string, t *ctype, s specs, at pos) *symbol 
 	if !clink {
 		sym.name = mangleFunc(sc, name, t.fn, p.tmplSuffix)
 	}
-	if s.storage == sStatic && sc.kind == skNamespace || inAnon(sc) || unitMangled(sym.name) {
+	if s.storage == sStatic && sc.kind == skNamespace || inAnon(sc) || unitMangled(sym.name) || strings.Contains(sym.name, "12_GLOBAL__N_1") {
+		// (Or an instance of a template with a class of an unnamed
+		// namespace for an argument: the unit's own, as the class
+		// is, whatever another unit calls by the same name.)
 		sym.linkage = 'i'
 	}
 	if inInstance(sc) {

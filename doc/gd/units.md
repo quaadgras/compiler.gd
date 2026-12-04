@@ -61,7 +61,20 @@ these differences:
   made into a package. A struct that one unit has only declared is the
   other's. The virtual functions of a class of C++ are compared the
   same way, for every unit that calls one or has a table of them: they
-  are the methods of one interface of the package's. What is not compared yet: a struct that a unit declares and
+  are the methods of one interface of the package's. Two descriptions
+  that differ are one where neither unit can make a pointer of what
+  the other wrote: structs of numbers that are as large (FreeType's
+  own declaration of a struct of HarfBuzz's has integers where
+  HarfBuzz has unions of them); an object that one unit declares as a
+  struct of numbers no larger than the struct of numbers that another
+  defines it as (ICU's data, declared as its header); a class with no
+  name, or a lambda's, in the type of a function with external
+  linkage, which each unit has its own of and which is compared by
+  its members, as a struct of C's is. A struct that is declared
+  inside a struct of C's is C's too, to a unit of C++. And an
+  instance of a template with a class of an unnamed namespace for an
+  argument is the unit's own function, as the class is its own class:
+  no other unit's is called for it. What is not compared yet: a struct that a unit declares and
   another defines is a `*c23.Void` to the first, so the first may pass a
   pointer to anything where the second takes a pointer to the struct.
 - **It initializes nothing.** A unit may not have an `init` function or

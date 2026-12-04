@@ -17,6 +17,7 @@ import (
 	"runtime"
 	"runtime/debug"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -789,7 +790,38 @@ func (g *gen) sigRecord(t *ctype, cabi bool) string {
 	if r.tag != "" {
 		k = completeKey(t)
 	}
-	if strings.HasPrefix(k, "c++:") && !r.cdecl && !(cabi && r.inst == nil && r.mtag == "" && k == fmt.Sprintf("c++:%d%s", len(r.tag), r.tag)) {
+	// (A struct that is declared in a struct of C's which is described
+	// by its members is described so too: C has it by its tag alone.)
+	inC := cabi && r.inst == nil && r.mtag == "" && r.sc != nil && r.sc.kind == skClass && r.sc.rec != nil && g.sigBusy[r.sc.rec]
+	if strings.HasPrefix(k, "c++:") && unitOwn(t, k) && r.complete && !inC {
+		// A class that is the unit's own, by a name that no other
+		// unit has for it (one with no name, a lambda's, one of an
+		// unnamed namespace): what a function with external linkage
+		// has of it, an inline function's result, is the same class
+		// to C++ in every unit that has the function, and here it
+		// is one if it is laid out alike, as a struct of C's is. It
+		// is its members, wherever it is named.
+		if g.sigBusy == nil {
+			g.sigBusy = map[*record]bool{}
+		}
+		if g.sigBusy[r] {
+			return kw + "?"
+		}
+		g.sigBusy[r] = true
+		shape := g.sigMembers(r, cabi)
+		delete(g.sigBusy, r)
+		return kw + "{" + shape + "}"
+	}
+	if strings.HasPrefix(k, "c++:") && !r.cdecl && !inC && !r.complete && r.inst == nil && r.mtag == "" && r.sc != nil && r.sc.kind != skClass && len(scopeNames(r.sc)) == 0 {
+		// Declared only, outside any namespace: the other unit's,
+		// which may have it as a struct of C's if it read its
+		// members in C's part of a header (ICU's UEnumeration).
+		if cabi {
+			return kw + r.tag
+		}
+		return kw + r.tag + "'"
+	}
+	if strings.HasPrefix(k, "c++:") && !r.cdecl && !inC && !(cabi && r.inst == nil && r.mtag == "" && k == fmt.Sprintf("c++:%d%s", len(r.tag), r.tag)) {
 		// A class of C++'s: one type in every unit, by its name
 		// (unitTypeName), whose layouts the root compares.
 		return g.mirror(t)
@@ -945,18 +977,89 @@ func unitsAgree(infos []*unitInfo, o options) error {
 				continue
 			}
 			was := old.Sigs[name]
-			if !sameSig(was, sig) {
+			// (An object that the unit only declares says so.)
+			wasDecl, sigDecl := strings.HasPrefix(was, "extern "), strings.HasPrefix(sig, "extern ")
+			was, sig = strings.TrimPrefix(was, "extern "), strings.TrimPrefix(sig, "extern ")
+			if !sameSig(was, sig) && sameNumbers(was, wasDecl, old, sig, sigDecl, in) {
+				if !sigDecl {
+					first[name] = in
+				}
+				continue
+			}
+			if !sameSig(was, sig) && !sameSig(declaredOnly(was, old, sig), declaredOnly(sig, in, was)) {
 				return fmt.Errorf("%s and %s declare %s differently:\n\t%s: %s\n\t%s: %s", old.File, in.File, cNameOf(name, o), old.File, was, in.File, sig)
 			}
 			if key := differ(sig, old, in); key != "" {
 				return fmt.Errorf("%s and %s declare %s with a %s that they define differently:\n\t%s: %s\n\t%s: %s", old.File, in.File, cNameOf(name, o), key, old.File, old.Recs[key], in.File, in.Recs[key])
 			}
-			if strings.HasPrefix(was, "[?]") {
+			if strings.HasPrefix(was, "[?]") || wasDecl && !sigDecl {
 				first[name] = in
 			}
 		}
 	}
 	return nil
+}
+
+// sigMirror is a class of C++'s in a type, by the Go name that every
+// unit has for it (unitTypeName).
+var sigMirror = regexp.MustCompile(`(struct|union)_([A-Za-z_0-9]+)_[0-9a-f]{8}\b`)
+
+// declaredOnly is the type sig of the unit in with each struct or union
+// that the unit has only declared, by its tag, written as the class of
+// that tag that other, another unit's type of the same name, has in
+// it: a type that one of them has only declared is the other's.
+// (ICU's UHashtable is declared first in C's part of a header for one
+// unit, which never sees its members, and is a class to the unit that
+// has them.)
+func declaredOnly(sig string, in *unitInfo, other string) string {
+	classes := map[string]string{}
+	for _, m := range sigMirror.FindAllStringSubmatch(other, -1) {
+		classes[m[1]+" "+m[2]] = m[0]
+	}
+	if len(classes) == 0 {
+		return sig
+	}
+	return sigKey.ReplaceAllStringFunc(sig, func(key string) string {
+		if _, ok := in.Recs[key]; ok {
+			return key
+		}
+		if c, ok := classes[strings.TrimSuffix(key, "'")]; ok {
+			return c
+		}
+		return key
+	})
+}
+
+// sameNumbers reports whether two units' types of an object, which
+// differ, are structs of numbers, of which the larger, if one is, is
+// the type of the unit that defines the object (decl: the unit only
+// declares it): the unit that declares it finds numbers in the bytes
+// that it knows of, and nothing else. (ICU's data is declared as its
+// header, and defined by Godot as a struct that begins with one.)
+func sameNumbers(a string, aDecl bool, ia *unitInfo, b string, bDecl bool, ib *unitInfo) bool {
+	ra, ok := ia.Recs[a]
+	rb, ok2 := ib.Recs[b]
+	if !ok || !ok2 || !numbersOnly(ra, ia, 0) || !numbersOnly(rb, ib, 0) {
+		return false
+	}
+	size := func(shape string) int {
+		n, _, _ := strings.Cut(shape, "/")
+		v, err := strconv.Atoi(n)
+		if err != nil {
+			return -1
+		}
+		return v
+	}
+	sa, sb := size(ra), size(rb)
+	switch {
+	case sa < 0 || sb < 0:
+		return false
+	case sa == sb:
+		return true
+	case sa > sb:
+		return !aDecl
+	}
+	return !bDecl
 }
 
 // sameSig reports whether two units' types of one name agree: an array

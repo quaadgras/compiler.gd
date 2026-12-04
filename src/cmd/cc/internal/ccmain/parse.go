@@ -1121,6 +1121,12 @@ func (p *parser) recordSpec(union bool, kw token) *ctype {
 				p.errorf("%q defined as the wrong kind of tag", tag)
 			}
 			t = old
+			// C's, if it is defined in C's part of the file, wherever
+			// it was declared first: every unit that has its members
+			// then has the same kind of type, whatever it read before
+			// (ICU's UHashtable is declared in a C++ header that some
+			// files include first, and defined in extern "C").
+			old.rec.cdecl = !p.cxx || p.externC > 0
 		}
 	}
 	var prev *ctype // a complete type of the same tag in this scope

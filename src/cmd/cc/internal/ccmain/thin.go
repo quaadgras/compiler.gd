@@ -1621,6 +1621,9 @@ func (g *gen) tglobalVar(s *symbol) {
 		case align16(s):
 			how = "align16 "
 		}
+		if s.storage == sExtern && !s.defined {
+			how = "extern " + how // (declared here: unitsAgree)
+		}
 		g.info.sig(name, how+g.unitSig(s, s.t))
 	}
 	if s.tls {
