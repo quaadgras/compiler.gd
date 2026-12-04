@@ -530,6 +530,7 @@ func (ctxt *Link) loadlib() {
 	ctxt.loader = loader.NewLoader(flags, &ctxt.ErrorReporter.ErrorReporter)
 	ctxt.loader.LeanTab = ctxt.flagLean == ternaryFlagTrue
 	ctxt.loader.LeanC = ctxt.leanC
+	ctxt.loader.NoForward = ctxt.flagNoForward
 	if ctxt.stderr != nil {
 		ctxt.loader.SetErrorStderr(ctxt.stderr)
 	}

@@ -343,6 +343,9 @@ func Main(archInit func(*ssagen.ArchInfo), gd *base.Invocation, args []string) {
 	gd.Timer.Start("fe", "consteval")
 	consteval.Package(gd, typecheck.Target(gd))
 
+	// The functions of C's that only call another (forward.go).
+	markForwards(gd)
+
 	// Interleaved devirtualization and inlining.
 	gd.Timer.Start("fe", "devirtualize-and-inline")
 	interleaved.DevirtualizeAndInlinePackage(gd, typecheck.Target(gd), profile)

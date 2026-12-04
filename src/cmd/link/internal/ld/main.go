@@ -93,6 +93,7 @@ func setupFlags(ctxt *Link) {
 	fs.BoolVar(&ctxt.flagMsan, "msan", false, "enable MSan interface")
 	fs.BoolVar(&ctxt.flagAsan, "asan", false, "enable ASan interface")
 	fs.BoolVar(&ctxt.flagAslr, "aslr", true, "enable ASLR for buildmode=c-shared on windows")
+	fs.BoolVar(&ctxt.flagNoForward, "noforward", false, "gd: keep the functions that only call another with what they were given")
 	fs.Var(&ctxt.flagLean, "lean", "gd: leave out of the function table what only tracebacks use (file and line numbers, inlined calls, and the names of functions of C's, which are their package's ?), but for the runtime's functions; -s -w does so for the functions of C's, unless -lean=false")
 	fs.BoolVar(&ctxt.flagZdata, "zdata", false, "gd: compress the data of the program, which decompresses it when it starts (executables for linux, static, and darwin on amd64 and arm64, and for windows/amd64)")
 

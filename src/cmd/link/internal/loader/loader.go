@@ -60,9 +60,17 @@ type Reloc struct {
 func (rel Reloc) Type() objabi.RelocType     { return objabi.RelocType(rel.Reloc.Type()) &^ objabi.R_WEAK }
 func (rel Reloc) Weak() bool                 { return objabi.RelocType(rel.Reloc.Type())&objabi.R_WEAK != 0 }
 func (rel Reloc) SetType(t objabi.RelocType) { rel.Reloc.SetType(uint16(t)) }
-func (rel Reloc) Sym() Sym                   { return rel.l.resolve(rel.r, rel.Reloc.Sym()) }
-func (rel Reloc) SetSym(s Sym)               { rel.Reloc.SetSym(goobj.SymRef{PkgIdx: 0, SymIdx: uint32(s)}) }
-func (rel Reloc) IsMarker() bool             { return rel.Siz() == 0 }
+func (rel Reloc) Sym() Sym {
+	s := rel.l.resolve(rel.r, rel.Reloc.Sym())
+	if rel.l.forward != nil {
+		if t, ok := rel.l.forward[s]; ok && rel.Type() != objabi.R_FORWARD {
+			return t
+		}
+	}
+	return s
+}
+func (rel Reloc) SetSym(s Sym)   { rel.Reloc.SetSym(goobj.SymRef{PkgIdx: 0, SymIdx: uint32(s)}) }
+func (rel Reloc) IsMarker() bool { return rel.Siz() == 0 }
 
 // Aux holds a "handle" to access an aux symbol record from an
 // object file.
@@ -230,7 +238,14 @@ type Loader struct {
 	// corresponding loader "AttrXXX" and "SetAttrXXX" methods. Please
 	// visit the comments on these methods for more details on the
 	// semantics / interpretation of the specific flags or attribute.
-	attrReachable        Bitmap // reachable symbols, indexed by global index
+	attrReachable Bitmap // reachable symbols, indexed by global index
+
+	// forward is the function that is used wherever a function that
+	// only forwards to it is named (objabi.R_FORWARD), for each such
+	// function: nil if there are none.
+	forward map[Sym]Sym
+	// NoForward keeps them (the linker's -noforward).
+	NoForward            bool
 	attrOnList           Bitmap // "on list" symbols, indexed by global index
 	attrLocal            Bitmap // "local" symbols, indexed by global index
 	attrNotInSymbolTable Bitmap // "not in symtab" symbols, indexed by global idx
@@ -2479,12 +2494,68 @@ func (l *Loader) LoadSyms(arch *sys.Arch) {
 	for _, r := range l.objs[goObjStart:] {
 		loadObjRefs(l, r, arch)
 	}
+	l.loadForwards()
 	for _, sf := range l.sizeFixups {
 		pp := l.cloneToExternal(sf.sym)
 		pp.size = int64(sf.size)
 	}
 	l.values = make([]int64, l.NSym(), l.NSym()+1000) // +1000 make some room for external symbols
 	l.outer = make([]Sym, l.NSym(), l.NSym()+1000)
+}
+
+// loadForwards finds the functions that only forward to another, which
+// the compiler marked with an R_FORWARD (gd: the methods
+// that cmd/cc writes for the entries of a table of virtual functions):
+// a relocation that names one is then one to the function that it
+// forwards to (Reloc.Sym), so that nothing reaches the function itself,
+// and it is left out as any function that is not reached.
+func (l *Loader) loadForwards() {
+	if l.NoForward {
+		return
+	}
+	var fwd map[Sym]Sym
+	for _, r := range l.objs[goObjStart:] {
+		for i, n := uint32(0), uint32(r.NAlldef()); i < n; i++ {
+			if objabi.SymKind(r.Sym(i).Type()) != objabi.STEXT {
+				continue
+			}
+			rs := r.Relocs(i)
+			for j := range rs {
+				rel := &rs[j]
+				if rel.Siz() != 0 {
+					break // (the compiler's markers come first)
+				}
+				if objabi.RelocType(rel.Type()) != objabi.R_FORWARD {
+					continue
+				}
+				s, t := l.toGlobal(r, i), l.resolve(r, rel.Sym())
+				if t == 0 || s == t {
+					break
+				}
+				if fwd == nil {
+					fwd = map[Sym]Sym{}
+				}
+				fwd[s] = t
+				break
+			}
+		}
+	}
+	// One that forwards to one that forwards.
+	for s, t := range fwd {
+		for n := 0; n < 64; n++ {
+			u, ok := fwd[t]
+			if !ok {
+				break
+			}
+			t = u
+		}
+		if _, ok := fwd[t]; ok {
+			delete(fwd, s) // a cycle: they stay
+			continue
+		}
+		fwd[s] = t
+	}
+	l.forward = fwd
 }
 
 func loadObjRefs(l *Loader, r *oReader, arch *sys.Arch) {

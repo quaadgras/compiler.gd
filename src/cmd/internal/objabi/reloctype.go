@@ -456,6 +456,13 @@ const (
 	// holds the object of the target data symbol (GOWASM=gc).
 	R_WASMGLOBAL
 
+	// R_FORWARD, with size 0 before a function's other relocations, says that the
+	// function only calls the target function with what it was given
+	// and returns what that returns, and is called as it is: the
+	// linker uses the target wherever the function is named, and leaves
+	// the function out (gd: cmd/compile's forward.go).
+	R_FORWARD
+
 	// R_WEAK marks the relocation as a weak reference.
 	// A weak relocation does not make the symbol it refers to reachable,
 	// and is only honored by the linker if the symbol is in some other way

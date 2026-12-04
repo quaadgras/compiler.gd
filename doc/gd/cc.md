@@ -114,18 +114,28 @@ func c0_name(c c23.UInt) *c23.Char {
   the compiler ends with a 0.
 - **Structs** are passed by the pointer to them and returned in memory
   the caller gives, as C++'s lowering expects (cxx.md).
-- **Pointers to functions** point to a descriptor (`c23.Func`). A call
-  through one passes every pointer as a `*c23.Void`: C and C++ call
-  functions whose types differ in what their pointers point to (a
-  virtual function's `this`), which to Go are different types. What
-  the call passes is whatever the program had a pointer to, of the type
-  that the pointer to the function was cast to: so a function with a
-  parameter that points to a type is not what its descriptor holds, but
-  a function that converts each such pointer, checked as a cast of a
-  `void *` is, and calls it (`convertsParams`). A comparison function
-  given to `qsort`, a thread's function, a callback kept in a struct
-  all go through it; one whose pointers are to bytes or to nothing that
-  is said is called as it is.
+- **Pointers to functions** point to a descriptor (`c23.Func`). C and
+  C++ call functions through pointers of types that differ from theirs
+  in what the pointers point to, which to Go are different types, and
+  what such a call passes is whatever the program had a pointer to, of
+  the type that the pointer to the function was cast to. So a call
+  first asks whether the function is of the Go type that the pointer's
+  C type is (`c23.Typed`): it then passes the pointers that it has, of
+  the types that they have, as a call of the function by its name
+  does. A function of any other type is called with every pointer a
+  `*c23.Void`, by a function that converts each to the type of the
+  parameter, checked as a cast of a `void *` is (`c23.ConvArg`), and
+  calls it. That function is made of the function's own Go type the
+  first time it is needed, by one maker for all the functions that are
+  called alike (`erasedMaker`): a comparison function given to
+  `qsort`, a thread's function, a callback that was cast to a type
+  with `void *` parameters all go through it. A function whose
+  pointers are to bytes or to nothing that is said is called as it is;
+  one that takes a struct, or returns one, has a function of its own
+  between (`erased`). In Godot's GDScript every operator of a
+  `Variant` is a call through a pointer of the function's own type:
+  a loop of a million additions, multiplications and remainders takes
+  190 ms, and took 450 when each of the three pointers was converted.
 - **Virtual functions** are the methods of Go interfaces (wasm keeps
   tables of pointers to functions, which are called as the pointers
   above are). A class that has them has an interface whose methods are
@@ -154,7 +164,13 @@ func c0_name(c c23.UInt) *c23.Char {
   loads, a test and a comparison more than g++'s: 10.5 cycles where
   the checked conversions of `this` and one pointer cost 154. The
   entries of a base after the first are thunks that still convert
-  `this`, checked.
+  `this`, checked. A method that only calls the class's function with
+  the receiver for `this` and the arguments it was given, as most do,
+  is not in the program: the compiler says which function it forwards
+  to (`cmd/compile/internal/gd/forward.go`, an `R_FORWARD` relocation)
+  and the linker uses that function wherever the method is named, so
+  the table holds the function itself (`-ldflags=-noforward` keeps the
+  methods, `-gcflags=-d=gdnoforward=1` does not mark them).
 - **malloc** gives an object of spans that the runtime keeps for C
   (below): n bytes to every check, and words that are what the first
   conversion of a pointer over them claims them for, which later
