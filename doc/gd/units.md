@@ -59,7 +59,9 @@ these differences:
   the members of the structs of C's that those types name, as far as
   their pointers lead (`unitsAgree`): units that do not agree are not
   made into a package. A struct that one unit has only declared is the
-  other's. What is not compared yet: a struct that a unit declares and
+  other's. The virtual functions of a class of C++ are compared the
+  same way, for every unit that calls one or has a table of them: they
+  are the methods of one interface of the package's. What is not compared yet: a struct that a unit declares and
   another defines is a `*c23.Void` to the first, so the first may pass a
   pointer to anything where the second takes a pointer to the struct.
 - **It initializes nothing.** A unit may not have an `init` function or
