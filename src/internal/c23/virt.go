@@ -60,7 +60,7 @@ func virtCheck(this unsafe.Pointer, w uintptr) uintptr
 func virtFail()
 
 //go:linkname virtRegister runtime.c23VirtRegister
-func virtRegister(itab unsafe.Pointer, elem, vtable *abi.Type, chain []unsafe.Pointer) *VTable
+func virtRegister(itab unsafe.Pointer, elem, vtable *abi.Type, chain []unsafe.Pointer) unsafe.Pointer
 
 // Class is what a table lists a class as: the type of the interface I
 // of its virtual functions.
@@ -73,7 +73,7 @@ func Class[I any]() unsafe.Pointer { return unsafe.Pointer(abi.TypeFor[I]()) }
 //
 //go:nocheckptr
 func NewTable[I, T any](i I, _ *T, chain ...unsafe.Pointer) *VTable {
-	return virtRegister((*ifaceWords)(unsafe.Pointer(&i)).tab, abi.TypeFor[T](), abi.TypeFor[VTable](), chain)
+	return (*VTable)(virtRegister((*ifaceWords)(unsafe.Pointer(&i)).tab, abi.TypeFor[T](), abi.TypeFor[VTable](), chain))
 }
 
 // SetTable is what a constructor does first: it stores tab, its class's

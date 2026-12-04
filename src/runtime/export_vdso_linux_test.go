@@ -27,3 +27,7 @@ func VDSOSymbolKeys() []VDSOSymbolKey {
 	}
 	return keys
 }
+
+// RtVvar returns where the vdso's data and the vdso itself begin, as
+// rtVdsoOwned has them.
+func RtVvar() (data, vdso uintptr) { return rtVvarFind(), vdsoLoadStart }
