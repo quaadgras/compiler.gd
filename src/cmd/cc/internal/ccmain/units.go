@@ -800,6 +800,12 @@ func (g *gen) sigRecord(t *ctype, cabi bool) string {
 	if name == "" {
 		name = r.tdName
 	}
+	if name != "" && !cabi {
+		// (Its members are named as C++ names them, where they are
+		// classes: another description than the one under a name
+		// of C's, kept beside it.)
+		name += "'"
+	}
 	if !r.complete {
 		if name == "" {
 			return kw + "?"
@@ -848,7 +854,50 @@ func (g *gen) sigMembers(r *record, cabi bool) string {
 }
 
 // sigKey finds the structs and unions that a type names by tag.
-var sigKey = regexp.MustCompile(`(struct|union) [A-Za-z_][A-Za-z_0-9]*`)
+var sigKey = regexp.MustCompile(`(struct|union) [A-Za-z_][A-Za-z_0-9]*'?`)
+
+// sizeOfShape is the size and alignment that a struct's members
+// (sigMembers) begin with.
+func sizeOfShape(shape string) string {
+	size, _, _ := strings.Cut(shape, ";")
+	return size
+}
+
+// sigNumber is the type of a member that is a number, or an array of
+// them.
+var sigNumber = regexp.MustCompile(`^(\[\d+\])*([uif]\d+|bool)$`)
+
+// sigRecordOf is the type of a member that is a struct or a union by
+// its tag, or an array of them.
+var sigRecordOf = regexp.MustCompile(`^(\[\d+\])*((struct|union) [A-Za-z_][A-Za-z_0-9]*'?)$`)
+
+// numbersOnly reports whether the members shape of a struct or union
+// of the unit in are numbers all the way down: no pointers, and nothing
+// that the unit does not know the members of.
+func numbersOnly(shape string, in *unitInfo, depth int) bool {
+	if depth > 32 {
+		return false
+	}
+	members := strings.Split(shape, "; ")
+	for _, m := range members[1:] {
+		_, t, ok := strings.Cut(m, " ")
+		if !ok {
+			return false
+		}
+		if sigNumber.MatchString(t) {
+			continue
+		}
+		sub := sigRecordOf.FindStringSubmatch(t)
+		if sub == nil {
+			return false
+		}
+		inner, ok := in.Recs[sub[2]]
+		if !ok || !numbersOnly(inner, in, depth+1) {
+			return false
+		}
+	}
+	return true
+}
 
 // unitsAgree checks that the units give one type to each name that
 // several of them declare.
@@ -870,6 +919,14 @@ func unitsAgree(infos []*unitInfo, o options) error {
 			}
 			same[pair{key, a, b}] = true
 			if ra != rb {
+				if sizeOfShape(ra) == sizeOfShape(rb) && numbersOnly(ra, a, 0) && numbersOnly(rb, b, 0) {
+					// Numbers in both, in as many bytes: neither
+					// unit finds a pointer in what the other
+					// wrote (FreeType's own declaration of
+					// HarfBuzz's hb_glyph_info_t has integers
+					// where HarfBuzz has unions of them).
+					continue
+				}
 				return key
 			}
 			if k := differ(ra, a, b); k != "" {

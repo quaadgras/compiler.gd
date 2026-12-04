@@ -200,6 +200,10 @@ func TestUnitsDisagree(t *testing.T) {
 		{"unsized", "extern int tab[];\nint main(void) { return tab[1]; }\n", "int tab[4];\n", true},
 		{"opaque", "struct T;\nstruct T *get(void);\nvoid put(struct T *t);\nint main(void) { put(get()); return 0; }\n",
 			"struct T { long a; char *b; } v;\nstruct T *get(void) { return &v; }\nvoid put(struct T *t) { t->a = 1; }\n", true},
+		{"numbers", "struct T { unsigned a, b; };\nvoid put(struct T *t);\nint main(void) { struct T t = {0}; put(&t); return 0; }\n",
+			"union U { unsigned u; int i; unsigned char c[4]; };\nstruct T { unsigned a; union U b; };\nvoid put(struct T *t) { t->b.i = 1; }\n", true},
+		{"shorter", "struct T { unsigned a, b; };\nvoid put(struct T *t);\nint main(void) { struct T t = {0}; put(&t); return 0; }\n",
+			"struct T { unsigned a, b, c; };\nvoid put(struct T *t) { t->c = 1; }\n", false},
 		// C++: a class's virtual functions are the methods of one
 		// interface of the package's.
 		{"virtual.cc", "struct S { long n; virtual long f(long v) { return v; } };\nS *get();\nint main() { return get()->f(1) != 0; }\n",
