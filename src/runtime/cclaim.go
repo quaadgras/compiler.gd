@@ -1758,6 +1758,9 @@ func c23Memmove1(dst, src unsafe.Pointer, n uintptr, ds, ss *mspan) {
 	aligned := (d^sr)&(word-1) == 0
 	// ds and ss are the spans of the heap that the two are in, if
 	// they are.
+	// tables: a word that is copied to may hold a pointer, and so a
+	// table of C++'s, which is then one to ask about (cvirt.go).
+	tables := ds == nil || !ds.spanclass.noscan()
 	if ds != nil && !ds.spanclass.c() {
 		ds = nil
 	}
@@ -1769,9 +1772,12 @@ func c23Memmove1(dst, src unsafe.Pointer, n uintptr, ds, ss *mspan) {
 			bulkBarrierPreWrite(wlo, sr+(wlo-d), whi-wlo, nil)
 		}
 		memmove(dst, src, n)
-		cVirtTagWords(d, d+n)
+		if tables {
+			cVirtTagWords(d, d+n)
+		}
 		return
 	}
+	tables = false
 	base := ds.base()
 	// No further than the object's slot, whatever is copied.
 	limit := base + (ds.objIndex(d)+1)*ds.elemsize
@@ -1878,6 +1884,7 @@ func c23Memmove1(dst, src unsafe.Pointer, n uintptr, ds, ss *mspan) {
 				}
 			}
 		}
+		tables = tables || have != cClassLows*cScalar&all
 		if writeBarrier.enabled && have != cClassLows*cScalar&all {
 			for j := uintptr(0); j < k; j++ {
 				if have>>(8*j)&3 != cScalar {
@@ -1887,9 +1894,9 @@ func c23Memmove1(dst, src unsafe.Pointer, n uintptr, ds, ss *mspan) {
 		}
 	}
 	memmove(dst, src, n)
-	// (A table of C++'s that was copied is asked about when it is
-	// called: cvirt.go.)
-	cVirtTagWords(d, d+n)
+	if tables {
+		cVirtTagWords(d, d+n)
+	}
 }
 
 // c23Memset is memset for C. The bytes are in the object that the
