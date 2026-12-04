@@ -534,15 +534,18 @@ func (ip *initParser) element(t *ctype, off int64, f *field, afterDesignator boo
 				ip.add(initItem{off: off, t: t, x: p.rvalue(p.toMemPtr(e, t, e.at()))})
 				return
 			}
-			if et := e.ty(); et.kind == kStruct && compatible(et.unqual(), t.unqual()) {
+			if et := e.ty(); et.kind == kStruct && compatible(et.unqual(), t.unqual()) && !(p.cxx && needsCopy(t)) {
 				ip.add(initItem{off: off, t: t, x: p.rvalue(e)})
 				return
 			}
-			if p.cxx && hasUserCtor(t) {
+			if et := e.ty(); p.cxx && (hasUserCtor(t) || needsCopy(t) && et.kind == kStruct && (sameType(et.unqual(), t.unqual()) || isBaseOf(t, et))) {
 				// C++: a class with constructors is not an aggregate,
 				// and no braces are elided into it: it is
 				// copy-initialized from e, by a converting constructor
-				// (Godot's UniRange names, Strings of U"...").
+				// (Godot's UniRange names, Strings of U"..."). So is
+				// one whose copy is not of its bytes, from an object
+				// of the class or of one derived from it: a class
+				// with virtual functions keeps its own table.
 				ip.add(initItem{off: off, t: t, x: p.rvalue(p.construct(t.unqual(), []expr{e}, e.at(), false))})
 				return
 			}
