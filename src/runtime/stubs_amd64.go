@@ -63,3 +63,11 @@ func getfp() uintptr
 // declared for vet; do NOT call from Go.
 func stringload16()
 func stringstore16()
+
+// cshadowfill81 and cshadowfill83 write a byte of the shadow of C's
+// memory, 0x81 or 0x83, to each of the R13 bytes at R12, for a function
+// that is entered with a large variable (cmd/compile's cshadowrange).
+// They keep every register but R12, which they leave after the bytes,
+// R13 and the flags.
+func cshadowfill81()
+func cshadowfill83()

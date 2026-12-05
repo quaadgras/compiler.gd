@@ -569,7 +569,14 @@ memory-safe `unsafe` (`unsafe.md`, "Compatible types", is the first):
   leaves none. A variable of the program's data is written the first
   time that the runtime looks it up. A word that is only partly in its
   object, as the last of an object of 12 bytes, is in none for the
-  shadow, and the runtime is asked. `-d=nocshadow=1` compiles a package
+  shadow, and the runtime is asked. The bytes of a large variable that
+  are the same, 32 or more of them (an array of 256 bytes of numbers,
+  or of pointers), are written by a call of the runtime's that keeps
+  the registers of the arguments (`runtime.cshadowfill81`,
+  `cshadowfill83`), not by a store for every four of them: the
+  functions of `crypto/internal/fips140/mldsa` had up to 36 KB of such
+  stores each, and they were over half of what the shadow added to a
+  program that has no C. `-d=nocshadow=1` compiles a package
   without the shadow's checks.
 
   Such a comparison is about fifteen instructions and sixty bytes, and

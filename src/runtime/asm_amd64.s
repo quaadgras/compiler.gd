@@ -1785,3 +1785,29 @@ locked:
 	MOVQ	8(SP), CX
 	MOVQ	16(SP), DX
 	RET
+
+// cshadowfill81 writes the byte 0x81 to each of the R13 bytes at R12,
+// which are 8 or more, and leaves R12 after them: the shadow of a large
+// variable of a frame, where its function is entered (cmd/compile's
+// cshadowrange). It keeps every register but R12, R13 and the flags:
+// the function's arguments are in theirs.
+#define CSHADOWFILL(v) \
+	PUSHQ	AX \
+	MOVQ	$v, AX \
+	LEAQ	-8(R12)(R13*1), R13 \
+	CMPQ	R12, R13 \
+	JAE	4(PC) \
+	MOVQ	AX, (R12) \
+	ADDQ	$8, R12 \
+	JMP	-4(PC) \
+	MOVQ	AX, (R13) \
+	LEAQ	8(R13), R12 \
+	POPQ	AX \
+	RET
+
+TEXT runtime·cshadowfill81<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
+	CSHADOWFILL(0x8181818181818181)
+
+// cshadowfill83 is cshadowfill81 for the byte 0x83.
+TEXT runtime·cshadowfill83<ABIInternal>(SB),NOSPLIT|NOFRAME,$0-0
+	CSHADOWFILL(0x8383838383838383)

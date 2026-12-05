@@ -127,6 +127,8 @@ type SymsStruct struct {
 	StringStore               *obj.LSym
 	StringLoad16              *obj.LSym
 	StringStore16             *obj.LSym
+	CShadowFill81             *obj.LSym
+	CShadowFill83             *obj.LSym
 	StringAtomic              *obj.LSym
 	SliceHdr                  *obj.LSym
 	SliceStore                *obj.LSym

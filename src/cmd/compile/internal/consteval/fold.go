@@ -153,6 +153,7 @@ type folder struct {
 	stores  map[*ir.Name][]ir.Node // the assignments to each variable, or to parts of it, that were reached
 	prelude []ir.Node              // of the expression that is tried: the assignments to run first
 	zeroed  map[*ir.Name]bool      // of the expression that is tried: the variables that they fill
+	ro      *ir.ReassignOracle     // what of the function is assigned again, once it is asked
 }
 
 // A stmtPos is the place of a statement: the list that it is in, by
@@ -291,7 +292,7 @@ func (fo *folder) local(name *ir.Name, addr bool) bool {
 	}
 	loop, seen := fo.defLoop[name]
 	once := seen && loop == fo.loop && !fo.jumps && fo.uses[name] == 1
-	constant := !addr && !name.Addrtaken() && !ir.Reassigned(name)
+	constant := !addr && !name.Addrtaken() && !fo.reassigned(name)
 	if constant && !plain(name.Type()) {
 		call, ok := as.Y.(*ir.CallExpr)
 		constant = ok && call.Op() == ir.OCALLFUNC && staticTypeOf(fo.gd, call) != nil
@@ -306,6 +307,19 @@ func (fo *folder) local(name *ir.Name, addr bool) bool {
 	}
 	fo.inits[name] = as.Y
 	return true
+}
+
+// reassigned is ir.Reassigned of a variable of the function, with one
+// walk of the function for all of them. What was folded since that walk
+// took assignments away and gave the function's variables none: a
+// variable that the walk found assigned again may no longer be, and is
+// only not read as a constant.
+func (fo *folder) reassigned(name *ir.Name) bool {
+	if fo.ro == nil {
+		fo.ro = &ir.ReassignOracle{}
+		fo.ro.Init(fo.fn)
+	}
+	return fo.ro.Reassigned(name)
 }
 
 func (fo *folder) mark(list ir.Nodes) {
