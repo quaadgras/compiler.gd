@@ -125,6 +125,8 @@ type SymsStruct struct {
 	IfaceStore                *obj.LSym
 	StringLoad                *obj.LSym
 	StringStore               *obj.LSym
+	StringLoad16              *obj.LSym
+	StringStore16             *obj.LSym
 	StringAtomic              *obj.LSym
 	SliceHdr                  *obj.LSym
 	SliceStore                *obj.LSym

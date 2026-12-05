@@ -513,7 +513,24 @@ stack is one aligned 16-byte block, and:
   `AMD64MOVOstorestr`), `LDP`/`STP` on arm64. The SSA ops are
   `StringLoad16` and `StringStore16`; the write barrier pass gives the
   store the barrier of its first word (`StringStore16WB`). Compiled code
-  tests `runtime.stringAtomic` first, but with GOAMD64=v3 or later. No
+  tests `runtime.stringAtomic` first, but with GOAMD64=v3 or later. On
+  amd64 below v3 the test is inside the operation (`MOVOloadstrchk`,
+  `MOVOstorestrchk`), not a branch of the function: where the flag is
+  false it calls `runtime.stringload16` or `runtime.stringstore16`
+  (`asm_amd64.s`), stubs with conventions of their own (the address in
+  X14 or R11, the value in X14) that keep every other register and
+  load or store under the sequence lock, spinning without yielding. So
+  the path that is hardly ever taken has no blocks, spills or memory
+  state of its own, the barriers of consecutive stores are combined as
+  with v3, and the operations use nothing later than SSE2. (The
+  `net/http` server of 2026-12-05: 4.52 MB of text before, 4.24 after;
+  4.08 with v3.)
+- **A string or slice the function finds in the stack later** (the
+  receiver of an inlined method that is `&local`: the builder sees a
+  pointer, not the stack) is loaded and stored a word at a time by the
+  rules of `generic.rules` for `StringLoad16` and `StringStore16` with
+  `IsStackAddr`: `path.Clean`, whose `lazybuf` is a local, lost its 26
+  guarded loads (`test/codegen/sharestack.go`). No
   lock, no sequence check: a stale string, never two. (The SDM's list of
   instructions whose aligned 16-byte accesses AVX makes atomic names the
   aligned forms, `MOVAPS`/`MOVDQA`; `MOVUPS` on an aligned address is the
@@ -521,9 +538,9 @@ stack is one aligned 16-byte block, and:
   a stack, which is aligned to 8 only.)
 - **Otherwise** (no AVX or LSE2, `GODEBUG=cpu.avx=off` or `cpu.lse2=off`,
   and the other 64-bit targets) strings are guarded as interfaces are:
-  a load checks the sequence lock of its block, inline (`shareLoad`) or,
-  on amd64 and arm64, in `runtime.stringload`; a store takes the lock in
-  `runtime.stringstore`. `CMPXCHG16B`, `LDXP`/`STXP` and `CASP` would
+  a load checks the sequence lock of its block, inline (`shareLoad`), in
+  `runtime.stringload` on arm64, or in the stub on amd64; a store takes
+  the lock in `runtime.stringstore`, or in the stub on amd64. `CMPXCHG16B`, `LDXP`/`STXP` and `CASP` would
   fault on a string in read-only data, and the pool needs no new path.
 - **The runtime decides by type** as for interfaces (`tearKind`'s
   `tearString`, `holdsIface`, `atomicOnly`): a value that holds strings
@@ -574,7 +591,7 @@ everywhere but in the stack (`types.Has16`):
   (`StringLoad16`, `StringStore16` with the barrier of w0): no lock.
   Elsewhere a load checks the sequence lock of its block (or calls
   `runtime.shareloadslice`) and a store calls `runtime.slicestore` with
-  the words.
+  the words; on amd64 both are the stubs of the strings.
 - The runtime decides by type: a slice is `tearString` in `tearKind`, so
   a value that holds slices is copied and cleared 16 bytes at a time
   (`memmove16`, `memclr16`) or under the locks, as strings are.

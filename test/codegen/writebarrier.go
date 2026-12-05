@@ -8,53 +8,50 @@
 
 package codegen
 
-// gd: a string is stored whole, with one 16-byte access after a test of
-// runtime.stringAtomic (doc/gd/sharing.md): its write barrier is its own
-// but with GOAMD64=v3 and later, which need no test.
+// gd: a string is stored whole, with one 16-byte access (doc/gd/sharing.md).
+// On arm64 that is after a test of runtime.stringAtomic, and its write
+// barrier is its own; on amd64 the store is one operation, which tests the
+// flag itself below GOAMD64=v3, and the barriers are combined.
 
 func combine2string(p *[2]string, a, b string) {
-	// amd64/v3:`.*runtime[.]gcWriteBarrier4\(SB\)`
-	// amd64/v1,amd64/v2:`.*runtime[.]gcWriteBarrier2\(SB\)`
+	// amd64:`.*runtime[.]gcWriteBarrier4\(SB\)`
 	// arm64:`.*runtime[.]gcWriteBarrier2\(SB\)`
 	p[0] = a
-	// amd64/v3:-`.*runtime[.]gcWriteBarrier`
+	// amd64:-`.*runtime[.]gcWriteBarrier`
 	p[1] = b
 }
 
 func combine4string(p *[4]string, a, b, c, d string) {
-	// amd64/v3:`.*runtime[.]gcWriteBarrier8\(SB\)`
-	// amd64/v1,amd64/v2:`.*runtime[.]gcWriteBarrier2\(SB\)`
+	// amd64:`.*runtime[.]gcWriteBarrier8\(SB\)`
 	// arm64:`.*runtime[.]gcWriteBarrier2\(SB\)`
 	p[0] = a
-	// amd64/v3:-`.*runtime[.]gcWriteBarrier`
+	// amd64:-`.*runtime[.]gcWriteBarrier`
 	p[1] = b
-	// amd64/v3:-`.*runtime[.]gcWriteBarrier`
+	// amd64:-`.*runtime[.]gcWriteBarrier`
 	p[2] = c
-	// amd64/v3:-`.*runtime[.]gcWriteBarrier`
+	// amd64:-`.*runtime[.]gcWriteBarrier`
 	p[3] = d
 }
 
 // gd: so is a slice (doc/gd/slice16.md).
 
 func combine2slice(p *[2][]byte, a, b []byte) {
-	// amd64/v3:`.*runtime[.]gcWriteBarrier4\(SB\)`
-	// amd64/v1,amd64/v2:`.*runtime[.]gcWriteBarrier2\(SB\)`
+	// amd64:`.*runtime[.]gcWriteBarrier4\(SB\)`
 	// arm64:`.*runtime[.]gcWriteBarrier2\(SB\)`
 	p[0] = a
-	// amd64/v3:-`.*runtime[.]gcWriteBarrier`
+	// amd64:-`.*runtime[.]gcWriteBarrier`
 	p[1] = b
 }
 
 func combine4slice(p *[4][]byte, a, b, c, d []byte) {
-	// amd64/v3:`.*runtime[.]gcWriteBarrier8\(SB\)`
-	// amd64/v1,amd64/v2:`.*runtime[.]gcWriteBarrier2\(SB\)`
+	// amd64:`.*runtime[.]gcWriteBarrier8\(SB\)`
 	// arm64:`.*runtime[.]gcWriteBarrier2\(SB\)`
 	p[0] = a
-	// amd64/v3:-`.*runtime[.]gcWriteBarrier`
+	// amd64:-`.*runtime[.]gcWriteBarrier`
 	p[1] = b
-	// amd64/v3:-`.*runtime[.]gcWriteBarrier`
+	// amd64:-`.*runtime[.]gcWriteBarrier`
 	p[2] = c
-	// amd64/v3:-`.*runtime[.]gcWriteBarrier`
+	// amd64:-`.*runtime[.]gcWriteBarrier`
 	p[3] = d
 }
 

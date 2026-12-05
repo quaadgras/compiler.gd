@@ -58,3 +58,8 @@ func unspillArgs()
 // getfp returns the frame pointer register of its caller or 0 if not implemented.
 // TODO: Make this a compiler intrinsic
 func getfp() uintptr
+
+// Called from compiled code with conventions of their own (asm_amd64.s);
+// declared for vet; do NOT call from Go.
+func stringload16()
+func stringstore16()

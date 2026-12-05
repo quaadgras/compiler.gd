@@ -5,7 +5,6 @@
 package ssagen
 
 import (
-	"internal/buildcfg"
 
 	"cmd/compile/internal/ir"
 	"cmd/compile/internal/ssa"
@@ -1242,10 +1241,15 @@ func stringAtomicArch(f sys.ArchFamily) bool {
 	return f == sys.AMD64 || f == sys.ARM64
 }
 
-// stringAtomicKnown reports whether the target always has the 16-byte
-// accesses atomic: amd64 v3 and later have AVX.
+// stringAtomicKnown reports whether a 16-byte access is one operation
+// (StringLoad16, StringStore16) with no test of runtime.stringAtomic
+// around it: on amd64. v3 and later have AVX, and below it the operation
+// tests the flag itself and calls a stub of the runtime that keeps the
+// registers where the access is not atomic (MOVOloadstrchk,
+// MOVOstorestrchk), so that the path that is hardly ever taken costs no
+// blocks, no spills and no memory state of its own.
 func (s *state) stringAtomicKnown() bool {
-	return s.gd.Ctxt.Arch.Family == sys.AMD64 && buildcfg.GOAMD64 >= 3
+	return s.gd.Ctxt.Arch.Family == sys.AMD64
 }
 
 // stringAtomicBranch ends the current block on runtime.stringAtomic and

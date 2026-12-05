@@ -323,6 +323,15 @@ func init() {
 		// with AVX (runtime.stringAtomic).
 		{name: "MOVOloadstr", argLength: 2, reg: regInfo{inputs: []regMask{gpspsbg, {}}, outputs: []regMask{gp, gp}, clobbers: x14}, aux: "SymOff", typ: "(UInt64,UInt64)", faultOnNilArg0: true, symEffect: "Read"},
 		{name: "MOVOstorestr", argLength: 4, reg: regInfo{inputs: []regMask{gpspsbg, gp, gp, {}}, clobbers: x14}, aux: "SymOff", typ: "Mem", faultOnNilArg0: true, symEffect: "Write"},
+		// The same where the processor may not have AVX (GOAMD64 below
+		// v3): they test runtime.stringAtomic, and where it is false call
+		// runtime.stringload16 (the address in X14, the value back in X14)
+		// or runtime.stringstore16 (the address in R11, the value in X14),
+		// and use no instruction later than SSE2 (X13 is the store's scratch),
+		// which keep every other register and load or store under the
+		// sequence lock of the block.
+		{name: "MOVOloadstrchk", argLength: 2, reg: regInfo{inputs: []regMask{gpspsbg, {}}, outputs: []regMask{gp, gp}, clobbers: x14}, aux: "SymOff", typ: "(UInt64,UInt64)", clobberFlags: true, faultOnNilArg0: true, symEffect: "Read"},
+		{name: "MOVOstorestrchk", argLength: 4, reg: regInfo{inputs: []regMask{gpspsbg, gp, gp, {}}, clobbers: x14.union(buildReg("R11 X13"))}, aux: "SymOff", typ: "Mem", clobberFlags: true, faultOnNilArg0: true, symEffect: "Write"},
 
 		// MOVSxstoreidx: floating-point indexed stores
 		// x==S for float32, x==D for float64

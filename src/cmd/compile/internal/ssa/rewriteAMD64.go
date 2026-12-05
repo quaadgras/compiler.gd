@@ -104639,14 +104639,32 @@ func rewriteValueAMD64_OpStringLoad16(v *Value) bool {
 	v_1 := v.Args[1]
 	v_0 := v.Args[0]
 	// match: (StringLoad16 ptr mem)
+	// cond: buildcfg.GOAMD64 >= 3
 	// result: (MOVOloadstr ptr mem)
 	for {
 		ptr := v_0
 		mem := v_1
+		if !(buildcfg.GOAMD64 >= 3) {
+			break
+		}
 		v.reset(OpAMD64MOVOloadstr)
 		v.AddArg2(ptr, mem)
 		return true
 	}
+	// match: (StringLoad16 ptr mem)
+	// cond: buildcfg.GOAMD64 < 3
+	// result: (MOVOloadstrchk ptr mem)
+	for {
+		ptr := v_0
+		mem := v_1
+		if !(buildcfg.GOAMD64 < 3) {
+			break
+		}
+		v.reset(OpAMD64MOVOloadstrchk)
+		v.AddArg2(ptr, mem)
+		return true
+	}
+	return false
 }
 func rewriteValueAMD64_OpStringStore16(v *Value) bool {
 	v_3 := v.Args[3]
@@ -104654,16 +104672,36 @@ func rewriteValueAMD64_OpStringStore16(v *Value) bool {
 	v_1 := v.Args[1]
 	v_0 := v.Args[0]
 	// match: (StringStore16 ptr w0 w1 mem)
+	// cond: buildcfg.GOAMD64 >= 3
 	// result: (MOVOstorestr ptr w0 w1 mem)
 	for {
 		ptr := v_0
 		w0 := v_1
 		w1 := v_2
 		mem := v_3
+		if !(buildcfg.GOAMD64 >= 3) {
+			break
+		}
 		v.reset(OpAMD64MOVOstorestr)
 		v.AddArg4(ptr, w0, w1, mem)
 		return true
 	}
+	// match: (StringStore16 ptr w0 w1 mem)
+	// cond: buildcfg.GOAMD64 < 3
+	// result: (MOVOstorestrchk ptr w0 w1 mem)
+	for {
+		ptr := v_0
+		w0 := v_1
+		w1 := v_2
+		mem := v_3
+		if !(buildcfg.GOAMD64 < 3) {
+			break
+		}
+		v.reset(OpAMD64MOVOstorestrchk)
+		v.AddArg4(ptr, w0, w1, mem)
+		return true
+	}
+	return false
 }
 func rewriteValueAMD64_OpTrunc(v *Value) bool {
 	v_0 := v.Args[0]

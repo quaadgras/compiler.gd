@@ -609,6 +609,8 @@ const (
 	OpAMD64MOVSDstore
 	OpAMD64MOVOloadstr
 	OpAMD64MOVOstorestr
+	OpAMD64MOVOloadstrchk
+	OpAMD64MOVOstorestrchk
 	OpAMD64MOVSSstoreidx1
 	OpAMD64MOVSSstoreidx4
 	OpAMD64MOVSDstoreidx1
@@ -12694,6 +12696,40 @@ var opcodeTable = [...]opInfo{
 				{0, regMask{v1: 72057594037993471, v2: 0}}, // AX CX DX BX SP BP SI DI R8 R9 R10 R11 R12 R13 g R15 SB
 			},
 			clobbers: regMask{v1: 1073741824, v2: 0}, // X14
+		},
+	},
+	{
+		name:           "MOVOloadstrchk",
+		auxType:        auxSymOff,
+		argLen:         2,
+		clobberFlags:   true,
+		faultOnNilArg0: true,
+		symEffect:      SymRead,
+		reg: regInfo{
+			inputs: []inputInfo{
+				{0, regMask{v1: 72057594037993471, v2: 0}}, // AX CX DX BX SP BP SI DI R8 R9 R10 R11 R12 R13 g R15 SB
+			},
+			clobbers: regMask{v1: 1073741824, v2: 0}, // X14
+			outputs: []outputInfo{
+				{0, regMask{v1: 49135, v2: 0}}, // AX CX DX BX BP SI DI R8 R9 R10 R11 R12 R13 R15
+				{1, regMask{v1: 49135, v2: 0}}, // AX CX DX BX BP SI DI R8 R9 R10 R11 R12 R13 R15
+			},
+		},
+	},
+	{
+		name:           "MOVOstorestrchk",
+		auxType:        auxSymOff,
+		argLen:         4,
+		clobberFlags:   true,
+		faultOnNilArg0: true,
+		symEffect:      SymWrite,
+		reg: regInfo{
+			inputs: []inputInfo{
+				{1, regMask{v1: 49135, v2: 0}},             // AX CX DX BX BP SI DI R8 R9 R10 R11 R12 R13 R15
+				{2, regMask{v1: 49135, v2: 0}},             // AX CX DX BX BP SI DI R8 R9 R10 R11 R12 R13 R15
+				{0, regMask{v1: 72057594037993471, v2: 0}}, // AX CX DX BX SP BP SI DI R8 R9 R10 R11 R12 R13 g R15 SB
+			},
+			clobbers: regMask{v1: 1610614784, v2: 0}, // R11 X13 X14
 		},
 	},
 	{

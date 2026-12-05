@@ -922,6 +922,118 @@ func ssaGenValue(gd *base.Invocation, s *ssagen.State, v *ssa.Value) {
 		p.To.Type = obj.TYPE_MEM
 		p.To.Reg = v.Args[0].Reg()
 		ssagen.AddAux(&p.To, v)
+	case ssa.OpAMD64MOVOloadstrchk:
+		//	CMPB runtime.stringAtomic(SB), $0
+		//	JNE  atomic
+		//	LEAQ off(ptr), r0
+		//	TESTB AX, (r0)           // the nil check
+		//	MOVQ r0, X14
+		//	CALL runtime.stringload16(SB)
+		//	JMP  done
+		// atomic:
+		//	MOVUPS off(ptr), X14
+		// done:
+		//	MOVQ X14, r0; PUNPCKHQDQ X14, X14; MOVQ X14, r1
+		// (No PEXTRQ: the processor may not have SSE4.1 either.)
+		jne := stringAtomicTest(gd, s)
+		p := s.Prog(x86.ALEAQ)
+		p.From.Type = obj.TYPE_MEM
+		p.From.Reg = v.Args[0].Reg()
+		ssagen.AddAux(&p.From, v)
+		p.To.Type = obj.TYPE_REG
+		p.To.Reg = v.Reg0()
+		p = s.Prog(x86.ATESTB)
+		p.From.Type = obj.TYPE_REG
+		p.From.Reg = x86.REG_AX
+		p.To.Type = obj.TYPE_MEM
+		p.To.Reg = v.Reg0()
+		p = s.Prog(x86.AMOVQ)
+		p.From.Type = obj.TYPE_REG
+		p.From.Reg = v.Reg0()
+		p.To.Type = obj.TYPE_REG
+		p.To.Reg = x86.REG_X14
+		p = s.Prog(obj.ACALL)
+		p.To.Type = obj.TYPE_MEM
+		p.To.Name = obj.NAME_EXTERN
+		p.To.Sym = ir.Syms(gd).StringLoad16
+		jmp := s.Prog(obj.AJMP)
+		jmp.To.Type = obj.TYPE_BRANCH
+		p = s.Prog(x86.AMOVUPS)
+		p.From.Type = obj.TYPE_MEM
+		p.From.Reg = v.Args[0].Reg()
+		ssagen.AddAux(&p.From, v)
+		p.To.Type = obj.TYPE_REG
+		p.To.Reg = x86.REG_X14
+		jne.To.SetTarget(p)
+		p = s.Prog(x86.AMOVQ)
+		p.From.Type = obj.TYPE_REG
+		p.From.Reg = x86.REG_X14
+		p.To.Type = obj.TYPE_REG
+		p.To.Reg = v.Reg0()
+		jmp.To.SetTarget(p)
+		p = s.Prog(x86.APUNPCKHQDQ)
+		p.From.Type = obj.TYPE_REG
+		p.From.Reg = x86.REG_X14
+		p.To.Type = obj.TYPE_REG
+		p.To.Reg = x86.REG_X14
+		p = s.Prog(x86.AMOVQ)
+		p.From.Type = obj.TYPE_REG
+		p.From.Reg = x86.REG_X14
+		p.To.Type = obj.TYPE_REG
+		p.To.Reg = v.Reg1()
+	case ssa.OpAMD64MOVOstorestrchk:
+		//	MOVQ w0, X14; MOVQ w1, X13; PUNPCKLQDQ X13, X14
+		//	(no PINSRQ: the processor may not have SSE4.1 either)
+		//	CMPB runtime.stringAtomic(SB), $0
+		//	JNE  atomic
+		//	LEAQ off(ptr), R11
+		//	TESTB AX, (R11)          // the nil check
+		//	CALL runtime.stringstore16(SB)
+		//	JMP  done
+		// atomic:
+		//	MOVUPS X14, off(ptr)
+		// done:
+		p := s.Prog(x86.AMOVQ)
+		p.From.Type = obj.TYPE_REG
+		p.From.Reg = v.Args[1].Reg()
+		p.To.Type = obj.TYPE_REG
+		p.To.Reg = x86.REG_X14
+		p = s.Prog(x86.AMOVQ)
+		p.From.Type = obj.TYPE_REG
+		p.From.Reg = v.Args[2].Reg()
+		p.To.Type = obj.TYPE_REG
+		p.To.Reg = x86.REG_X13
+		p = s.Prog(x86.APUNPCKLQDQ)
+		p.From.Type = obj.TYPE_REG
+		p.From.Reg = x86.REG_X13
+		p.To.Type = obj.TYPE_REG
+		p.To.Reg = x86.REG_X14
+		jne := stringAtomicTest(gd, s)
+		p = s.Prog(x86.ALEAQ)
+		p.From.Type = obj.TYPE_MEM
+		p.From.Reg = v.Args[0].Reg()
+		ssagen.AddAux(&p.From, v)
+		p.To.Type = obj.TYPE_REG
+		p.To.Reg = x86.REG_R11
+		p = s.Prog(x86.ATESTB)
+		p.From.Type = obj.TYPE_REG
+		p.From.Reg = x86.REG_AX
+		p.To.Type = obj.TYPE_MEM
+		p.To.Reg = x86.REG_R11
+		p = s.Prog(obj.ACALL)
+		p.To.Type = obj.TYPE_MEM
+		p.To.Name = obj.NAME_EXTERN
+		p.To.Sym = ir.Syms(gd).StringStore16
+		jmp := s.Prog(obj.AJMP)
+		jmp.To.Type = obj.TYPE_BRANCH
+		p = s.Prog(x86.AMOVUPS)
+		p.From.Type = obj.TYPE_REG
+		p.From.Reg = x86.REG_X14
+		p.To.Type = obj.TYPE_MEM
+		p.To.Reg = v.Args[0].Reg()
+		ssagen.AddAux(&p.To, v)
+		jne.To.SetTarget(p)
+		jmp.To.SetTarget(s.Pc())
 	case ssa.OpAMD64MOVBstoreidx1, ssa.OpAMD64MOVWstoreidx1, ssa.OpAMD64MOVLstoreidx1, ssa.OpAMD64MOVQstoreidx1, ssa.OpAMD64MOVSSstoreidx1, ssa.OpAMD64MOVSDstoreidx1,
 		ssa.OpAMD64MOVQstoreidx8, ssa.OpAMD64MOVSDstoreidx8, ssa.OpAMD64MOVLstoreidx8, ssa.OpAMD64MOVSSstoreidx4, ssa.OpAMD64MOVLstoreidx4, ssa.OpAMD64MOVWstoreidx2,
 		ssa.OpAMD64ADDLmodifyidx1, ssa.OpAMD64ADDLmodifyidx4, ssa.OpAMD64ADDLmodifyidx8, ssa.OpAMD64ADDQmodifyidx1, ssa.OpAMD64ADDQmodifyidx8,
@@ -2704,4 +2816,19 @@ func simdCheckRegOnly(v *ssa.Value, regStart, regEnd int16) int16 {
 		panic("simdCheckRegOnly: not the desired register")
 	}
 	return v.Reg()
+}
+
+// stringAtomicTest tests runtime.stringAtomic and returns the jump that
+// is taken where it is true: a 16-byte access is atomic there
+// (MOVOloadstrchk, MOVOstorestrchk).
+func stringAtomicTest(gd *base.Invocation, s *ssagen.State) *obj.Prog {
+	p := s.Prog(x86.ACMPB)
+	p.From.Type = obj.TYPE_MEM
+	p.From.Name = obj.NAME_EXTERN
+	p.From.Sym = ir.Syms(gd).StringAtomic
+	p.To.Type = obj.TYPE_CONST
+	p.To.Offset = 0
+	jne := s.Prog(x86.AJNE)
+	jne.To.Type = obj.TYPE_BRANCH
+	return jne
 }

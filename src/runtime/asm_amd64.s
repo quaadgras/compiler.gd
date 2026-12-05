@@ -1718,3 +1718,70 @@ TEXT runtime·retpolineR15(SB),NOSPLIT|NOFRAME,$0; RETPOLINE(15)
 TEXT ·getfp<ABIInternal>(SB),NOSPLIT|NOFRAME,$0
 	MOVQ BP, AX
 	RET
+
+// The loads and stores of a string or a packed slice (16 bytes, aligned to
+// 16) that compiled code makes where a 16-byte access is not single-copy
+// atomic (runtime.stringAtomic is false: no AVX), under the sequence lock
+// of the value's block as shareRead and stringstore do (shared.go). They
+// are called by MOVOloadstrchk and MOVOstorestrchk with conventions of
+// their own and keep every register but X14 and the flags, so the callers
+// spill nothing for a path that is hardly ever taken. They do not yield:
+// a store holds its lock for two instructions, with no preemption.
+//
+// The lock of an address p is shareSeq[p>>shareBlockShift&(shareStripes-1)],
+// 64 bytes each: at shareSeq + (p & 0xFFFC0).
+
+// stringload16 loads the 16 bytes at the address in X14 into X14.
+TEXT runtime·stringload16<ABIInternal>(SB),NOSPLIT,$24-0
+	MOVQ	AX, 0(SP)
+	MOVQ	CX, 8(SP)
+	MOVQ	DX, 16(SP)
+	MOVQ	X14, AX
+	MOVQ	AX, DX
+	ANDQ	$0xFFFC0, DX
+	LEAQ	runtime·shareSeq(SB), CX
+	ADDQ	CX, DX
+again:
+	MOVL	(DX), CX
+	TESTL	$1, CX
+	JNE	spin
+	MOVUPS	(AX), X14
+	CMPL	CX, (DX)
+	JEQ	done
+spin:
+	PAUSE
+	JMP	again
+done:
+	MOVQ	0(SP), AX
+	MOVQ	8(SP), CX
+	MOVQ	16(SP), DX
+	RET
+
+// stringstore16 stores X14 in the 16 bytes at the address in R11.
+TEXT runtime·stringstore16<ABIInternal>(SB),NOSPLIT,$24-0
+	MOVQ	AX, 0(SP)
+	MOVQ	CX, 8(SP)
+	MOVQ	DX, 16(SP)
+	MOVQ	R11, CX
+	ANDQ	$0xFFFC0, CX
+	LEAQ	runtime·shareSeq(SB), AX
+	ADDQ	AX, CX
+again:
+	MOVL	(CX), AX
+	TESTL	$1, AX
+	JNE	spin
+	LEAL	1(AX), DX
+	LOCK
+	CMPXCHGL	DX, (CX)
+	JEQ	locked
+spin:
+	PAUSE
+	JMP	again
+locked:
+	MOVUPS	X14, (R11)
+	LOCK
+	ADDL	$1, (CX)
+	MOVQ	0(SP), AX
+	MOVQ	8(SP), CX
+	MOVQ	16(SP), DX
+	RET

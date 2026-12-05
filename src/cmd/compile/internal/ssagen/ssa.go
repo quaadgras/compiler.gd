@@ -296,6 +296,8 @@ func InitConfig(gd *base.Invocation) {
 	ir.Syms(gd).IfaceStore = typecheck.LookupRuntimeFunc(gd, "ifacestore")
 	ir.Syms(gd).StringLoad = typecheck.LookupRuntimeFunc(gd, "stringload")
 	ir.Syms(gd).StringStore = typecheck.LookupRuntimeFunc(gd, "stringstore")
+	ir.Syms(gd).StringLoad16 = typecheck.LookupRuntimeFunc(gd, "stringload16")
+	ir.Syms(gd).StringStore16 = typecheck.LookupRuntimeFunc(gd, "stringstore16")
 	ir.Syms(gd).StringAtomic = typecheck.LookupRuntimeVar(gd, "stringAtomic") // bool
 	ir.Syms(gd).SliceHdr = typecheck.LookupRuntimeFunc(gd, "slicehdr")
 	ir.Syms(gd).SliceStore = typecheck.LookupRuntimeFunc(gd, "slicestore")

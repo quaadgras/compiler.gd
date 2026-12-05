@@ -1005,6 +1005,16 @@
 (Load <t> _ _) && t.Size() == 0 => (Empty)
 (Store _ (Empty) mem) => mem
 
+// gd: a string or a packed slice in the stack is no other goroutine's, so
+// its two words are loaded and stored one at a time, as any other words
+// are, and not with a guarded 16-byte access (doc/gd/sharing.md). The
+// function builder does this where it sees the address is the stack's;
+// these find it after inlining (a method's receiver that is &local).
+(Select0 <t> x:(StringLoad16 ptr mem)) && IsStackAddr(ptr) => @x.Block (Load <t> ptr mem)
+(Select1 <t> x:(StringLoad16 ptr mem)) && IsStackAddr(ptr) => @x.Block (Load <t> (OffPtr <t.PtrTo()> [config.PtrSize] ptr) mem)
+(StringStore16 ptr w0 w1 mem) && IsStackAddr(ptr) =>
+	(Store {w1.Type} (OffPtr <w1.Type.PtrTo()> [config.PtrSize] ptr) w1 (Store {w0.Type} ptr w0 mem))
+
 // string ops.
 // Decomposing StringMake and lowering of StringPtr/StringWord1/StringLen
 // happens in a later pass, dec, so that these operations are available

@@ -452,6 +452,8 @@ func rewriteValuegeneric(v *Value) bool {
 		return rewriteValuegeneric_OpStringLen(v)
 	case OpStringPtr:
 		return rewriteValuegeneric_OpStringPtr(v)
+	case OpStringStore16:
+		return rewriteValuegeneric_OpStringStore16(v)
 	case OpStringWord1:
 		return rewriteValuegeneric_OpStringWord1(v)
 	case OpStringWord2:
@@ -32953,6 +32955,7 @@ func rewriteValuegeneric_OpRsh8x8(v *Value) bool {
 }
 func rewriteValuegeneric_OpSelect0(v *Value) bool {
 	v_0 := v.Args[0]
+	b := v.Block
 	// match: (Select0 a:(Add64carry x y (Const64 [0])))
 	// cond: a.Uses == 1
 	// result: (Add64 x y)
@@ -32970,6 +32973,26 @@ func rewriteValuegeneric_OpSelect0(v *Value) bool {
 		}
 		v.reset(OpAdd64)
 		v.AddArg2(x, y)
+		return true
+	}
+	// match: (Select0 <t> x:(StringLoad16 ptr mem))
+	// cond: IsStackAddr(ptr)
+	// result: @x.Block (Load <t> ptr mem)
+	for {
+		t := v.Type
+		x := v_0
+		if x.Op != OpStringLoad16 {
+			break
+		}
+		mem := x.Args[1]
+		ptr := x.Args[0]
+		if !(IsStackAddr(ptr)) {
+			break
+		}
+		b = x.Block
+		v0 := b.NewValue0(v.Pos, OpLoad, t)
+		v.copyOf(v0)
+		v0.AddArg2(ptr, mem)
 		return true
 	}
 	// match: (Select0 (SlicePack (SliceUnpackPtr w0 w1 _) (SliceUnpackLen w0 w1 _) (SliceUnpackCap w0 w1 _) _))
@@ -33038,6 +33061,31 @@ func rewriteValuegeneric_OpSelect0(v *Value) bool {
 }
 func rewriteValuegeneric_OpSelect1(v *Value) bool {
 	v_0 := v.Args[0]
+	b := v.Block
+	config := b.Func.Config
+	// match: (Select1 <t> x:(StringLoad16 ptr mem))
+	// cond: IsStackAddr(ptr)
+	// result: @x.Block (Load <t> (OffPtr <t.PtrTo()> [config.PtrSize] ptr) mem)
+	for {
+		t := v.Type
+		x := v_0
+		if x.Op != OpStringLoad16 {
+			break
+		}
+		mem := x.Args[1]
+		ptr := x.Args[0]
+		if !(IsStackAddr(ptr)) {
+			break
+		}
+		b = x.Block
+		v0 := b.NewValue0(v.Pos, OpLoad, t)
+		v.copyOf(v0)
+		v1 := b.NewValue0(v.Pos, OpOffPtr, t.PtrTo())
+		v1.AuxInt = int64ToAuxInt(config.PtrSize)
+		v1.AddArg(ptr)
+		v0.AddArg2(v1, mem)
+		return true
+	}
 	// match: (Select1 (MakeTuple x y))
 	// result: y
 	for {
@@ -36317,6 +36365,37 @@ func rewriteValuegeneric_OpStringPtr(v *Value) bool {
 		v.Type = t
 		v.Aux = symToAux(s)
 		v.AddArg(base)
+		return true
+	}
+	return false
+}
+func rewriteValuegeneric_OpStringStore16(v *Value) bool {
+	v_3 := v.Args[3]
+	v_2 := v.Args[2]
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	config := b.Func.Config
+	// match: (StringStore16 ptr w0 w1 mem)
+	// cond: IsStackAddr(ptr)
+	// result: (Store {w1.Type} (OffPtr <w1.Type.PtrTo()> [config.PtrSize] ptr) w1 (Store {w0.Type} ptr w0 mem))
+	for {
+		ptr := v_0
+		w0 := v_1
+		w1 := v_2
+		mem := v_3
+		if !(IsStackAddr(ptr)) {
+			break
+		}
+		v.reset(OpStore)
+		v.Aux = typeToAux(w1.Type)
+		v0 := b.NewValue0(v.Pos, OpOffPtr, w1.Type.PtrTo())
+		v0.AuxInt = int64ToAuxInt(config.PtrSize)
+		v0.AddArg(ptr)
+		v1 := b.NewValue0(v.Pos, OpStore, types.TypeMem)
+		v1.Aux = typeToAux(w0.Type)
+		v1.AddArg3(ptr, w0, mem)
+		v.AddArg3(v0, w1, v1)
 		return true
 	}
 	return false
