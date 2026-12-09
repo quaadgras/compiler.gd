@@ -17,4 +17,11 @@ src/make.bash, so that bin/go is the toolchain to publish):
 	doc/gd/site/build.sh
 	cd doc/gd/site/dist && npx wrangler@4 pages deploy . --project-name compiler-gd --branch main
 
+`thasm.html` is the page of the thasm target, at `/thasm` and, by itself,
+at https://thasm.compiler.gd: `pages.sh` makes that site in `dist-thasm/`,
+for the Pages project `thasm-compiler-gd`, which has `thasm.compiler.gd`
+attached as its custom domain:
+
+	cd doc/gd/site/dist-thasm && npx wrangler@4 pages deploy . --project-name thasm-compiler-gd --branch main
+
 (If `NODE_OPTIONS` sets `--use-openssl-ca`, clear it for wrangler.)

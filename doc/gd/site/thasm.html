@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>thasm: Go where native code can't be added</title>
+<meta name="description" content="thasm is a compiler.gd target for platforms that forbid new native code: Go is compiled to arm64 instructions, translated to a stream of references to gadgets the engine already has, and run without a JIT.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23c2410c'/><text x='16' y='22' font-family='monospace' font-size='15' font-weight='700' text-anchor='middle' fill='white'>gd</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <div class="titlebar">
+    <a class="back" href="https://compiler.gd/" aria-label="Back to compiler.gd" title="compiler.gd"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M15 4.5 7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    <h1>th<span>asm</span></h1>
+    <span class="tag">Experimental</span>
+  </div>
+  <p class="lede">A way to run Go where native code can't be added. The program is compiled to arm64 instructions as usual, then shipped as data: a stream that an engine runs with machine code it already has. No JIT, no executable memory.</p>
+
+  <div class="stat">
+    <div><b>16 B</b><small>per instruction: the address of a gadget and its operand</small></div>
+    <div><b>2</b><small>instructions of dispatch between one gadget and the next</small></div>
+    <div><b>75,000</b><small>sprites at 60 fps in Godot, where GDScript holds 70,313 (<a href="#measured">one benchmark</a>)</small></div>
+  </div>
+
+  <h2>Why?</h2>
+  <p>Some platforms only run the machine code that an app was signed and reviewed with: iOS without a developer entitlement, and consoles. A game engine that is already installed there can load data, not code. Scripting languages get by with a bytecode interpreter, which is why they are slow. thasm gives Go a route onto those platforms that keeps most of what the compiler did: register allocation, inlining, escape analysis and the calling convention all survive, because the program still <em>is</em> arm64 code. Only the way it is fetched changes.</p>
+
+  <h2>How does it work?</h2>
+  <p>There are two halves. <b>thasm</b> is the program format and the compiler target (<code>GOARCH=thasm</code>). <b>Thimble</b> is the engine that runs it.</p>
+  <ol>
+    <li><b>Compile.</b> The compiler emits ordinary arm64, with four registers left alone for the engine (<code>x16</code>, <code>x17</code>, <code>x24</code>, <code>x25</code>).</li>
+    <li><b>Translate.</b> <code>cmd/thasm</code> turns each instruction into a 16-byte slot: which gadget runs it, and one operand (an immediate, a branch target, an offset). Immediates are operands, so <code>add x0, x0, #8</code> and <code>add x0, x0, #24</code> share a gadget.</li>
+    <li><b>Run.</b> A gadget is a few instructions of real machine code that does the work of one program instruction in the program's own registers, then jumps to the next slot's gadget. There is no decode loop and no virtual register file.</li>
+  </ol>
+<pre><code>the stream (data)                    a gadget (code, in the engine)
+
+  +---------------+-----------+        add  x0, x0, x17      ; the instruction
+  | gadget        | operand   |        ldp  x16, x17, [x25], #16
+  +---------------+-----------+        br   x16              ; the next one
+  | gadget        | operand   |
+  +---------------+-----------+      x25  position in the stream
+  | ...           |           |      x24  the engine's state for the thread
+                                     x16  the gadget, x17 its operand</code></pre>
+  <p>The gadgets are a fixed set that is compiled into the engine once (<code>thasm -set</code>, from a corpus of programs), so the engine's code never changes and any program can be loaded later as a file. Common pairs of instructions are fused into one gadget. An instruction the set has no gadget for still runs, through a slower path that moves its registers into ones a gadget exists for.</p>
+
+  <h2>The engine is the operating system</h2>
+  <p>A thasm program is built for <code>GOOS=godot</code>: memory, time, threads and files come from the engine that hosts it, reached with <code>SVC</code>, which Thimble handles in place of a kernel. The Go runtime is the real one (goroutines, the garbage collector, preemption).</p>
+  <ol>
+    <li><b>Engine functions by name.</b> A declaration marked <code>//gd:unsafe name</code> is a call of the engine's C function of that name, with arguments in registers as C expects them.</li>
+    <li><b>Calls that skip the scheduler.</b> A call out of Go normally tells the scheduler first. Here it doesn't: the engine only steps in if the call turns out to be slow. Calls from the engine back into Go on the same thread take the same shortcut.</li>
+    <li><b>Engine code in place of interpreted code.</b> A function carrying the engine's name for it in a <code>//gd:</code> comment, such as <code>//gd:sin</code>, is compiled as a call of the engine's native function, unless it is short enough to inline.</li>
+  </ol>
+
+  <h2 id="measured">Measured</h2>
+  <div class="table-wrap">
+  <table>
+    <thead><tr><th>sprite benchmark, Godot 4.7.2</th><th>sprites at 60 fps</th></tr></thead>
+    <tbody>
+      <tr><td>GDScript</td><td>70,313</td></tr>
+      <tr><td>Go as thasm, under Thimble</td><td>75,000</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="note">One benchmark, on one machine: an Apple M4, headless, the stock release build of the engine with Thimble loaded as a GDExtension and <a href="https://graphics.gd">graphics.gd</a> for the bindings. Each sprite is a Go object whose per-frame method the engine calls. Runs vary by a few percent. Go compiled natively is faster than either.</p>
+
+  <h2>What doesn't work yet?</h2>
+  <ol>
+    <li>It has only been run on macOS. It has not been run on an iOS device or a console.</li>
+    <li>arm64 only, by design: the gadgets are arm64 code for arm64 programs.</li>
+    <li>The gadget set is large (around a million gadgets, tens of megabytes in the engine) and thin on floating-point instructions, which often take the slower path.</li>
+    <li>Files and environment variables through the <code>os</code> package are incomplete on <code>GOOS=godot</code>.</li>
+  </ol>
+
+  <h2>Try it</h2>
+<pre><code>git clone https://github.com/quaadgras/compiler.gd
+cd compiler.gd/src &amp;&amp; ./make.bash
+cd ../misc/thimble &amp;&amp; ./run.sh hello /path/to/hello.go</code></pre>
+  <p class="note"><code>run.sh</code> builds the program for <code>GOOS=godot GOARCH=thasm</code>, translates it and runs it in a stand-in engine. It needs an arm64 Mac (or <code>THIMBLE_SSH</code> naming one). The translator is <code>src/cmd/thasm</code>; the engine and its Godot host are in <code>misc/thimble</code>.</p>
+
+  <footer>
+    <a href="https://github.com/quaadgras/compiler.gd/tree/release/misc/thimble">misc/thimble</a> ·
+    <a href="https://github.com/quaadgras/compiler.gd/tree/release/src/cmd/thasm">cmd/thasm</a> ·
+    part of <a href="https://compiler.gd/">compiler.gd</a>
+  </footer>
+</main>
+</body>
+</html>

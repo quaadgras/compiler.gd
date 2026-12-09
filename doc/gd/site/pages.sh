@@ -7,6 +7,8 @@
 # browser for 4 hours whatever Pages says: style.<hash>.css, and the
 # playground's scripts and manifest in playground/v.<hash>/ (their
 # imports are relative). The pages themselves are not kept.
+#
+# It also makes thasm.compiler.gd's site, in dir-thasm (or THASM).
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
@@ -44,6 +46,19 @@ for f in "$here"/*.html; do
 	sed -e "s#href=\"style.css\"#href=\"$css\"#" -e "s#new Worker('playground/worker.mjs'#new Worker('playground/$v/worker.mjs'#" "$f" > "$out/$(basename "$f")"
 done
 grep -q "playground/$v/worker.mjs" "$out/playground.html" || { echo "pages.sh: playground.html does not start the worker it should" >&2; exit 1; }
+
+# thasm.compiler.gd is a site of one page, thasm.html (which is also
+# compiler.gd/thasm), in a directory of its own beside the site's: it is
+# another Pages project.
+thasm=${THASM:-$(dirname "$out")/$(basename "$out")-thasm}
+rm -rf "$thasm"
+mkdir -p "$thasm"
+cp "$out/thasm.html" "$thasm/index.html"
+cp "$out/$css" "$thasm/$css"
+cat > "$thasm/_headers" <<HEADERS
+/style.*.css
+  Cache-Control: public, max-age=31536000, immutable
+HEADERS
 
 cat > "$out/_redirects" <<REDIRECTS
 /play /playground 301
