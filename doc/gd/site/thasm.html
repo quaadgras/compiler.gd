@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>thasm: Go where native code can't be added</title>
-<meta name="description" content="thasm is a compiler.gd target for platforms that forbid new native code: Go is compiled to arm64 instructions, translated to a stream of references to gadgets the engine already has, and run without a JIT.">
+<title>thasm: Go loaded at run time on arm64, without a JIT</title>
+<meta name="description" content="thasm is a compiler.gd target for loading Go at run time on iOS, where an app can't have a JIT: Go is compiled to arm64 instructions, translated to a stream of references to gadgets the engine already has, and run without a JIT.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23c2410c'/><text x='16' y='22' font-family='monospace' font-size='15' font-weight='700' text-anchor='middle' fill='white'>gd</text></svg>">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -15,7 +15,7 @@
     <h1>th<span>asm</span></h1>
     <span class="tag">Experimental</span>
   </div>
-  <p class="lede">A way to run Go where native code can't be added. The program is compiled to arm64 instructions as usual, then shipped as data: a stream that an engine runs with machine code it already has. No JIT, no executable memory.</p>
+  <p class="lede">A way to load and run Go dynamically on iOS, where an app can't have a JIT. Go compiled ahead of time already runs there, but only as part of the app that was signed; thasm is for a program that arrives later. It is compiled to arm64 instructions as usual, then shipped as data: a stream that an engine runs with machine code it already has. No JIT, no executable memory.</p>
 
   <div class="stat">
     <div><b>16 B</b><small>per instruction: the address of a gadget and its operand</small></div>
@@ -24,7 +24,7 @@
   </div>
 
   <h2>Why?</h2>
-  <p>Some platforms only run the machine code that an app was signed and reviewed with: iOS without a developer entitlement, and consoles. A game engine that is already installed there can load data, not code. Scripting languages get by with a bytecode interpreter, which is why they are slow. thasm gives Go a route onto those platforms that keeps most of what the compiler did: register allocation, inlining, escape analysis and the calling convention all survive, because the program still <em>is</em> arm64 code. Only the way it is fetched changes.</p>
+  <p>iOS only runs the machine code that an app was signed with, and gives it no memory that is both writable and executable (outside of a developer entitlement). Go compiles ahead of time, so a Go program that is built into the app runs there as it is. One that is added afterwards (a game for an engine that is already installed, a mod, a script that is reloaded) does not: a JIT is out, and a game engine that is already installed there can load data, not code. Scripting languages get by with a bytecode interpreter, which is why they are slow. thasm is made for exactly that case, dynamic loading on arm64 without a JIT, and nothing else, which lets it keep most of what the compiler did: register allocation, inlining, escape analysis and the calling convention all survive, because the program still <em>is</em> arm64 code. Only the way it is fetched changes.</p>
 
   <h2>How does it work?</h2>
   <p>There are two halves. <b>thasm</b> is the program format and the compiler target (<code>GOARCH=thasm</code>). <b>Thimble</b> is the engine that runs it.</p>
@@ -66,7 +66,7 @@
 
   <h2>What doesn't work yet?</h2>
   <ol>
-    <li>It has only been run on macOS. It has not been run on an iOS device or a console.</li>
+    <li>It has only been run on macOS. It has not been run on an iOS device yet.</li>
     <li>arm64 only, by design: the gadgets are arm64 code for arm64 programs.</li>
     <li>The gadget set is large (around a million gadgets, tens of megabytes in the engine) and thin on floating-point instructions, which often take the slower path.</li>
     <li>Files and environment variables through the <code>os</code> package are incomplete on <code>GOOS=godot</code>.</li>
