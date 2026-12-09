@@ -270,6 +270,11 @@ func (l *linker) relocFuncExt(w *pkgbits.Encoder, name *ir.Name) {
 	l.pragmaFlag(w, name.Func.Pragma)
 	l.linkname(w, name)
 
+	if buildcfg.GOOS == "godot" {
+		w.String(name.Func.GDUnsafe)
+		w.String(name.Func.GDTag)
+	}
+
 	if buildcfg.GOARCH == "wasm" {
 		if name.Func.WasmImport != nil {
 			w.String(name.Func.WasmImport.Module)

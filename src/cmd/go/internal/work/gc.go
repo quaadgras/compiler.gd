@@ -420,7 +420,7 @@ func asmArgs(a *Action, p *load.Package) []any {
 		}
 	}
 
-	if cfg.Goarch == "arm64" {
+	if cfg.Goarch == "arm64" || cfg.Goarch == "thasm" {
 		g, err := buildcfg.ParseGoarm64(cfg.GOARM64)
 		if err == nil && g.LSE {
 			args = append(args, "-D", "GOARM64_LSE")

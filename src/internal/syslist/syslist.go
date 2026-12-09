@@ -21,6 +21,7 @@ var KnownOS = map[string]bool{
 	"darwin":    true,
 	"dragonfly": true,
 	"freebsd":   true,
+	"godot":     true,
 	"hurd":      true,
 	"illumos":   true,
 	"ios":       true,
@@ -90,5 +91,6 @@ var KnownArch = map[string]bool{
 	"s390x":       true,
 	"sparc":       true,
 	"sparc64":     true,
+	"thasm":       true,
 	"wasm":        true,
 }

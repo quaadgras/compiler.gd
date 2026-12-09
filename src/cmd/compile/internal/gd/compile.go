@@ -63,6 +63,10 @@ func enqueueFunc(gd *base.Invocation, fn *ir.Func, symABIs *ssagen.SymABIs) {
 		return
 	}
 
+	if ssagen.CreateGDUnsafe(gd, fn) {
+		return
+	}
+
 	if len(fn.Body) == 0 {
 		if ir.IsIntrinsicSym(gd, fn.Sym()) && fn.Sym().Linkname == "" && !symABIs.HasDef(fn.Sym()) {
 			// Generate the function body for a bodyless intrinsic, in case it

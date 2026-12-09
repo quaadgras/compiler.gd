@@ -64,7 +64,7 @@ func AlgInit() {
 		}
 		return
 	}
-	if goarch.GOARCH == "arm64" && cpu.ARM64.HasAES {
+	if goarch.IsArm64 == 1 && cpu.ARM64.HasAES {
 		initAlgAES()
 		return
 	}

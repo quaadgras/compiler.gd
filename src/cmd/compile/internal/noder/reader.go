@@ -1252,6 +1252,11 @@ func (r *reader) funcExt(name *ir.Name, method *types.Sym) {
 
 	r.linkname(name)
 
+	if buildcfg.GOOS == "godot" {
+		fn.GDUnsafe = r.String()
+		fn.GDTag = r.String()
+	}
+
 	if buildcfg.GOARCH == "wasm" {
 		importmod := r.String()
 		importname := r.String()

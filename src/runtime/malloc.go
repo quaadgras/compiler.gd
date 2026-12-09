@@ -638,9 +638,9 @@ func mallocinit() {
 			case randomizeHeapBase:
 				prefix := uintptr(randHeapBasePrefix+byte(i)) << (randHeapAddrBits - 8)
 				p = prefix | (randHeapBase & randHeapBasePrefixMask)
-			case GOARCH == "arm64" && GOOS == "ios":
+			case goarch.IsArm64 == 1 && GOOS == "ios":
 				p = uintptr(i)<<40 | uintptrMask&(0x0013<<28)
-			case GOARCH == "arm64":
+			case goarch.IsArm64 == 1:
 				p = uintptr(i)<<40 | uintptrMask&(0x0040<<32)
 			case GOARCH == "riscv64" && vmaSize == 39:
 				p = uintptr(i)<<32 | uintptrMask&(0x0013<<28)

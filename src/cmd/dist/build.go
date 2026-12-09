@@ -84,6 +84,7 @@ var okgoarch = []string{
 	"s390x",
 	"sparc64",
 	"wasm",
+	"thasm",
 }
 
 // The known operating systems.
@@ -95,6 +96,7 @@ var okgoos = []string{
 	"ios",
 	"js",
 	"wasip1",
+	"godot",
 	"linux",
 	"android",
 	"solaris",
@@ -1121,6 +1123,8 @@ func matchtag(tag string) bool {
 		return goos == "darwin" || goos == "ios"
 	case goos, goarch:
 		return true
+	case "arm64":
+		return goarch == "thasm"
 	case "unix":
 		return unixOS[goos]
 	default:
@@ -1139,7 +1143,7 @@ func shouldbuild(file, pkg string) bool {
 	name := filepath.Base(file)
 	excluded := func(list []string, ok string) bool {
 		for _, x := range list {
-			if x == ok || (ok == "android" && x == "linux") || (ok == "illumos" && x == "solaris") || (ok == "ios" && x == "darwin") {
+			if x == ok || (ok == "android" && x == "linux") || (ok == "illumos" && x == "solaris") || (ok == "ios" && x == "darwin") || (ok == "thasm" && x == "arm64") {
 				continue
 			}
 			i := strings.Index(name, x)
@@ -1879,8 +1883,10 @@ var cgoEnabled = map[string]bool{
 	"ios/amd64":       true,
 	"js/wasm":         false,
 	"wasip1/wasm":     false,
-	"portable/amd64":       false,
-	"portable/arm64":       false,
+	"portable/amd64":  false,
+	"portable/arm64":  false,
+	"linux/thasm":     false,
+	"godot/thasm":     false,
 	"netbsd/386":      true,
 	"netbsd/amd64":    true,
 	"netbsd/arm":      true,

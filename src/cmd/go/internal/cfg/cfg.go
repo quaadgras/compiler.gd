@@ -149,7 +149,8 @@ func defaultContext() build.Context {
 	// of CgoEnabled would be for computing CGOChanged.
 	defaultCgoEnabled := false
 	if buildcfg.DefaultCGO_ENABLED == "1" {
-		defaultCgoEnabled = true
+		// (Not for the engine's programs, which have no C.)
+		defaultCgoEnabled = ctxt.GOARCH != "thasm" && ctxt.GOOS != "godot"
 	} else if buildcfg.DefaultCGO_ENABLED == "0" {
 	} else if runtime.GOARCH == ctxt.GOARCH && runtime.GOOS == ctxt.GOOS {
 		defaultCgoEnabled = platform.CgoSupported(ctxt.GOOS, ctxt.GOARCH)
@@ -625,7 +626,7 @@ func GetArchEnv() (key, val string, changed bool) {
 	switch Goarch {
 	case "arm":
 		return "GOARM", GOARM, goARMChanged
-	case "arm64":
+	case "arm64", "thasm":
 		return "GOARM64", GOARM64, goARM64Changed
 	case "386":
 		return "GO386", GO386, go386Changed

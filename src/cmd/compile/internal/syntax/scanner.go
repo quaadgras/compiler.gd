@@ -758,8 +758,15 @@ func (s *scanner) lineComment() {
 	if s.ch == 'l' {
 		prefix = "line "
 	}
-	for _, m := range prefix {
-		if s.ch != m {
+	for i := 0; i < len(prefix); i++ {
+		if i == 1 && s.ch == 'd' && prefix == "go:" {
+			// (A comment that starts with gd: is the parser's to read:
+			// gd:unsafe is a directive, and one of a name alone on a
+			// function's first line says which of the Godot engine's
+			// functions the function is.)
+			prefix = "gd:"
+		}
+		if s.ch != rune(prefix[i]) {
 			s.stop()
 			s.skipLine()
 			return

@@ -310,6 +310,10 @@ type regAllocState struct {
 	ZeroIntReg  register
 	allocatable regMask
 
+	// avoid is the registers that are allocated only where there is no
+	// other choice (see unreserved).
+	avoid regMask
+
 	// live values at the end of each block.  live[b.ID] is a list of value IDs
 	// which are live at the end of b, together with a count of how many instructions
 	// forward to the next use.
@@ -484,6 +488,14 @@ func (s *regAllocState) assignReg(r register, v *Value, c *Value) {
 	s.used = s.used.addReg(r)
 }
 
+// unreserved is mask without the registers to avoid, if that leaves any.
+func (s *regAllocState) unreserved(mask regMask) regMask {
+	if m := mask.minus(s.avoid); !m.empty() {
+		return m
+	}
+	return mask
+}
+
 // allocReg chooses a register from the set of registers in mask.
 // If there is no unused register, a Value will be kicked out of
 // a register to make room.
@@ -494,6 +506,7 @@ func (s *regAllocState) allocReg(mask regMask, v *Value) register {
 
 	mask = mask.intersect(s.allocatable)
 	mask = mask.minus(s.nospill)
+	mask = s.unreserved(mask)
 	if mask.empty() {
 		s.f.Fatalf("no register available for %s", v.LongString())
 	}
@@ -799,6 +812,17 @@ func (s *regAllocState) init(f *Func) {
 			s.allocatable = s.allocatable.removeReg(register(s.f.Config.LinkReg))
 		}
 	}
+	if buildcfg.Thasm && s.f.Config.arch == "arm64" {
+		// GOARCH=thasm: R16, R17, R24 and R25 are the engine's (a gadget's
+		// address and operand, the thread's state and the position in the
+		// stream). An instruction that names one of them still runs, but
+		// with the program's value of it swapped in from memory, so they
+		// are only allocated where an operation names one as its register.
+		// (The registers' numbers are without R18: R24 is 23, R25 is 24.)
+		for _, r := range [...]register{16, 17, 23, 24} {
+			s.avoid = s.avoid.addReg(r)
+		}
+	}
 	if s.f.Config.ctxt.Flag_dynlink {
 		switch s.f.Config.arch {
 		case "386":
@@ -1004,10 +1028,10 @@ func (s *regAllocState) compatRegs(t *types.Type) regMask {
 	}
 	if t.IsSIMD() {
 		if t.Size() > 8 {
-			return s.f.Config.simdRegMask.intersect(s.allocatable)
+			return s.unreserved(s.f.Config.simdRegMask.intersect(s.allocatable))
 		} else {
 			// K mask
-			return s.f.Config.gpRegMask.intersect(s.allocatable)
+			return s.unreserved(s.f.Config.gpRegMask.intersect(s.allocatable))
 		}
 	}
 	if t.IsFloat() || t == types.TypeInt128 {
@@ -1021,7 +1045,7 @@ func (s *regAllocState) compatRegs(t *types.Type) regMask {
 	} else {
 		m = s.f.Config.gpRegMask
 	}
-	return m.intersect(s.allocatable)
+	return s.unreserved(m.intersect(s.allocatable))
 }
 
 // regspec returns the regInfo for operation op.
@@ -1031,7 +1055,7 @@ func (s *regAllocState) regspec(v *Value) regInfo {
 		// OpConvert is a generic op, so it doesn't have a
 		// register set in the static table. It can use any
 		// allocatable integer register.
-		m := s.allocatable.intersect(s.f.Config.gpRegMask)
+		m := s.unreserved(s.allocatable.intersect(s.f.Config.gpRegMask))
 		return regInfo{inputs: []inputInfo{{regs: m}}, outputs: []outputInfo{{regs: m}}}
 	}
 	if op == OpArgIntReg {
@@ -1268,7 +1292,7 @@ func (s *regAllocState) regalloc(f *Func) {
 				a := v.Args[idx]
 				// Some instructions target not-allocatable registers.
 				// They're not suitable for further (phi-function) allocation.
-				m := s.values[a.ID].regs.minus(phiUsed).intersect(s.allocatable)
+				m := s.values[a.ID].regs.minus(phiUsed).intersect(s.allocatable).minus(s.avoid)
 				if !m.empty() {
 					r := s.pickReg(m)
 					phiUsed = phiUsed.addReg(r)
@@ -1694,6 +1718,7 @@ func (s *regAllocState) regalloc(f *Func) {
 					// Need a new register for the input.
 					mask = mask.intersect(s.allocatable)
 					mask = mask.minus(s.nospill)
+					mask = s.unreserved(mask)
 					// Used desired register if available.
 					if i.idx < 3 {
 						for _, r := range dinfo[idx].in[i.idx] {
@@ -1856,7 +1881,7 @@ func (s *regAllocState) regalloc(f *Func) {
 			// (Not all instructions need that distinct part, but it is conservative.)
 			// We also ensure it is not any of the single-choice output registers.
 			if opcodeTable[v.Op].needIntTemp {
-				m := s.allocatable.intersect(s.f.Config.gpRegMask)
+				m := s.unreserved(s.allocatable.intersect(s.f.Config.gpRegMask))
 				for _, out := range regspec.outputs {
 					if countRegs(out.regs) == 1 {
 						m = m.minus(out.regs)
@@ -1910,7 +1935,7 @@ func (s *regAllocState) regalloc(f *Func) {
 					if out.regs.empty() {
 						continue
 					}
-					mask := out.regs.intersect(s.allocatable).minus(used)
+					mask := s.unreserved(out.regs.intersect(s.allocatable).minus(used))
 					if mask.empty() {
 						s.f.Fatalf("can't find any output register %s", v.LongString())
 					}

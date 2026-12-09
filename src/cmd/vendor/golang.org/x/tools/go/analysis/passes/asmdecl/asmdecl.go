@@ -245,7 +245,7 @@ Files:
 						}
 					}
 					for _, a := range archCandidates {
-						if a.name == build.Default.GOARCH {
+						if a.name == build.Default.GOARCH || a.name == "arm64" && build.Default.GOARCH == "thasm" { // (gd fork) thasm is arm64's code
 							archCandidates = []*asmArch{a}
 							break
 						}
@@ -268,7 +268,7 @@ Files:
 					// Arch not specified by filename or build tags.
 					// Fall back to build.Default.GOARCH.
 					for _, a := range arches {
-						if a.name == build.Default.GOARCH {
+						if a.name == build.Default.GOARCH || a.name == "arm64" && build.Default.GOARCH == "thasm" { // (gd fork) thasm is arm64's code
 							arch = a.name
 							archDef = a
 							break

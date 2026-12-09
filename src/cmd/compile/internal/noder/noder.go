@@ -187,6 +187,14 @@ type pragmas struct {
 	Embeds     []pragmaEmbed
 	WasmImport *WasmImport
 	WasmExport *WasmExport
+	GDUnsafe   *GDUnsafe
+}
+
+// GDUnsafe is a //gd:unsafe directive: the function is the Godot engine's,
+// of that name.
+type GDUnsafe struct {
+	Pos  syntax.Pos
+	Name string
 }
 
 func (p *pragmas) Nointerface() bool {
@@ -233,6 +241,9 @@ func (p *noder) checkUnusedDuringParse(pragma *pragmas) {
 	if pragma.WasmExport != nil {
 		p.error(syntax.Error{Pos: pragma.WasmExport.Pos, Msg: "misplaced go:wasmexport directive"})
 	}
+	if pragma.GDUnsafe != nil {
+		p.error(syntax.Error{Pos: pragma.GDUnsafe.Pos, Msg: "misplaced gd:unsafe directive"})
+	}
 }
 
 // pragma is called concurrently if files are parsed concurrently.
@@ -260,6 +271,18 @@ func (p *noder) pragma(gd *base.Invocation, pos syntax.Pos, blankLine bool, text
 	}
 
 	switch {
+	case strings.HasPrefix(text, "gd:unsafe "):
+		f := strings.Fields(text)
+		if len(f) != 2 {
+			p.error(syntax.Error{Pos: pos, Msg: "usage: //gd:unsafe name"})
+			break
+		}
+		if buildcfg.GOOS == "godot" {
+			// (A program of another system's has the function as it has
+			// any function without a body.)
+			pragma.GDUnsafe = &GDUnsafe{Pos: pos, Name: f[1]}
+		}
+
 	case strings.HasPrefix(text, "go:wasmimport "):
 		f := strings.Fields(text)
 		if len(f) != 3 {

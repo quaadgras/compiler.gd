@@ -147,6 +147,15 @@ func (c *ctxt7) stacksplit(p *obj.Prog, framesize int32) *obj.Prog {
 		p = c.cursym.Func().UnspillRegisterArgs(p, c.newprog)
 	}
 
+	// The registers of the check: those a linker's trampoline may use,
+	// which hold nothing at a function's entry. GOARCH=thasm, where they
+	// are the engine's, has two others that hold nothing there (R0-R15
+	// have the arguments and R26 the closure).
+	rt1, rt2 := int16(REGRT1), int16(REGRT2)
+	if buildcfg.Thasm {
+		rt1, rt2 = REG_R22, REG_R23
+	}
+
 	// Jump back to here after morestack returns.
 	startPred := p
 
@@ -161,7 +170,7 @@ func (c *ctxt7) stacksplit(p *obj.Prog, framesize int32) *obj.Prog {
 		p.From.Offset = 3 * int64(c.ctxt.Arch.PtrSize) // G.stackguard1
 	}
 	p.To.Type = obj.TYPE_REG
-	p.To.Reg = REGRT1
+	p.To.Reg = rt1
 
 	// Mark the stack bound check and morestack call async nonpreemptible.
 	// If we get preempted here, when resumed the preemption request is
@@ -177,7 +186,7 @@ func (c *ctxt7) stacksplit(p *obj.Prog, framesize int32) *obj.Prog {
 		p = obj.Appendp(p, c.newprog)
 		p.As = ACMP
 		p.From.Type = obj.TYPE_REG
-		p.From.Reg = REGRT1
+		p.From.Reg = rt1
 		p.Reg = REGSP
 	} else if framesize <= abi.StackBig {
 		// large stack: SP-framesize < stackguard-StackSmall
@@ -190,13 +199,13 @@ func (c *ctxt7) stacksplit(p *obj.Prog, framesize int32) *obj.Prog {
 		p.From.Offset = int64(framesize) - abi.StackSmall
 		p.Reg = REGSP
 		p.To.Type = obj.TYPE_REG
-		p.To.Reg = REGRT2
+		p.To.Reg = rt2
 
 		p = obj.Appendp(p, c.newprog)
 		p.As = ACMP
 		p.From.Type = obj.TYPE_REG
-		p.From.Reg = REGRT1
-		p.Reg = REGRT2
+		p.From.Reg = rt1
+		p.Reg = rt2
 	} else {
 		// Such a large stack we need to protect against underflow.
 		// The runtime guarantees SP > objabi.StackBig, but
@@ -216,7 +225,7 @@ func (c *ctxt7) stacksplit(p *obj.Prog, framesize int32) *obj.Prog {
 		p.From.Offset = int64(framesize) - abi.StackSmall
 		p.Reg = REGSP
 		p.To.Type = obj.TYPE_REG
-		p.To.Reg = REGRT2
+		p.To.Reg = rt2
 
 		p = obj.Appendp(p, c.newprog)
 		q = p
@@ -226,8 +235,8 @@ func (c *ctxt7) stacksplit(p *obj.Prog, framesize int32) *obj.Prog {
 		p = obj.Appendp(p, c.newprog)
 		p.As = ACMP
 		p.From.Type = obj.TYPE_REG
-		p.From.Reg = REGRT1
-		p.Reg = REGRT2
+		p.From.Reg = rt1
+		p.Reg = rt2
 	}
 
 	// BLS	do-morestack
@@ -478,6 +487,9 @@ func preprocess(ctxt *obj.Link, cursym *obj.LSym, newprog obj.ProgAlloc) {
 	}
 
 	c := ctxt7{ctxt: ctxt, newprog: newprog, cursym: cursym}
+	if buildcfg.Thasm {
+		defer thasmRestrict(&c)
+	}
 
 	p := c.cursym.Func().Text
 	textstksiz := p.To.Offset

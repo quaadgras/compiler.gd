@@ -213,6 +213,8 @@ func matchTag(name string, tags map[string]bool, prefer bool) bool {
 		return tags["illumos"]
 	case "darwin":
 		return tags["ios"]
+	case "arm64":
+		return tags["thasm"]
 	case "unix":
 		return syslist.UnixOS[cfg.BuildContext.GOOS]
 	default:

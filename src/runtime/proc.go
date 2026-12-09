@@ -791,7 +791,7 @@ func cpuinit(env string) {
 	case "arm":
 		armHasVFPv4 = cpu.ARM.HasVFPv4
 
-	case "arm64":
+	case "arm64", "thasm":
 		arm64HasATOMICS = cpu.ARM64.HasATOMICS
 
 	case "loong64":
@@ -806,7 +806,7 @@ func cpuinit(env string) {
 
 	// gd: strings are loaded and stored with one 16-byte access where it
 	// is single-copy atomic (shared_string.go).
-	stringAtomic = stringsWhole && (GOARCH == "amd64" && cpu.X86.HasAVX && cpu.X86.HasSSE41 || GOARCH == "arm64" && cpu.ARM64.HasLSE2)
+	stringAtomic = stringsWhole && (GOARCH == "amd64" && cpu.X86.HasAVX && cpu.X86.HasSSE41 || goarch.IsArm64 == 1 && cpu.ARM64.HasLSE2)
 }
 
 // getGodebugEarly extracts the environment variable GODEBUG from the environment on
@@ -1054,7 +1054,7 @@ func mcommoninit(mp *m, id int64) {
 	unlock(&sched.lock)
 
 	// Allocate memory to hold a cgo traceback if the cgo call crashes.
-	if iscgo || GOOS == "solaris" || GOOS == "illumos" || GOOS == "windows" {
+	if iscgo || GOOS == "solaris" || GOOS == "illumos" || GOOS == "windows" || GOOS == "godot" {
 		mp.cgoCallers = new(cgoCallers)
 	}
 	mProfStackInit(mp)
@@ -1721,6 +1721,23 @@ func stopTheWorldWithSema(reason stwReason) worldStop {
 				break
 			}
 			preemptall()
+			if GOOS == "godot" {
+				// A goroutine in a function of the engine's is one
+				// in a system call from now (preemptM, godotClaim).
+				lock(&sched.lock)
+				for _, pp := range allp {
+					if thread, ok := setBlockOnExitSyscall(pp); ok {
+						thread.gcstopP()
+						thread.resume()
+					}
+				}
+				stopped := sched.stopwait == 0
+				unlock(&sched.lock)
+				if stopped {
+					noteclear(&sched.stopnote)
+					break
+				}
+			}
 		}
 	}
 
@@ -1984,7 +2001,8 @@ func mstartm0() {
 	// Create an extra M for callbacks on threads not created by Go.
 	// An extra M is also needed on Windows for callbacks created by
 	// syscall.NewCallback. See issue #6751 for details.
-	if (iscgo || GOOS == "windows") && !cgoHasExtraM {
+	// (And for the engine's calls of a GOOS=godot program: callbackEntry.)
+	if (iscgo || GOOS == "windows" || GOOS == "godot") && !cgoHasExtraM {
 		cgoHasExtraM = true
 		newextram()
 	}
@@ -2239,6 +2257,19 @@ func forEachPInternal(fn func(*p)) {
 				break
 			}
 			preemptall()
+			if GOOS == "godot" {
+				// (As in stopTheWorldWithSema.)
+				for _, p2 := range allp {
+					if atomic.Load(&p2.runSafePointFn) != 1 {
+						continue
+					}
+					if thread, ok := setBlockOnExitSyscall(p2); ok {
+						thread.takeP()
+						thread.resume()
+						handoffp(p2)
+					}
+				}
+			}
 		}
 	}
 	if sched.safePointWait != 0 {
@@ -2367,6 +2398,11 @@ func allocm(pp *p, fn func(), id int64) *m {
 	// Windows and Plan 9 will layout sched stack on OS stack.
 	if iscgo || mStackIsSystemAllocated() {
 		mp.g0 = malg(-1)
+	} else if GOOS == "godot" {
+		// (Every call of the program by the engine that is in a call of
+		// the engine by the program has a frame of its own here:
+		// callbackEntry.)
+		mp.g0 = malg(65536 * sys.StackGuardMultiplier)
 	} else {
 		mp.g0 = malg(16384 * sys.StackGuardMultiplier)
 	}
@@ -2421,7 +2457,7 @@ func allocm(pp *p, fn func(), id int64) *m {
 //
 //go:nosplit
 func needm(signal bool) {
-	if (iscgo || GOOS == "windows") && !cgoHasExtraM {
+	if (iscgo || GOOS == "windows" || GOOS == "godot") && !cgoHasExtraM {
 		// Can happen if C/C++ code calls Go from a global ctor.
 		// Can also happen on Windows if a global ctor uses a
 		// callback created by syscall.NewCallback. See issue #6751
@@ -5433,7 +5469,7 @@ func newproc1(fn *funcval, callergp *g, callerpc uintptr, parked bool, waitreaso
 		*(*uintptr)(unsafe.Pointer(sp)) = 0
 		prepGoExitFrame(sp)
 	}
-	if GOARCH == "arm64" {
+	if goarch.IsArm64 == 1 {
 		// caller's FP
 		*(*uintptr)(unsafe.Pointer(sp - goarch.PtrSize)) = 0
 	}
@@ -6993,7 +7029,7 @@ func preemptone(pp *p) bool {
 	gp.stackguard0 = stackPreempt
 
 	// Request an async preemption of this P.
-	if preemptMSupported && debug.asyncpreemptoff == 0 {
+	if preemptMSupported && (debug.asyncpreemptoff == 0 || GOOS == "godot") { // (see suspendG)
 		pp.preempt = true
 		preemptM(mp)
 	}

@@ -55,6 +55,12 @@
 #endif
 #endif
 
+// A GOOS=godot program does not find g in TLS (that is for cgo, which it
+// does not have): the instruction is never run.
+#ifdef GOOS_godot
+#define MRS_TPIDR_R0 WORD $0xd53bd040 // MRS TPIDR_EL0, R0
+#endif
+
 // Define something that will break the build if
 // the GOOS is unknown.
 #ifndef MRS_TPIDR_R0

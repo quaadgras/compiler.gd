@@ -1244,6 +1244,7 @@ func (w *writer) funcExt(obj *types2.Func) {
 
 	wi := asWasmImport(decl.Pragma)
 	we := asWasmExport(decl.Pragma)
+	gu := asGDUnsafe(decl.Pragma)
 
 	if decl.Body != nil {
 		if pragma&ir.Noescape != 0 {
@@ -1251,6 +1252,9 @@ func (w *writer) funcExt(obj *types2.Func) {
 		}
 		if wi != nil {
 			w.p.errorf(decl, "can only use //go:wasmimport with external func implementations")
+		}
+		if gu != nil {
+			w.p.errorf(decl, "can only use //gd:unsafe with a function that has no body")
 		}
 		if (pragma&ir.UintptrKeepAlive != 0 && pragma&ir.UintptrEscapes == 0) && pragma&ir.Nosplit == 0 {
 			// Stack growth can't handle uintptr arguments that may
@@ -1273,7 +1277,7 @@ func (w *writer) funcExt(obj *types2.Func) {
 			// Linknamed functions are allowed to have no body. Hopefully
 			// the linkname target has a body. See issue 23311.
 			// Wasmimport functions are also allowed to have no body.
-			if _, ok := w.p.linknames[obj]; !ok && wi == nil {
+			if _, ok := w.p.linknames[obj]; !ok && wi == nil && gu == nil {
 				w.p.errorf(decl, "missing function body")
 			}
 		}
@@ -1293,6 +1297,15 @@ func (w *writer) funcExt(obj *types2.Func) {
 	w.Sync(pkgbits.SyncFuncExt)
 	w.pragmaFlag(pragma)
 	w.linkname(obj)
+
+	if buildcfg.GOOS == "godot" {
+		if gu != nil {
+			w.String(gu.Name)
+		} else {
+			w.String("")
+		}
+		w.String(decl.GDTag)
+	}
 
 	if buildcfg.GOARCH == "wasm" {
 		if wi != nil {
@@ -3451,6 +3464,13 @@ func asPragmaFlag(p syntax.Pragma) ir.PragmaFlag {
 		return 0
 	}
 	return p.(*pragmas).Flag
+}
+
+func asGDUnsafe(p syntax.Pragma) *GDUnsafe {
+	if p == nil {
+		return nil
+	}
+	return p.(*pragmas).GDUnsafe
 }
 
 func asWasmImport(p syntax.Pragma) *WasmImport {

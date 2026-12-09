@@ -643,6 +643,23 @@ func (o *orderState) call(nn ir.Node) {
 
 	n.Fun = o.expr(n.Fun, nil)
 	o.exprList(n.Args)
+
+	// What the arguments of a function of the Godot engine's (//gd:unsafe)
+	// point to is alive until the function returns: the goroutine may be
+	// stopped in the function as one that is at the call (see godotClaim
+	// of the runtime), where the arguments, which are in registers, are
+	// no more.
+	if callee := ir.StaticCalleeName(n.Fun); callee != nil && (callee.Func != nil && callee.Func.GDUnsafe != "" || n.GDDirect) {
+		for i, arg := range n.Args {
+			if !arg.Type().HasPointers() {
+				continue
+			}
+			tmp := o.copyExpr(arg)
+			tmp.SetAddrtaken(true)
+			n.Args[i] = tmp
+			n.KeepAlive = append(n.KeepAlive, tmp)
+		}
+	}
 }
 
 // mapAssign appends n to o.out.

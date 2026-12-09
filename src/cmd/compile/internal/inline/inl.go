@@ -396,6 +396,17 @@ func CanInline(gd *base.Invocation, fn *ir.Func, profile *pgoir.Profile) {
 		ir.AstDump(gd, fn, "inline, OK, "+ir.FuncName(fn))
 	}
 
+	// A function that is the Godot engine's own (ir.GDBuiltin) is inlined
+	// only if it is short: with no call left in it that is not inlined
+	// itself, which is what a cost under that of a call says (a call that
+	// stays costs that much, and one that is inlined costs what its
+	// function does). Otherwise it is a call of the engine, not its body:
+	// Angle.Sin, short as it is, calls the function that has the code.
+	if ir.GDBuiltin(fn) != "" && budget-visitor.budget >= inlineExtraCallCost {
+		reason = "a function of the Godot engine's"
+		return
+	}
+
 	n.Func.Inl = &ir.Inline{
 		Cost:            budget - visitor.budget,
 		Dcl:             pruneUnusedAutos(gd, n.Func.Dcl, &visitor),
@@ -988,6 +999,9 @@ func InlineCallTarget(gd *base.Invocation, callerfn *ir.Func, call *ir.CallExpr,
 // TryInlineCall returns an inlined call expression for call, or nil
 // if inlining is not possible.
 func TryInlineCall(gd *base.Invocation, callerfn *ir.Func, call *ir.CallExpr, bigCaller bool, profile *pgoir.Profile, closureCalledOnce bool) *ir.InlinedCallExpr {
+	if direct := gdDirectCall(gd, callerfn, call); direct != nil {
+		return direct
+	}
 	mightInline, isIntrinsic := inlineCallCheck(gd, callerfn, call)
 
 	// Preserve old logging behavior

@@ -115,6 +115,10 @@ type (
 		TParamList []*Field // nil means no type parameters
 		Type       *FuncType
 		Body       *BlockStmt // nil means no body (forward declaration)
+		// GDTag is the name in a //gd:name comment on the line that the
+		// declaration starts on (graphics.gd has one on each function that
+		// is one of the Godot engine's own: //gd:sin).
+		GDTag string
 		decl
 	}
 )

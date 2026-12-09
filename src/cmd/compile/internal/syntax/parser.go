@@ -32,6 +32,8 @@ type parser struct {
 	pragma    Pragma   // pragmas
 	goVersion string   // Go version from //go:build line
 
+	gdTags map[uint]string // the //gd:name comments, by their lines
+
 	top    bool   // in top of file (before package clause)
 	fnest  int    // function nesting level (for error handling)
 	xnest  int    // expression nesting level (for complit ambiguity resolution)
@@ -78,7 +80,19 @@ func (p *parser) init(file *PosBase, r io.Reader, errh ErrorHandler, pragh Pragm
 			}
 
 			// go: directive (but be conservative and test)
-			if strings.HasPrefix(text, "go:") {
+			// (And gd:unsafe, a function of the Godot engine's: the other
+			// comments that start with gd: are not directives.)
+			if strings.HasPrefix(text, "gd:") && !strings.HasPrefix(text, "gd:unsafe ") {
+				// (A name, with nothing after it: see FuncDecl.GDTag.)
+				if name := text[len("gd:"):]; name != "" && !strings.ContainsAny(name, " \t") {
+					if p.gdTags == nil {
+						p.gdTags = make(map[uint]string)
+					}
+					p.gdTags[p.posAt(line, col).Line()] = name
+				}
+				return
+			}
+			if strings.HasPrefix(text, "go:") || strings.HasPrefix(text, "gd:unsafe ") {
 				if p.top && strings.HasPrefix(msg, "//go:build") {
 					if x, err := constraint.Parse(msg); err == nil {
 						p.goVersion = constraint.GoVersion(x)
@@ -841,6 +855,10 @@ func (p *parser) funcDeclOrNil() *FuncDecl {
 	if p.tok == _Lbrace {
 		f.Body = p.funcBody()
 	}
+
+	// (A comment after the body on the first line has been read by now:
+	// the token after the body has.)
+	f.GDTag = p.gdTags[f.Pos().Line()]
 
 	return f
 }

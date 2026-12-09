@@ -20,22 +20,28 @@ import (
 )
 
 var (
-	GOROOT    = os.Getenv("GOROOT") // cached for efficiency
-	GOARCH    = envOr("GOARCH", defaultGOARCH)
-	GOOS      = envOr("GOOS", defaultGOOS)
-	GO386     = envOr("GO386", DefaultGO386)
-	GOAMD64   = goamd64()
-	GOARM     = goarm()
-	GOARM64   = goarm64()
-	GOMIPS    = gomips()
-	GOMIPS64  = gomips64()
-	GOPPC64   = goppc64()
-	GORISCV64 = goriscv64()
-	GOWASM    = gowasm()
-	ToolTags  = toolTags()
-	GO_LDSO   = defaultGO_LDSO
-	GOFIPS140 = gofips140()
-	Version   = version
+	GOROOT = os.Getenv("GOROOT") // cached for efficiency
+	// GOARCHName is $GOARCH as the user gave it, which is what files and
+	// build tags are chosen by. GOARCH is the architecture that code is
+	// generated for: GOARCH=thasm is arm64's code, laid out for the
+	// thasm translator (Thasm is set).
+	GOARCHName = envOr("GOARCH", defaultGOARCH)
+	GOARCH     = codeArch(GOARCHName)
+	Thasm      = GOARCHName == "thasm"
+	GOOS       = envOr("GOOS", defaultGOOS)
+	GO386      = envOr("GO386", DefaultGO386)
+	GOAMD64    = goamd64()
+	GOARM      = goarm()
+	GOARM64    = goarm64()
+	GOMIPS     = gomips()
+	GOMIPS64   = gomips64()
+	GOPPC64    = goppc64()
+	GORISCV64  = goriscv64()
+	GOWASM     = gowasm()
+	ToolTags   = toolTags()
+	GO_LDSO    = defaultGO_LDSO
+	GOFIPS140  = gofips140()
+	Version    = version
 )
 
 // Error is one of the errors found (if any) in the build configuration.
@@ -52,6 +58,14 @@ func Check() {
 // getenv is where the configuration comes from: the process's
 // environment, unless SetTarget gave another.
 var getenv = os.Getenv
+
+// codeArch is the architecture whose instructions a GOARCH is made of.
+func codeArch(goarch string) string {
+	if goarch == "thasm" {
+		return "arm64"
+	}
+	return goarch
+}
 
 func envOr(key, value string) string {
 	if key == "GOOS" || key == "GOARCH" {
@@ -597,7 +611,9 @@ func gogoarchTags() []string {
 func SetTarget(env func(string) string) {
 	getenv = env
 	Error = nil
-	GOARCH = envOr("GOARCH", defaultGOARCH)
+	GOARCHName = envOr("GOARCH", defaultGOARCH)
+	GOARCH = codeArch(GOARCHName)
+	Thasm = GOARCHName == "thasm"
 	GOOS = envOr("GOOS", defaultGOOS)
 	GO386 = envOr("GO386", DefaultGO386)
 	GOAMD64 = goamd64()

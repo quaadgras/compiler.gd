@@ -66,7 +66,7 @@ func (h *HeadType) Set(s string) error {
 		*h = Hfreebsd
 	case "js":
 		*h = Hjs
-	case "linux", "android":
+	case "linux", "android", "godot": // (godot: the format of its programs, for now)
 		*h = Hlinux
 	case "netbsd":
 		*h = Hnetbsd

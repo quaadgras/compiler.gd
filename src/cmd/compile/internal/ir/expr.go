@@ -238,6 +238,7 @@ type CallExpr struct {
 	IsDDD     bool
 	GoDefer   bool // whether this call is part of a go or defer statement
 	NoInline  bool // whether this call must not be inlined
+	GDDirect  bool // whether the call was looked at as one of a method of the Godot engine's (inline.gdDirectCall)
 	UseBuf    bool // use stack buffer for backing store (OAPPEND only)
 	// HandOver is, for a call of (*sync.Pool).Put, or of a function
 	// that ends in one, that hands an object over, one more than the

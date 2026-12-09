@@ -184,6 +184,15 @@ type Func struct {
 	// Currently only used for go/defer wrappers.
 	WrappedFunc *Func
 
+	// GDUnsafe is the name of the function of the Godot engine's that the
+	// function is (the //gd:unsafe directive), or "".
+	GDUnsafe string
+
+	// GDTag is the name in the //gd:name comment on the function's first
+	// line, if there is one: which of the Godot engine's functions the
+	// function is (see GDBuiltin).
+	GDTag string
+
 	// WasmImport is used by the //go:wasmimport directive to store info about
 	// a WebAssembly function import.
 	WasmImport *WasmImport

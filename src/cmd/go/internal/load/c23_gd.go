@@ -69,6 +69,11 @@ func ccContext(bp *build.Package, err error) (build.Context, bool) {
 		// A package whose only Go files import "C" has none with cgo off.
 		return ctx, false
 	}
+	// A program of the Godot engine's (GOOS=godot) has no C: what it has
+	// of the engine is the engine's own (//gd:unsafe).
+	if ctx.GOOS == "godot" {
+		return ctx, false
+	}
 	// GOWASM=gc without split has no addresses for C's pointers.
 	if slices.Contains(ctx.ToolTags, "wasm.gc") && !slices.Contains(ctx.ToolTags, "wasm.split") {
 		return ctx, false

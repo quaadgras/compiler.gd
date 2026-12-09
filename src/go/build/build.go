@@ -333,7 +333,7 @@ var defaultReleaseTags []string
 func defaultContext() Context {
 	var c Context
 
-	c.GOARCH = buildcfg.GOARCH
+	c.GOARCH = buildcfg.GOARCHName
 	c.GOOS = buildcfg.GOOS
 	if goroot := runtime.GOROOT(); goroot != "" {
 		c.GOROOT = filepath.Clean(goroot)
@@ -363,7 +363,8 @@ func defaultContext() Context {
 	}
 	switch env {
 	case "1":
-		c.CgoEnabled = true
+		// (The toolchain's default is not for the engine's programs, which have no C.)
+		c.CgoEnabled = os.Getenv("CGO_ENABLED") != "" || c.GOARCH != "thasm" && c.GOOS != "godot"
 	case "0":
 		c.CgoEnabled = false
 	default:
@@ -2007,6 +2008,9 @@ func (ctxt *Context) matchTag(name string, allTags map[string]bool) bool {
 		return true
 	}
 	if ctxt.GOOS == "ios" && name == "darwin" {
+		return true
+	}
+	if ctxt.GOARCH == "thasm" && name == "arm64" {
 		return true
 	}
 	if name == "unix" && syslist.UnixOS[ctxt.GOOS] {

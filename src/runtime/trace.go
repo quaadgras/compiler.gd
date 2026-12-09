@@ -366,6 +366,12 @@ func StartTrace() error {
 	// Note also that stopping the world is necessary to make sure sweep-related events are
 	// coherent. Since the world is stopped and sweeps are non-preemptible, we can never start
 	// the world and see an unpaired sweep 'end' event. Other parts of the tracer rely on this.
+	if GOOS == "godot" {
+		// (The calls of the engine's functions that goroutines are in
+		// are system calls when the world is stopped, and those that
+		// start from now are from their start: see godotClaim.)
+		godotTraces(true)
+	}
 	stw := stopTheWorld(stwStartTrace)
 
 	// Prevent sysmon from running any code that could generate events.
@@ -811,6 +817,9 @@ func traceAdvance(stopTrace bool) {
 			// Clear trace.shutdown and other flags.
 			trace.headerWritten = false
 			trace.shutdown.Store(false)
+			if GOOS == "godot" {
+				godotTraces(false)
+			}
 		}
 		unlock(&trace.lock)
 	})
