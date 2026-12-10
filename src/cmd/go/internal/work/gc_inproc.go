@@ -77,7 +77,8 @@ func isBootstrapDriver() bool {
 // process tool still has the host arch.
 func isCrossBuild(env []string) bool {
 	_ = env
-	return cfg.Goarch != buildcfg.GOARCH || cfg.Goos != buildcfg.GOOS
+	// (GOARCHName: thasm is arm64 to the tools, under its own name.)
+	return cfg.Goarch != buildcfg.GOARCHName || cfg.Goos != buildcfg.GOOS
 }
 
 // inProcessCompile drives a single cmd/compile invocation in the

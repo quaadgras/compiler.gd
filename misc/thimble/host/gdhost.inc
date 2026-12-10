@@ -52,7 +52,8 @@ static uint64_t thimble_gd_method_direct(void) {
 }
 
 // The program's main, and the engine.
-static struct ctx *thimble_load(int argc, char **argv, char **envp);
+static struct ctx *thimble_load(const void *data, uint64_t size, int argc, char **argv, char **envp);
+static char thimble_error[256];
 struct thimble_stack { void *sp; };
 void thimble_switch(struct thimble_stack *from, struct thimble_stack *to);
 static struct thimble_stack thimble_engine_stack, thimble_main_stack;
@@ -95,12 +96,48 @@ static void thimble_main(void) {
 	thimble_enter(thimble_program);
 }
 
+// The program is what the engine gives (thimble_open, of an engine that
+// loads a .thasm file as an extension's library) or else the file that
+// THIMBLE_PROGRAM names (library.thasm), for this as a library of its own.
+static const void *thimble_data;
+static uint64_t thimble_size;
+static const char *thimble_name = "library.thasm";
+
+// thimble_open has the program be the size bytes at data, which are kept:
+// NULL, or what is wrong with it (it is not this engine's).
+__attribute__((visibility("default"))) const char *thimble_open(const char *name, const void *data, uint64_t size) {
+	if (thimble_data || thimble_started) return "the engine already has a thasm program: it runs one";
+	if (size < 24 || memcmp(data, "THASM003", 8)) return "not a thasm program of this engine's version";
+	uint64_t id[2];
+	memcpy(id, (const char *)data + 8, 16);
+	if (!(id[0] | id[1])) return "the program has gadgets of its own: it is not one that is loaded as a file";
+	if (id[0] != thimble_set_id[0] || id[1] != thimble_set_id[1])
+		return "the program is translated for another set of gadgets than the engine's (it is of another version of the engine)";
+	thimble_data = data, thimble_size = size, thimble_name = name;
+	return NULL;
+}
+
 static void thimble_start(void) {
-	const char *path = getenv("THIMBLE_PROGRAM");
-	if (!path) path = "library.thasm";
 	extern char **environ;
-	char *argv[] = { "thimble", (char *)path, NULL };
-	thimble_program = thimble_load(2, argv, environ);
+	if (!thimble_data) {
+		const char *path = getenv("THIMBLE_PROGRAM");
+		if (path) thimble_name = path;
+		FILE *f = fopen(thimble_name, "rb");
+		if (!f) die(thimble_name);
+		fseek(f, 0, SEEK_END);
+		long size = ftell(f);
+		rewind(f);
+		void *data = malloc((size_t)size);
+		if (fread(data, 1, (size_t)size, f) != (size_t)size) die(thimble_name);
+		fclose(f);
+		thimble_data = data, thimble_size = (uint64_t)size;
+	}
+	char *argv[] = { (char *)thimble_name, NULL };
+	thimble_program = thimble_load(thimble_data, thimble_size, 1, argv, environ);
+	if (!thimble_program) {
+		fprintf(stderr, "thimble: %s: %s\n", thimble_name, thimble_error);
+		return;
+	}
 	exiting = thimble_exit;
 	size_t size = 16 << 20;
 	char *stack = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);

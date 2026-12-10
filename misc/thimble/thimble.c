@@ -1,12 +1,15 @@
-// Thimble: runs a thasm program (see cmd/thasm). This is the bring-up
-// engine: the program is a Linux arm64 Go program, and the system calls
-// it makes are answered here with what macOS has.
+// Thimble: runs a thasm program (see cmd/thasm), on arm64: Apple's systems
+// and Linux (the differences are in the section below). The system calls
+// of a Linux arm64 Go program are answered here too, with what the system
+// has, for a program that is not built for GOOS=godot (the bring-up).
+#ifndef __APPLE__
+#define _GNU_SOURCE
+#endif
 #include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <math.h>
 #include <poll.h>
-#include <os/os_sync_wait_on_address.h>
 #include <pthread.h>
 #include <sched.h>
 #include <signal.h>
@@ -21,6 +24,91 @@
 #include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
+
+// What differs between the systems: a thread's registers in a signal, a
+// wait for a word of memory to change, the clocks and random bytes.
+#ifdef __APPLE__
+#if __has_include(<os/os_sync_wait_on_address.h>)
+#include <os/os_sync_wait_on_address.h>
+#else
+// (An SDK without the header: the system has these from macOS 14.4 and
+// iOS 17.4.)
+int os_sync_wait_on_address(void *addr, uint64_t value, size_t size, uint32_t flags);
+int os_sync_wait_on_address_with_timeout(void *addr, uint64_t value, size_t size, uint32_t flags, uint32_t clockid, uint64_t timeout_ns);
+int os_sync_wake_by_address_any(void *addr, size_t size, uint32_t flags);
+int os_sync_wake_by_address_all(void *addr, size_t size, uint32_t flags);
+#define OS_SYNC_WAIT_ON_ADDRESS_NONE 0
+#define OS_SYNC_WAKE_BY_ADDRESS_NONE 0
+#define OS_CLOCK_MACH_ABSOLUTE_TIME 32
+#endif
+#define UC_X(uc, i) ((uc)->uc_mcontext->__ss.__x[i])
+#define UC_FP(uc) ((uc)->uc_mcontext->__ss.__fp)
+#define UC_LR(uc) ((uc)->uc_mcontext->__ss.__lr)
+#define UC_SP(uc) ((uc)->uc_mcontext->__ss.__sp)
+#define UC_PC(uc) ((uc)->uc_mcontext->__ss.__pc)
+#define UC_FLAGS(uc) ((uc)->uc_mcontext->__ss.__cpsr)
+static void *uc_vectors(ucontext_t *uc) { return uc->uc_mcontext->__ns.__v; }
+// host_wait waits while the word at addr is value, for ns at most (forever
+// if it is negative): 0, or -1 with errno (ETIMEDOUT, EINTR).
+static int host_wait(void *addr, uint32_t value, int64_t ns) {
+	if (ns < 0) return os_sync_wait_on_address(addr, value, 4, OS_SYNC_WAIT_ON_ADDRESS_NONE) < 0 ? -1 : 0;
+	return os_sync_wait_on_address_with_timeout(addr, value, 4, OS_SYNC_WAIT_ON_ADDRESS_NONE, OS_CLOCK_MACH_ABSOLUTE_TIME, (uint64_t)ns) < 0 ? -1 : 0;
+}
+static void host_wake(void *addr, bool all) {
+	if (all) os_sync_wake_by_address_all(addr, 4, OS_SYNC_WAKE_BY_ADDRESS_NONE);
+	else os_sync_wake_by_address_any(addr, 4, OS_SYNC_WAKE_BY_ADDRESS_NONE);
+}
+static int64_t host_nanotime(void) { return (int64_t)clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
+static int64_t host_walltime(void) { return (int64_t)clock_gettime_nsec_np(CLOCK_REALTIME); }
+static void host_random(void *p, uint64_t n) { arc4random_buf(p, n); }
+#define HOST_DISCARD MADV_FREE
+#else
+#include <linux/futex.h>
+#include <sys/random.h>
+#include <sys/syscall.h>
+#include <ucontext.h>
+#define UC_X(uc, i) ((uc)->uc_mcontext.regs[i])
+#define UC_FP(uc) ((uc)->uc_mcontext.regs[29])
+#define UC_LR(uc) ((uc)->uc_mcontext.regs[30])
+#define UC_SP(uc) ((uc)->uc_mcontext.sp)
+#define UC_PC(uc) ((uc)->uc_mcontext.pc)
+#define UC_FLAGS(uc) ((uc)->uc_mcontext.pstate)
+// (The vector registers are in one of the records that follow the others.)
+static void *uc_vectors(ucontext_t *uc) {
+	static __uint128_t none[32];
+	unsigned char *at = (unsigned char *)uc->uc_mcontext.__reserved, *end = at + sizeof uc->uc_mcontext.__reserved;
+	while (at + 8 <= end) {
+		uint32_t magic, size;
+		memcpy(&magic, at, 4), memcpy(&size, at + 4, 4);
+		if (magic == 0x46508001) return at + 16; // FPSIMD_MAGIC: the head, fpsr and fpcr
+		if (!magic || size < 8) break;
+		at += size;
+	}
+	return none;
+}
+static int host_wait(void *addr, uint32_t value, int64_t ns) {
+	struct timespec ts = { ns / 1000000000, ns % 1000000000 };
+	return syscall(SYS_futex, addr, FUTEX_WAIT_PRIVATE, value, ns < 0 ? NULL : &ts, NULL, 0) < 0 ? -1 : 0;
+}
+static void host_wake(void *addr, bool all) {
+	syscall(SYS_futex, addr, FUTEX_WAKE_PRIVATE, all ? 0x7fffffff : 1, NULL, NULL, 0);
+}
+static int64_t host_clock(clockid_t id) {
+	struct timespec ts;
+	clock_gettime(id, &ts);
+	return (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec;
+}
+static int64_t host_nanotime(void) { return host_clock(CLOCK_MONOTONIC); }
+static int64_t host_walltime(void) { return host_clock(CLOCK_REALTIME); }
+static void host_random(void *p, uint64_t n) {
+	for (uint64_t done = 0; done < n;) {
+		ssize_t got = getrandom((char *)p + done, n - done, 0);
+		if (got < 0 && errno != EINTR) break;
+		if (got > 0) done += (uint64_t)got;
+	}
+}
+#define HOST_DISCARD MADV_DONTNEED
+#endif
 
 struct ctx {
 	uint64_t g16, g17, g24, g25; // the program's values of the engine's registers
@@ -68,6 +156,9 @@ _Static_assert(offsetof(struct ctx, x) == 64, "ctx");
 // that does not have all of a program's: see thasm -set).
 extern void *thimble_gadgets[], *thimble_extra[];
 extern uint64_t thimble_ngadgets;
+// What the engine's set is known by (thasm -set): a program that has no
+// gadgets of its own is of the engine whose set has the same.
+extern uint64_t thimble_set_id[2];
 void thimble_enter(struct ctx *) __attribute__((noreturn));
 
 // The host's functions that a program calls by number (SVC $number).
@@ -88,9 +179,18 @@ static void die(const char *what) {
 	exit(1);
 }
 
+static void load_fail(const char *what);
+// map_any is memory for len bytes wherever the system has room, at a
+// multiple of 64 KiB (what the linker lays a program's sections out by).
+static uint64_t map_any(uint64_t len) {
+	uint64_t align = 1 << 16, size = (len + align + pagesz - 1) & ~(pagesz - 1);
+	char *p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+	if (p == MAP_FAILED) load_fail("there is no memory for the program");
+	return ((uint64_t)p + align - 1) & ~(align - 1);
+}
 static void map_at(uint64_t addr, uint64_t len) {
 	uint64_t a = addr & ~(pagesz - 1), e = (addr + len + pagesz - 1) & ~(pagesz - 1);
-	if (mmap((void *)a, e - a, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_FIXED, -1, 0) == MAP_FAILED) die("mmap of the program");
+	if (mmap((void *)a, e - a, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_FIXED, -1, 0) == MAP_FAILED) load_fail("there is no memory at the program's addresses");
 }
 
 // A signal of a GOOS=godot program is a call of its handler (signals), on
@@ -108,24 +208,24 @@ static __thread struct ctx *self;
 // is at the program's pc with its registers its own.
 static void deliver(ucontext_t *uc, struct ctx *c, uint64_t kind, uint64_t pc, uint64_t addr) {
 	struct record *r = &c->record;
-	for (int i = 0; i < 29; i++) r->x[i] = uc->uc_mcontext->__ss.__x[i];
-	r->x[29] = uc->uc_mcontext->__ss.__fp;
-	r->x[30] = uc->uc_mcontext->__ss.__lr;
+	for (int i = 0; i < 29; i++) r->x[i] = UC_X(uc, i);
+	r->x[29] = UC_FP(uc);
+	r->x[30] = UC_LR(uc);
 	r->x[16] = c->g16, r->x[17] = c->g17, r->x[24] = c->g24, r->x[25] = c->g25;
-	r->sp = uc->uc_mcontext->__ss.__sp;
+	r->sp = UC_SP(uc);
 	r->pc = pc, r->kind = kind, r->addr = addr;
-	r->flags = uc->uc_mcontext->__ss.__cpsr & 0xf0000000;
-	memcpy(r->v, uc->uc_mcontext->__ns.__v, sizeof r->v);
+	r->flags = UC_FLAGS(uc) & 0xf0000000;
+	memcpy(r->v, uc_vectors(uc), sizeof r->v);
 	c->insignal = 1;
-	uc->uc_mcontext->__ss.__x[0] = (uint64_t)r;
-	uc->uc_mcontext->__ss.__sp = c->sigstack;
-	uc->uc_mcontext->__ss.__x[25] = handler * 4;
-	uc->uc_mcontext->__ss.__pc = (uint64_t)thimble_dispatch;
+	UC_X(uc, 0) = (uint64_t)r;
+	UC_SP(uc) = c->sigstack;
+	UC_X(uc, 25) = handler * 4;
+	UC_PC(uc) = (uint64_t)thimble_dispatch;
 }
 
 static void on_fault(int sig, siginfo_t *info, void *uc_) {
 	ucontext_t *uc = uc_;
-	uint64_t at = uc->uc_mcontext->__ss.__pc, pos = uc->uc_mcontext->__ss.__x[25];
+	uint64_t at = UC_PC(uc), pos = UC_X(uc, 25);
 	struct ctx *c = self;
 	if (handler && c && c->sigstack && !c->insignal && at >= gadgets_lo && at < gadgets_hi && (sig == SIGSEGV || sig == SIGBUS)) {
 		// The instruction is the one before the stream's position whose
@@ -148,18 +248,18 @@ static void on_fault(int sig, siginfo_t *info, void *uc_) {
 	}
 	char buf[256];
 	int n = snprintf(buf, sizeof buf, "thimble: signal %d at program pc 0x%llx (address 0x%llx, lr 0x%llx)\n", sig,
-		(unsigned long long)(uc->uc_mcontext->__ss.__x[25] / 4 - 4), (unsigned long long)(uintptr_t)info->si_addr,
-		(unsigned long long)uc->uc_mcontext->__ss.__lr);
+		(unsigned long long)(UC_X(uc, 25) / 4 - 4), (unsigned long long)(uintptr_t)info->si_addr,
+		(unsigned long long)UC_LR(uc));
 	write(2, buf, n);
 	if (getenv("THIMBLE_DEBUG")) {
 		// (What the program's stack has, for the addresses of its code there.)
-		uint64_t *sp = (uint64_t *)uc->uc_mcontext->__ss.__sp;
-		n = snprintf(buf, sizeof buf, "sp %p g 0x%llx incall %d host pc 0x%llx\n", (void *)sp, (unsigned long long)uc->uc_mcontext->__ss.__x[28], c ? (int)atomic_load(&c->incall) : -1, (unsigned long long)at);
+		uint64_t *sp = (uint64_t *)UC_SP(uc);
+		n = snprintf(buf, sizeof buf, "sp %p g 0x%llx incall %d host pc 0x%llx\n", (void *)sp, (unsigned long long)UC_X(uc, 28), c ? (int)atomic_load(&c->incall) : -1, (unsigned long long)at);
 		write(2, buf, n);
 		Dl_info by;
-		uint64_t lr = uc->uc_mcontext->__ss.__lr & 0x0000ffffffffffffull;
+		uint64_t lr = UC_LR(uc) & 0x0000ffffffffffffull;
 		n = snprintf(buf, sizeof buf, "host lr 0x%llx (%s) x0 0x%llx x1 0x%llx x16 0x%llx x17 0x%llx x25 0x%llx tid %lld\n", (unsigned long long)lr, dladdr((void *)lr, &by) && by.dli_sname ? by.dli_sname : "?",
-			(unsigned long long)uc->uc_mcontext->__ss.__x[0], (unsigned long long)uc->uc_mcontext->__ss.__x[1], (unsigned long long)uc->uc_mcontext->__ss.__x[16], (unsigned long long)uc->uc_mcontext->__ss.__x[17], (unsigned long long)uc->uc_mcontext->__ss.__x[25], c ? (long long)c->tid : -1);
+			(unsigned long long)UC_X(uc, 0), (unsigned long long)UC_X(uc, 1), (unsigned long long)UC_X(uc, 16), (unsigned long long)UC_X(uc, 17), (unsigned long long)UC_X(uc, 25), c ? (long long)c->tid : -1);
 		write(2, buf, n);
 		for (int i = 0; i < 0; i++) {
 			n = snprintf(buf, sizeof buf, "%d: 0x%llx\n", i * 8, (unsigned long long)sp[i]);
@@ -174,7 +274,7 @@ static void on_fault(int sig, siginfo_t *info, void *uc_) {
 // answered as one that could not be made, and is sent again (interrupt).
 static void on_interrupt(int sig, siginfo_t *info, void *uc_) {
 	ucontext_t *uc = uc_;
-	uint64_t at = uc->uc_mcontext->__ss.__pc, pos = uc->uc_mcontext->__ss.__x[25];
+	uint64_t at = UC_PC(uc), pos = UC_X(uc, 25);
 	struct ctx *c = self;
 	if (!c) return;
 	if (handler && c->sigstack && !c->insignal && !atomic_load(&c->incall) && at >= gadgets_lo && at < gadgets_hi && *(uint32_t *)at == 0xa8c14730 && pos >= stream_lo && pos < stream_hi) {
@@ -195,13 +295,13 @@ static _Atomic uint64_t profiled;
 #define PROFILE_MAX (1u << 21)
 static void on_profile(int sig, siginfo_t *info, void *uc_) {
 	ucontext_t *uc = uc_;
-	uint64_t at = uc->uc_mcontext->__ss.__pc, pos = uc->uc_mcontext->__ss.__x[25];
+	uint64_t at = UC_PC(uc), pos = UC_X(uc, 25);
 	uint64_t i = atomic_fetch_add(&profiled, 1) % PROFILE_MAX;
 	memset(&profile[i], 0, sizeof profile[i]);
 	struct ctx *c = self;
 	if (!c) { profile[i].pc = 3; return; }
 	if (at >= gadgets_lo && at < gadgets_hi && pos >= stream_lo && pos < stream_hi) {
-		profile[i].pc = pos / 4, profile[i].lr = uc->uc_mcontext->__ss.__lr;
+		profile[i].pc = pos / 4, profile[i].lr = UC_LR(uc);
 		return;
 	}
 	if (at >= gadgets_lo && at < gadgets_hi && pos > stream_hi && pos <= stream_end) {
@@ -213,8 +313,8 @@ static void on_profile(int sig, siginfo_t *info, void *uc_) {
 	profile[i].pc = atomic_load(&c->incall) ? 1 : 2;
 	profile[i].lr = at;
 	// (Who called it: the frames of C, as far as they are plainly frames.)
-	uint64_t fp = uc->uc_mcontext->__ss.__fp, sp = uc->uc_mcontext->__ss.__sp;
-	profile[i].callers[0] = uc->uc_mcontext->__ss.__lr;
+	uint64_t fp = UC_FP(uc), sp = UC_SP(uc);
+	profile[i].callers[0] = UC_LR(uc);
 	// (A function of the system's that is in a system call has no frame of
 	// its own yet, and may be on the program's stack: its caller's frames
 	// are searched for on the stack, as addresses of code.)
@@ -322,11 +422,11 @@ static void sys_unmap(void *addr, uint64_t n) { munmap(addr, n); }
 static int64_t sys_protect(void *addr, uint64_t n, uint64_t access) {
 	return mprotect(addr, n, access ? PROT_READ | PROT_WRITE : PROT_NONE);
 }
-static void sys_discard(void *addr, uint64_t n) { madvise(addr, n, MADV_FREE); }
+static void sys_discard(void *addr, uint64_t n) { madvise(addr, n, HOST_DISCARD); }
 // (CLOCK_MONOTONIC asks the system for the time it started at, each time: a
 // system call. This clock is read with none.)
-static int64_t sys_nanotime(void) { return (int64_t)clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
-static int64_t sys_walltime(void) { return (int64_t)clock_gettime_nsec_np(CLOCK_REALTIME); }
+static int64_t sys_nanotime(void) { return host_nanotime(); }
+static int64_t sys_walltime(void) { return host_walltime(); }
 static int64_t sys_thread(uint64_t pc, uint64_t sp, uint64_t arg) {
 	struct ctx *n = calloc(1, sizeof *n);
 	n->vpc = pc * 4;
@@ -347,19 +447,17 @@ static void sys_threadexit(void) {
 	pthread_exit(NULL);
 }
 static void sys_wait(void *addr, uint64_t value, int64_t ns) {
-	if (ns < 0) os_sync_wait_on_address(addr, (uint32_t)value, 4, OS_SYNC_WAIT_ON_ADDRESS_NONE);
-	else os_sync_wait_on_address_with_timeout(addr, (uint32_t)value, 4, OS_SYNC_WAIT_ON_ADDRESS_NONE, OS_CLOCK_MACH_ABSOLUTE_TIME, (uint64_t)ns);
+	host_wait(addr, (uint32_t)value, ns);
 }
 static void sys_wake(void *addr, uint64_t n) {
-	if (n == 1) os_sync_wake_by_address_any(addr, 4, OS_SYNC_WAKE_BY_ADDRESS_NONE);
-	else os_sync_wake_by_address_all(addr, 4, OS_SYNC_WAKE_BY_ADDRESS_NONE);
+	host_wake(addr, n != 1);
 }
 static void sys_yield(void) { sched_yield(); }
 static void sys_sleep(int64_t ns) {
 	struct timespec ts = { ns / 1000000000, ns % 1000000000 };
 	nanosleep(&ts, NULL);
 }
-static void sys_random(void *p, uint64_t n) { arc4random_buf(p, n); }
+static void sys_random(void *p, uint64_t n) { host_random(p, n); }
 static int64_t sys_cpus(void) { return sysconf(_SC_NPROCESSORS_ONLN); }
 static int64_t sys_pagesize(void) { return (int64_t)pagesz; }
 
@@ -703,14 +801,13 @@ void thimble_syscall(struct ctx *c) {
 			if (x[3]) {
 				struct timespec *ts = (void *)x[3];
 				uint64_t ns = (uint64_t)ts->tv_sec * 1000000000ull + (uint64_t)ts->tv_nsec;
-				rc = os_sync_wait_on_address_with_timeout(addr, (uint32_t)x[2], 4, OS_SYNC_WAIT_ON_ADDRESS_NONE, OS_CLOCK_MACH_ABSOLUTE_TIME, ns);
+				rc = host_wait(addr, (uint32_t)x[2], (int64_t)ns);
 			} else {
-				rc = os_sync_wait_on_address(addr, (uint32_t)x[2], 4, OS_SYNC_WAIT_ON_ADDRESS_NONE);
+				rc = host_wait(addr, (uint32_t)x[2], -1);
 			}
 			r = rc < 0 ? (errno == ETIMEDOUT ? -110 : errno == EINTR ? -4 : -11) : 0;
 		} else if (op == 1) {
-			if (x[2] == 1) os_sync_wake_by_address_any(addr, 4, OS_SYNC_WAKE_BY_ADDRESS_NONE);
-			else os_sync_wake_by_address_all(addr, 4, OS_SYNC_WAKE_BY_ADDRESS_NONE);
+			host_wake(addr, x[2] != 1);
 			r = 1;
 		} else {
 			r = -38;
@@ -771,7 +868,7 @@ void thimble_syscall(struct ctx *c) {
 	case 233: // madvise: MADV_DONTNEED leaves zero pages behind on Linux
 		if (x[2] == 4) mmap((void *)x[0], x[1], PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_FIXED, -1, 0);
 		break;
-	case 278: arc4random_buf((void *)x[0], x[1]); r = x[1]; break;
+	case 278: host_random((void *)x[0], x[1]); r = x[1]; break;
 	default:
 		if (verbose) fprintf(stderr, "thimble: system call %llu is not answered\n", (unsigned long long)x[8]);
 		r = -38;
@@ -779,69 +876,121 @@ void thimble_syscall(struct ctx *c) {
 	x[0] = (uint64_t)r;
 }
 
-static uint64_t get64(FILE *f) {
+// A program is read from memory (a file of the engine's, in a host), and
+// what is wrong with one is said to whoever loads it (thimble_load is NULL
+// then, and thimble_error what).
+#include <setjmp.h>
+static const uint8_t *load_at, *load_end;
+static jmp_buf load_failed;
+static char thimble_error[256];
+static void load_fail(const char *what) {
+	snprintf(thimble_error, sizeof thimble_error, "%s", what);
+	longjmp(load_failed, 1);
+}
+static void get(void *to, uint64_t n) {
+	if (n > (uint64_t)(load_end - load_at)) load_fail("the program is cut short");
+	memcpy(to, load_at, n);
+	load_at += n;
+}
+static uint64_t get64(void) {
 	uint64_t v;
-	if (fread(&v, 8, 1, f) != 1) { fprintf(stderr, "thimble: short program\n"); exit(1); }
+	get(&v, 8);
 	return v;
 }
 
-// thimble_load reads a program (argv[1]) and returns the state of its first
-// thread, which thimble_enter starts.
-static struct ctx *thimble_load(int argc, char **argv, char **envp) {
-	if (argc < 2) { fprintf(stderr, "usage: thimble prog.thasm [arguments]\n"); exit(2); }
+// thimble_load reads a program (size bytes at data; argv[0] is its name)
+// and returns the state of its first thread, which thimble_enter starts.
+static struct ctx *thimble_load(const void *data, uint64_t size, int argc, char **argv, char **envp) {
 	verbose = getenv("THIMBLE_VERBOSE") != NULL;
 	pagesz = (uint64_t)sysconf(_SC_PAGESIZE);
-	FILE *f = fopen(argv[1], "rb");
-	if (!f) die(argv[1]);
+	load_at = data, load_end = load_at + size;
+	if (setjmp(load_failed)) return NULL;
 	char magic[8];
-	if (fread(magic, 8, 1, f) != 1 || memcmp(magic, "THASM001", 8)) { fprintf(stderr, "thimble: not a thasm program\n"); exit(1); }
-	uint64_t text = get64(f), textsize = get64(f), entry = get64(f), nslots = get64(f), nloads = get64(f);
+	get(magic, 8);
+	if (memcmp(magic, "THASM003", 8)) load_fail(memcmp(magic, "THASM", 5) ? "not a thasm program" : "a thasm program of another version than the engine's");
+	uint64_t id[2] = { get64(), get64() };
+	// (A program with gadgets of its own is linked with them.)
+	if ((id[0] | id[1]) && (id[0] != thimble_set_id[0] || id[1] != thimble_set_id[1]))
+		load_fail("the program is translated for another set of gadgets than the engine's (it is of another version of the engine)");
+	uint64_t flags = get64(), text = get64(), textsize = get64(), entry = get64(), nslots = get64();
+	uint64_t datalo = get64(), datahi = get64(), nloads = get64();
+	if (nslots > (1ull << 32) || datahi < datalo || datahi - datalo > (1ull << 36)) load_fail("the program is not well formed");
 
-	for (uint64_t i = 0; i < nloads; i++) {
-		uint64_t addr = get64(f), memsz = get64(f), filesz = get64(f);
-		// Sections can share a page: only map what is not mapped yet.
-		static uint64_t mapped_to;
-		uint64_t a = addr & ~(pagesz - 1), e = (addr + memsz + pagesz - 1) & ~(pagesz - 1);
-		if (a < mapped_to) a = mapped_to;
-		if (e > a) { map_at(a, e - a); mapped_to = e; }
-		if (filesz && fread((void *)addr, filesz, 1, f) != 1) { fprintf(stderr, "thimble: short program\n"); exit(1); }
-	}
+	// A program that is linked to be anywhere (flags & 1) is had where
+	// there is room: its data, and its stream, whose addresses are four
+	// times the text's as the program has them. The text is no memory:
+	// its addresses are a quarter of the stream's, wherever that is. The
+	// slides are how far each is from where the linker had it.
+	uint64_t dslide = 0, sslide = 0, tslide = 0;
 	uint64_t *stream = (uint64_t *)(text * 4);
+	if (flags & 1) {
+		dslide = map_any(datahi - datalo) - datalo;
+		stream = (uint64_t *)map_any(nslots * 16);
+		sslide = (uint64_t)stream - text * 4;
+		tslide = (uint64_t)stream / 4 - text;
+	}
+	for (uint64_t i = 0; i < nloads; i++) {
+		uint64_t addr = get64(), memsz = get64(), filesz = get64();
+		if (filesz > memsz) load_fail("the program is not well formed");
+		if (flags & 1) {
+			if (addr < datalo || addr + memsz > datahi || addr + memsz < addr) load_fail("the program is not well formed");
+		} else {
+			// Sections can share a page: only map what is not mapped yet.
+			static uint64_t mapped_to;
+			uint64_t a = addr & ~(pagesz - 1), e = (addr + memsz + pagesz - 1) & ~(pagesz - 1);
+			if (a < mapped_to) a = mapped_to;
+			if (e > a) { map_at(a, e - a); mapped_to = e; }
+		}
+		if (filesz) get((void *)(addr + dslide), filesz);
+	}
 	// (The program's instructions, then the streams of those that are run
-	// with other registers.)
-	map_at(text * 4, nslots * 16);
+	// with other registers.) An operand is a number, a place in the
+	// stream, or an address of the text or of the data, as the two bits
+	// at the top of the gadget's number say.
+	if (!(flags & 1)) map_at(text * 4, nslots * 16);
 	for (uint64_t i = 0; i < nslots; i++) {
-		uint64_t g = get64(f);
+		uint64_t g = get64(), operand = get64(), kind = g >> 62;
+		g &= ~(3ull << 62);
+		if (g >= thimble_ngadgets && (id[0] | id[1])) load_fail("the program is not well formed");
 		stream[2 * i] = (uint64_t)(g < thimble_ngadgets ? thimble_gadgets[g] : thimble_extra[g - thimble_ngadgets]);
-		stream[2 * i + 1] = get64(f);
+		stream[2 * i + 1] = operand + (kind == 1 ? sslide : kind == 2 ? tslide : kind == 3 ? dslide : 0);
 	}
 	// The functions that the program calls by their names: a call's
 	// operand is the function's number in the engine.
 	sys_init();
-	uint64_t nimports = get64(f);
+	uint64_t nimports = get64();
 	uint64_t *numbers = calloc(nimports + 1, sizeof *numbers);
 	for (uint64_t i = 0; i < nimports; i++) {
 		char name[256];
-		uint64_t len = get64(f);
-		if (len >= sizeof name || fread(name, 1, len, f) != len) { fprintf(stderr, "thimble: short program\n"); exit(1); }
+		uint64_t len = get64();
+		if (len >= sizeof name) load_fail("the program is not well formed");
+		get(name, len);
 		name[len] = 0;
 		numbers[i] = thimble_function(name);
 		if (!numbers[i] && verbose) fprintf(stderr, "thimble: the engine has no function %s\n", name);
 	}
-	uint64_t ncalls = get64(f);
+	uint64_t ncalls = get64();
 	for (uint64_t i = 0; i < ncalls; i++) {
-		uint64_t slot = get64(f), index = get64(f);
+		uint64_t slot = get64(), index = get64();
 		if (slot < nslots && index < nimports) stream[2 * slot + 1] = numbers[index];
 	}
 	free(numbers);
-	fclose(f);
+	// The addresses in the program's data: of its text (the top bit of
+	// where) or of its data.
+	uint64_t nrelocs = get64();
+	for (uint64_t i = 0; i < nrelocs; i++) {
+		uint64_t at = get64(), value = get64(), slide = at >> 63 ? tslide : dslide;
+		at &= ~(1ull << 63);
+		if (!(flags & 1) || at < datalo || at + 8 > datahi) load_fail("the program is not well formed");
+		memcpy((void *)(at + dslide), &(uint64_t){ value + slide }, 8);
+	}
 
 	// The program's first stack: argc, argv, envp and the auxiliary vector.
 	uint64_t stacksize = 8 << 20;
 	char *stack = mmap(NULL, stacksize, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
 	if (stack == MAP_FAILED) die("mmap of the stack");
 	char *top = stack + stacksize;
-	int gargc = argc - 1, envc = 0;
+	int gargc = argc, envc = 0;
 	const char *env[64];
 	int godebug = 0;
 	for (char **e = envp; *e && envc < 60; e++) {
@@ -854,10 +1003,10 @@ static struct ctx *thimble_load(int argc, char **argv, char **envp) {
 	}
 	if (!godebug) env[envc++] = "GODEBUG=asyncpreemptoff=1";
 	uint64_t gargv[64], genv[64];
-	for (int i = 0; i < gargc && i < 60; i++) { size_t n = strlen(argv[i + 1]) + 1; top -= n; memcpy(top, argv[i + 1], n); gargv[i] = (uint64_t)top; }
+	for (int i = 0; i < gargc && i < 60; i++) { size_t n = strlen(argv[i]) + 1; top -= n; memcpy(top, argv[i], n); gargv[i] = (uint64_t)top; }
 	for (int i = 0; i < envc; i++) { size_t n = strlen(env[i]) + 1; top -= n; memcpy(top, env[i], n); genv[i] = (uint64_t)top; }
 	top -= 16;
-	arc4random_buf(top, 16);
+	host_random(top, 16);
 	uint64_t random = (uint64_t)top;
 	uint64_t aux[] = { 6, pagesz, 16, 1 | 2 | 1 << 8, 25, random, 0, 0 };
 	int words = 1 + gargc + 1 + envc + 1 + (int)(sizeof aux / 8);
@@ -883,9 +1032,9 @@ static struct ctx *thimble_load(int argc, char **argv, char **envp) {
 		if (g < gadgets_lo) gadgets_lo = g;
 		if (g + 1024 > gadgets_hi) gadgets_hi = g + 1024;
 	}
-	stream_lo = text * 4, stream_hi = text * 4 + textsize * 4, stream_end = text * 4 + nslots * 16;
+	stream_lo = (uint64_t)stream, stream_hi = stream_lo + textsize * 4, stream_end = stream_lo + nslots * 16;
 	struct ctx *c = calloc(1, sizeof *c);
-	c->vpc = entry * 4;
+	c->vpc = (entry + tslide) * 4;
 	c->gsp = (uint64_t)sp;
 	c->tid = atomic_fetch_add(&tids, 1);
 	thread_is(c);
@@ -895,7 +1044,19 @@ static struct ctx *thimble_load(int argc, char **argv, char **envp) {
 
 #ifndef THIMBLE_HOST
 int main(int argc, char **argv, char **envp) {
-	thimble_enter(thimble_load(argc, argv, envp));
+	if (argc < 2) { fprintf(stderr, "usage: thimble prog.thasm [arguments]\n"); return 2; }
+	FILE *f = fopen(argv[1], "rb");
+	if (!f) die(argv[1]);
+	fseek(f, 0, SEEK_END);
+	long size = ftell(f);
+	rewind(f);
+	void *data = malloc((size_t)size);
+	if (fread(data, 1, (size_t)size, f) != (size_t)size) die(argv[1]);
+	fclose(f);
+	struct ctx *c = thimble_load(data, (uint64_t)size, argc - 1, argv + 1, envp);
+	if (!c) { fprintf(stderr, "thimble: %s: %s\n", argv[1], thimble_error); return 1; }
+	free(data);
+	thimble_enter(c);
 }
 #endif
 

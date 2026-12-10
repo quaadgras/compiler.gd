@@ -8,10 +8,20 @@
 #define HOSTSP  56
 #define X(n)    (64 + 8*(n))
 
+#ifdef __APPLE__
+#define SYM(x) _##x
+#define PAGE(x) _##x@PAGE
+#define PAGEOFF(x) _##x@PAGEOFF
+#else
+#define SYM(x) x
+#define PAGE(x) x
+#define PAGEOFF(x) :lo12:x
+#endif
+
 .text
 .p2align 2
-.globl _thimble_enter            // void thimble_enter(struct ctx *): does not return
-_thimble_enter:
+.globl SYM(thimble_enter)            // void thimble_enter(struct ctx *): does not return
+SYM(thimble_enter):
     mov x24, x0
     mov x16, sp
     str x16, [x24, #HOSTSP]
@@ -37,8 +47,8 @@ _thimble_enter:
 
 // A system call of the program: its registers are saved in the state, the
 // call is made on the thread's own stack, and x0 is its result.
-.globl _thimble_svc
-_thimble_svc:
+.globl SYM(thimble_svc)
+SYM(thimble_svc):
     stp x0, x1, [x24, #X(0)]
     stp x2, x3, [x24, #X(2)]
     stp x4, x5, [x24, #X(4)]
@@ -59,7 +69,7 @@ _thimble_svc:
     ldr x16, [x24, #HOSTSP]
     mov sp, x16
     mov x0, x24
-    bl  _thimble_syscall
+    bl  SYM(thimble_syscall)
     ldr x16, [x24, #GSP]
     mov sp, x16
     ldp x0, x1, [x24, #X(0)]
@@ -76,8 +86,8 @@ _thimble_svc:
 
 // Where a thread goes on with the stream, from a signal of the host's
 // (see deliver of thimble.c).
-.globl _thimble_dispatch
-_thimble_dispatch:
+.globl SYM(thimble_dispatch)
+SYM(thimble_dispatch):
     ldp x16, x17, [x25], #16
     br  x16
 
@@ -86,8 +96,8 @@ _thimble_dispatch:
 // the thread goes on with the registers of the record.
 #define INSIGNAL 584
 #define INCALL 596
-.globl _thimble_sigreturn
-_thimble_sigreturn:
+.globl SYM(thimble_sigreturn)
+SYM(thimble_sigreturn):
     str xzr, [x24, #INSIGNAL]
     ldr x16, [x0, #280]             // the flags
     msr nzcv, x16
@@ -139,8 +149,8 @@ _thimble_sigreturn:
 // state has of that call is kept here, with C's registers, until
 // thimble_callbackreturn (a function of the host's, which the program
 // calls on this stack: it returns from thimble_callback).
-.globl _thimble_callback        // void thimble_callback(struct ctx *, pos, x0, x1, sp, x2, x3)
-_thimble_callback:
+.globl SYM(thimble_callback)        // void thimble_callback(struct ctx *, pos, x0, x1, sp, x2, x3)
+SYM(thimble_callback):
     sub sp, sp, #208
     stp x19, x20, [sp, #0]
     stp x21, x22, [sp, #16]
@@ -179,8 +189,8 @@ _thimble_callback:
     ldp x16, x17, [x25], #16
     br  x16
 
-.globl _thimble_callbackreturn
-_thimble_callbackreturn:
+.globl SYM(thimble_callbackreturn)
+SYM(thimble_callbackreturn):
     ldr x16, [sp, #192]
     add x17, x24, #INCALL
     stlr w16, [x17]
@@ -210,8 +220,8 @@ _thimble_callbackreturn:
 // thimble_direct is what a program calls for a method of the engine's with
 // the arguments in registers (see direct.inc): x0 to x15 and d0 to d7 are
 // kept for thimble_direct_c, which leaves the result where they were.
-.globl _thimble_direct
-_thimble_direct:
+.globl SYM(thimble_direct)
+SYM(thimble_direct):
     stp x29, x30, [sp, #-208]!
     mov x29, sp
     stp x0, x1, [sp, #16]
@@ -227,7 +237,7 @@ _thimble_direct:
     stp d4, d5, [sp, #176]
     stp d6, d7, [sp, #192]
     add x0, sp, #16
-    bl _thimble_direct_c
+    bl SYM(thimble_direct_c)
     ldp x0, x1, [sp, #16]
     ldp d0, d1, [sp, #144]
     ldp d2, d3, [sp, #160]
@@ -238,8 +248,8 @@ _thimble_direct:
 // the registers that a function keeps are on the stack, whose pointer is
 // what from and to hold (the host of a program in an engine runs the
 // program's main on a stack of its own, see gdhost.inc).
-.globl _thimble_switch
-_thimble_switch:
+.globl SYM(thimble_switch)
+SYM(thimble_switch):
     sub sp, sp, #160
     stp x19, x20, [sp, #0]
     stp x21, x22, [sp, #16]

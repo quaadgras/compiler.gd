@@ -2,11 +2,13 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-package main
+package thasm
 
 import (
 	"bufio"
+	"crypto/sha256"
 	"debug/elf"
+	_ "embed"
 	"encoding/binary"
 	"encoding/gob"
 	"fmt"
@@ -174,35 +176,105 @@ func memSmall(enc uint32) (is bool, pos, width uint, first, count, step int32) {
 // more has those with its first register one of the others.
 var setLimit = 2048
 
-// buildSet writes the set of the corpus: out.S, for the engine, and
-// out.set, which a program is translated with (THASM_SET=out).
-func buildSet(out string, corpus []string) {
-	if v := os.Getenv("THASM_SETMAX"); v != "" {
-		setLimit, _ = strconv.Atoi(v)
+// The standard set is of the kinds of instruction in kinds.txt: one
+// instruction of each (and each instruction that names a register of the
+// engine's), which thasm -kinds adds those of a corpus to. It is the set of
+// thasm -set with no corpus, so an engine and a translator of the same
+// version of thasm have the same one.
+//
+//go:embed kinds.txt
+var standardKinds string
+
+// A text is the code of a program of the corpus, and its address.
+type text struct {
+	code []byte
+	addr uint64
+}
+
+// texts are the corpus's, or the standard set's instructions if there is
+// no corpus.
+func texts(corpus []string) (list []text) {
+	if len(corpus) == 0 {
+		var code []byte
+		for _, line := range strings.Fields(standardKinds) {
+			enc, err := strconv.ParseUint(line, 16, 32)
+			check(err)
+			code = binary.LittleEndian.AppendUint32(code, uint32(enc))
+		}
+		return []text{{code, 0x8000000000}}
 	}
-	os.Setenv("THASM_FIXED", "1")
-	type kind struct {
-		enc    uint32
-		fields []field
-	}
-	kinds := map[string]kind{}
-	var own []uint32 // instructions that name a register of the engine's: as they are
-	seen := map[uint32]bool{}
-	counts := map[uint32]int{}    // how often each instruction is in the corpus
-	kindOf := map[uint32]string{} // and its kind
-	var instructions int
 	for _, name := range corpus {
 		f, err := elf.Open(name)
 		check(err)
 		code, err := f.Section(".text").Data()
 		check(err)
+		list = append(list, text{code, f.Section(".text").Addr})
+		f.Close()
+	}
+	return list
+}
+
+// writeKinds adds the kinds of the corpus's instructions to the file (the
+// standard set's kinds.txt, of the next build of thasm): an instruction of
+// each kind, the least of those there are, since a kind is told by more of
+// an instruction than its registers' places (which of them are the same).
+func writeKinds(out string, corpus []string) {
+	programs := texts(corpus)
+	before := 0
+	if data, err := os.ReadFile(out); err == nil {
+		var code []byte
+		for _, line := range strings.Fields(string(data)) {
+			enc, err := strconv.ParseUint(line, 16, 32)
+			check(err)
+			code = binary.LittleEndian.AppendUint32(code, uint32(enc))
+			before++
+		}
+		programs = append(programs, text{code, 0})
+	}
+	kindOf := map[uint32]string{}
+	_, own := corpusKinds(programs, nil, kindOf)
+	least := map[string]uint32{}
+	for enc, id := range kindOf {
+		if have, ok := least[id]; !ok || enc < have {
+			least[id] = enc
+		}
+	}
+	encs := own
+	for _, enc := range least {
+		encs = append(encs, enc)
+	}
+	sort.Slice(encs, func(i, j int) bool { return encs[i] < encs[j] })
+	var b strings.Builder
+	for _, enc := range encs {
+		fmt.Fprintf(&b, "%08x\n", enc)
+	}
+	check(os.WriteFile(out, []byte(b.String()), 0o644))
+	fmt.Fprintf(os.Stderr, "thasm: %d instructions (%d more than before)\n", len(encs), len(encs)-before)
+}
+
+// A kind is an instruction with the first registers in its fields.
+type kind struct {
+	enc    uint32
+	fields []field
+}
+
+// corpusKinds returns the kinds of the programs' instructions, by their
+// names, and the instructions that name a register of the engine's, which
+// are gadgets as they are. counts and kindOf, if they are given, are how
+// often each instruction is there and the name of its kind.
+func corpusKinds(programs []text, counts map[uint32]int, kindOf map[uint32]string) (kinds map[string]kind, own []uint32) {
+	kinds = map[string]kind{}
+	seen := map[uint32]bool{}
+	for _, program := range programs {
+		code := program.code
 		for i := 0; i+4 <= len(code); i += 4 {
 			enc := binary.LittleEndian.Uint32(code[i:])
 			if special(enc) {
 				continue
 			}
-			instructions++
-			counts[enc]++
+			if counts != nil {
+				counts[enc]++
+			}
 			if seen[enc] {
 				continue
 			}
@@ -229,11 +301,53 @@ func buildSet(out string, corpus []string) {
 			} else {
 				id = fmt.Sprintf("%08x", canon) + id
 			}
-			kindOf[enc] = id
+			if kindOf != nil {
+				kindOf[enc] = id
+			}
 			if _, have := kinds[id]; !have {
 				kinds[id] = kind{canon, fields}
 			}
 		}
+	}
+	return kinds, own
+}
+
+// buildSet writes the set of the corpus (the standard set, if there is
+// none): out.S, for the engine, and out.set, which a program is translated
+// with (THASM_SET=out; the standard set needs none).
+func buildSet(out string, corpus []string) {
+	g, report := makeSet(corpus)
+	file, err := os.Create(out + ".S")
+	check(err)
+	w := bufio.NewWriter(file)
+	fmt.Fprintf(w, "// Code generated by thasm -set. DO NOT EDIT.\n")
+	writeGadgets(w, g, 0, len(g.keys), "SYM(thimble_gadgets)", "g")
+	fmt.Fprintf(w, ".globl SYM(thimble_ngadgets)\nSYM(thimble_ngadgets):\n\t.quad %d\n", len(g.keys))
+	fmt.Fprintf(w, ".globl SYM(thimble_set_id)\nSYM(thimble_set_id):\n\t.quad %#x, %#x\n", g.id[0], g.id[1])
+	check(w.Flush())
+	check(file.Close())
+	file, err = os.Create(out + ".set")
+	check(err)
+	check(gob.NewEncoder(file).Encode(struct{ Keys, Bodies []string }{g.keys, g.bodies}))
+	check(file.Close())
+	fmt.Fprint(os.Stderr, report)
+}
+
+// makeSet returns the set of the corpus, or the standard set, and what
+// there is to say of it. quiet is for a set that is not what was asked for.
+func makeSet(corpus []string) (*gadgets, string) {
+	quiet := len(corpus) == 0
+	if v := os.Getenv("THASM_SETMAX"); v != "" {
+		setLimit, _ = strconv.Atoi(v)
+	}
+	os.Setenv("THASM_FIXED", "1")
+	counts := map[uint32]int{}    // how often each instruction is in the corpus
+	kindOf := map[uint32]string{} // and its kind
+	programs := texts(corpus)
+	kinds, own := corpusKinds(programs, counts, kindOf)
+	var instructions int
+	for _, n := range counts {
+		instructions += n
 	}
 	ids := make([]string, 0, len(kinds))
 	for id := range kinds {
@@ -456,11 +570,15 @@ func buildSet(out string, corpus []string) {
 		size += full[id]
 		covered += uses[id]
 		for size >= report {
-			fmt.Fprintf(os.Stderr, "thasm: %7d gadgets: the kinds of %.2f%% of the corpus's instructions have all their registers\n", size, 100*float64(covered)/float64(total))
+			if !quiet {
+				fmt.Fprintf(os.Stderr, "thasm: %7d gadgets: the kinds of %.2f%% of the corpus's instructions have all their registers\n", size, 100*float64(covered)/float64(total))
+			}
 			report *= 2
 		}
 	}
-	fmt.Fprintf(os.Stderr, "thasm: %7d gadgets: the kinds of %.2f%% of the corpus's instructions have all their registers (%d of %d kinds)\n", size, 100*float64(covered)/float64(total), len(ranked)-len(skip), len(kinds))
+	if !quiet {
+		fmt.Fprintf(os.Stderr, "thasm: %7d gadgets: the kinds of %.2f%% of the corpus's instructions have all their registers (%d of %d kinds)\n", size, 100*float64(covered)/float64(total), len(ranked)-len(skip), len(kinds))
+	}
 	expanded, sizes = 0, map[string]int{}
 	run()
 
@@ -489,33 +607,33 @@ func buildSet(out string, corpus []string) {
 	// (Not what can be run with other registers: see sideStream.)
 	general := len(g.keys)
 	g.closed, g.fallback = true, true
-	for _, name := range corpus {
-		f, err := elf.Open(name)
-		check(err)
-		text := f.Section(".text")
-		code, err := text.Data()
-		check(err)
-		translate(code, text.Addr, g)
+	if len(corpus) > 0 { // (the standard set is of its kinds alone)
+		for _, program := range programs {
+			translate(program.code, program.addr, g)
+		}
 	}
-	fmt.Fprintf(os.Stderr, "thasm: %d gadgets are of the corpus's own instructions\n", len(g.keys)-general)
-	file, err := os.Create(out + ".S")
-	check(err)
-	w := bufio.NewWriter(file)
-	fmt.Fprintf(w, "// Code generated by thasm -set. DO NOT EDIT.\n")
-	writeGadgets(w, g, 0, len(g.keys), "_thimble_gadgets", "g")
-	fmt.Fprintf(w, ".globl _thimble_ngadgets\n_thimble_ngadgets:\n\t.quad %d\n", len(g.keys))
-	check(w.Flush())
-	check(file.Close())
-	file, err = os.Create(out + ".set")
-	check(err)
-	check(gob.NewEncoder(file).Encode(struct{ Keys, Bodies []string }{g.keys, g.bodies}))
-	check(file.Close())
+	if !quiet {
+		fmt.Fprintf(os.Stderr, "thasm: %d gadgets are of the corpus's own instructions\n", len(g.keys)-general)
+	}
+	g.id = setID(g.keys, g.bodies)
 	var bytes int
 	for _, body := range g.bodies {
 		bytes += 4 * strings.Count(body, "\n")
 	}
-	fmt.Fprintf(os.Stderr, "thasm: a set of %d gadgets (%.1f MB of code) from %d kinds of instruction in %d instructions; %d as they are (they name a register of the engine's)\n",
+	return g, fmt.Sprintf("thasm: a set of %d gadgets (%.1f MB of code) from %d kinds of instruction in %d instructions; %d as they are (they name a register of the engine's)\n",
 		len(g.keys), float64(bytes)/(1<<20), len(kinds), instructions, len(own))
+}
+
+// setID is what a set is known by: a program that is translated with a
+// set is of the engine that has the set of the same gadgets, in the same
+// order (the program has their numbers).
+func setID(keys, bodies []string) (id [2]uint64) {
+	h := sha256.New()
+	for i := range keys {
+		fmt.Fprintf(h, "%d %s\n%s\n", len(keys[i]), keys[i], bodies[i])
+	}
+	sum := h.Sum(nil)
+	return [2]uint64{binary.LittleEndian.Uint64(sum), binary.LittleEndian.Uint64(sum[8:])}
 }
 
 // loadSet reads a set that buildSet wrote.
@@ -526,6 +644,7 @@ func loadSet(name string) *gadgets {
 	var set struct{ Keys, Bodies []string }
 	check(gob.NewDecoder(bufio.NewReader(file)).Decode(&set))
 	g := &gadgets{index: make(map[string]uint32, len(set.Keys)), keys: set.Keys, bodies: set.Bodies, uses: make([]int, len(set.Keys)), closed: true, fallback: true}
+	g.id = setID(set.Keys, set.Bodies)
 	for i, key := range set.Keys {
 		g.index[key] = uint32(i)
 	}
