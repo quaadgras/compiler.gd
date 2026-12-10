@@ -1721,7 +1721,7 @@ func stopTheWorldWithSema(reason stwReason) worldStop {
 				break
 			}
 			preemptall()
-			if GOOS == "godot" {
+			if godotClaims {
 				// A goroutine in a function of the engine's is one
 				// in a system call from now (preemptM, godotClaim).
 				lock(&sched.lock)
@@ -1885,6 +1885,10 @@ func mStackIsSystemAllocated() bool {
 	switch GOOS {
 	case "aix", "darwin", "plan9", "illumos", "ios", "openbsd", "solaris", "windows":
 		return true
+	case "godot":
+		// (A thread of the engine's has the engine's stack, unless the
+		// engine runs the program's instructions itself: GOARCH=thasm.)
+		return !godotClaims
 	}
 	return false
 }
@@ -2257,7 +2261,7 @@ func forEachPInternal(fn func(*p)) {
 				break
 			}
 			preemptall()
-			if GOOS == "godot" {
+			if godotClaims {
 				// (As in stopTheWorldWithSema.)
 				for _, p2 := range allp {
 					if atomic.Load(&p2.runSafePointFn) != 1 {

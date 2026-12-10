@@ -234,6 +234,7 @@ var gcArchSizes = map[string]*gcSizes{
 	"amd64p32": {WordSize: 4, MaxAlign: 8},
 	"arm":      {WordSize: 4, MaxAlign: 4},
 	"arm64":    {WordSize: 8, MaxAlign: 8, stringAlign: 16, slicePacked: true},
+	"thasm":    {WordSize: 8, MaxAlign: 8, stringAlign: 16, slicePacked: true}, // arm64's code
 	"loong64":  {WordSize: 8, MaxAlign: 8, stringAlign: 16, slicePacked: true},
 	"mips":     {WordSize: 4, MaxAlign: 4},
 	"mipsle":   {WordSize: 4, MaxAlign: 4},

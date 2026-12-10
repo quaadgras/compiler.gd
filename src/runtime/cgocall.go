@@ -257,10 +257,14 @@ func callbackUpdateSystemStack(mp *m, sp uintptr, signal bool) {
 		return
 	}
 
-	if !mp.isextra {
+	if !mp.isextra && !(GOOS == "godot" && !godotClaims && (sp <= g0.stack.lo || sp > g0.stack.hi)) {
 		// We allocated the stack for standard Ms. Don't replace the
 		// stack bounds with estimated ones when we already initialized
 		// with the exact ones.
+		// (A GOOS=godot program's main is on a stack of its own on the
+		// engine's main thread, and the engine calls the program on
+		// the thread's: the bounds are that stack's for the call,
+		// which cgocallbackg puts back.)
 		return
 	}
 
@@ -702,7 +706,11 @@ func cgocallbackg(fn, frame unsafe.Pointer, ctxt uintptr) {
 	// reentersyscall. incgo stays false and the g0 bounds set by
 	// callbackUpdateSystemStack stay in place (they remain accurate for this
 	// thread).
-	if fastcbM != 0 && fastcbM.ptr() == gp.m && gp.m.ncgo == 0 {
+	// (A GOOS=godot program of the machine's own instructions has the
+	// engine's main thread in a call of the engine's at all times, the one
+	// that its main waits in: godotcall, which finds the goroutine running
+	// when that call returns.)
+	if fastcbM != 0 && fastcbM.ptr() == gp.m && (gp.m.ncgo == 0 || GOOS == "godot" && !godotClaims) {
 		unlockOSThread()
 		if gp.m != checkm {
 			throw("m changed unexpectedly in cgocallbackg")
@@ -719,6 +727,17 @@ func cgocallbackg(fn, frame unsafe.Pointer, ctxt uintptr) {
 		// preemptM's SuspendThread — see preemptExtLock. The resident fast
 		// path above releases the lock around each nested callback's Go code
 		// and retakes it on the way back to C.
+		if GOOS == "godot" {
+			// The engine's next calls are from wherever its stack is
+			// then, deeper than this one or not, and are not looked at
+			// one by one (the resident paths): its stack is taken to
+			// reach as far down as a thread's does, and the engine's
+			// own guard is what an overflow meets.
+			g0 := gp.m.g0
+			g0.stack.lo = sp - min(sp-physPageSize, 8<<20)
+			g0.stackguard0 = g0.stack.lo + stackGuard
+			g0.stackguard1 = g0.stackguard0
+		}
 		osPreemptExtEnter(gp.m)
 		fastcbExtEnter(gp.m) // returning to C _Grunning: no signals
 		return

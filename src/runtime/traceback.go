@@ -503,7 +503,7 @@ func (u *unwinder) next() {
 
 	// On link register architectures, sighandler saves the LR on stack
 	// before faking a call.
-	if usesLR && injectedCall {
+	if usesLR && injectedCall && !sigpanicIsCalled {
 		x := *(*uintptr)(unsafe.Pointer(frame.sp))
 		// same as the size bump used in scanframeworker.
 		frame.sp += alignUp(sys.MinFrameSize, sys.StackAlign)

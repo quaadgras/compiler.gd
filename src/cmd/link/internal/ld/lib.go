@@ -377,6 +377,10 @@ func libinit(ctxt *Link) {
 		switch ctxt.BuildMode {
 		case BuildModeCShared, BuildModeCArchive:
 			ctxt.flagEntrySymbol = fmt.Sprintf("_rt0_%s_%s_lib", buildcfg.GOARCH, buildcfg.GOOS)
+			if godotObject != "" {
+				// (What the engine calls to start the program.)
+				ctxt.flagEntrySymbol = "go_main"
+			}
 		case BuildModeExe, BuildModePIE:
 			ctxt.flagEntrySymbol = fmt.Sprintf("_rt0_%s_%s", buildcfg.GOARCH, buildcfg.GOOS)
 			if buildcfg.GOARCH == "wasm" && buildcfg.GOWASM.GC {
@@ -591,7 +595,7 @@ func (ctxt *Link) loadlib() {
 	// We now have enough information to determine the link mode.
 	determineLinkMode(ctxt)
 
-	if ctxt.LinkMode == LinkExternal && !ctxt.iscgo && !(buildcfg.GOOS == "darwin" && ctxt.BuildMode != BuildModePlugin && ctxt.Arch.Family == sys.AMD64) {
+	if ctxt.LinkMode == LinkExternal && !ctxt.iscgo && godotObject == "" && !(buildcfg.GOOS == "darwin" && ctxt.BuildMode != BuildModePlugin && ctxt.Arch.Family == sys.AMD64) {
 		// This indicates a user requested -linkmode=external.
 		// The startup code uses an import of runtime/cgo to decide
 		// whether to initialize the TLS.  So give it one. This could
@@ -819,6 +823,10 @@ func (ctxt *Link) linksetup() {
 		sb.SetType(sym.SNOPTRDATA)
 		sb.AddUint8(1)
 	case BuildModeCArchive:
+		if godotObject != "" {
+			// (A program, which the engine starts: its main runs.)
+			break
+		}
 		symIdx := ctxt.loader.LookupOrCreateSym("runtime.isarchive", 0)
 		sb := ctxt.loader.MakeSymbolUpdater(symIdx)
 		sb.SetType(sym.SNOPTRDATA)
@@ -1283,6 +1291,11 @@ func hostlinksetup(ctxt *Link) {
 		})
 	}
 
+	if godotObject != "" {
+		// (The object is the output.)
+		return
+	}
+
 	// change our output to temporary object file
 	if err := ctxt.Out.Close(); err != nil {
 		Exitf("error closing output file")
@@ -1383,7 +1396,7 @@ type machoUpdateFunc func(ctxt *Link, exef *os.File, exem *macho.File, outexe st
 
 // archive builds a .a archive from the hostobj object files.
 func (ctxt *Link) archive() {
-	if ctxt.BuildMode != BuildModeCArchive {
+	if ctxt.BuildMode != BuildModeCArchive || godotObject != "" {
 		return
 	}
 

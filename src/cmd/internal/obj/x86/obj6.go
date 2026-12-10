@@ -863,7 +863,8 @@ func isZeroArgRuntimeCall(s *obj.LSym) bool {
 		return false
 	}
 	switch s.Name {
-	case "runtime.panicdivide", "runtime.panicwrap", "runtime.panicshift", "runtime.panicBounds", "runtime.panicExtend":
+	case "runtime.panicdivide", "runtime.panicwrap", "runtime.panicshift", "runtime.panicBounds", "runtime.panicExtend",
+		"runtime.sigpanic": // (called where a pointer is nil, without signals: the compiler's ssa.ExplicitNilChecks)
 		return true
 	}
 	return false

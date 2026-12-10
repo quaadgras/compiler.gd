@@ -8,6 +8,15 @@
 #include "textflag.h"
 #include "tls_arm64.h"
 
+// A GOOS=godot program of the machine's own instructions (not
+// GOARCH=thasm) finds g in TLS, as one with cgo does: the engine calls it
+// on its threads.
+#ifdef GOOS_godot
+#ifdef GOARCH_arm64
+#define GODOT_NATIVE
+#endif
+#endif
+
 TEXT runtime·load_g(SB),NOSPLIT,$0
 #ifdef TLS_portable
 	MOVBU	runtime·portablehost(SB), R0
@@ -17,8 +26,10 @@ TEXT runtime·load_g(SB),NOSPLIT,$0
 #ifndef GOOS_darwin
 #ifndef GOOS_openbsd
 #ifndef GOOS_windows
+#ifndef GODOT_NATIVE
 	MOVB	runtime·iscgo(SB), R0
 	CBZ	R0, nocgo
+#endif
 #endif
 #endif
 #endif
@@ -47,8 +58,10 @@ TEXT runtime·save_g(SB),NOSPLIT,$0
 #ifndef GOOS_darwin
 #ifndef GOOS_openbsd
 #ifndef GOOS_windows
+#ifndef GODOT_NATIVE
 	MOVB	runtime·iscgo(SB), R0
 	CBZ	R0, nocgo
+#endif
 #endif
 #endif
 #endif

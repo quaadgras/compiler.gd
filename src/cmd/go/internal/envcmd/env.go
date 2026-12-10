@@ -114,6 +114,7 @@ func MkEnv() []cfg.EnvVar {
 
 		{Name: "GOPATH", Value: cfg.BuildContext.GOPATH, Changed: cfg.GOPATHChanged},
 		{Name: "GDPATH", Value: cfg.GDPATH},
+		{Name: "GDREVISION", Value: cfg.GDRevision},
 		{Name: "GOPRIVATE", Value: cfg.GOPRIVATE},
 		{Name: "GOPROXY", Value: cfg.GOPROXY, Changed: cfg.GOPROXYChanged},
 		{Name: "GOROOT", Value: cfg.GOROOT},
@@ -633,7 +634,8 @@ func getOrigEnv(key string) string {
 
 func checkEnvWrite(key, val string) error {
 	switch key {
-	case "GOEXE",
+	case "GDREVISION",
+		"GOEXE",
 		"GOGCCFLAGS",
 		"GOHOSTARCH",
 		"GOHOSTOS",

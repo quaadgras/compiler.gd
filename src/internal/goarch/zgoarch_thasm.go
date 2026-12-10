@@ -1,3 +1,7 @@
+// Copyright 2026 The Go Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+
 // GOARCH=thasm is arm64's code, run by a thasm engine (not generated:
 // gengoarch.go has one file for each architecture family).
 

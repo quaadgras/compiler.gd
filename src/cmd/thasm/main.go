@@ -1,3 +1,7 @@
+// Copyright 2026 The Go Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+
 // Command thasm translates an arm64 ELF program into a thasm program: a
 // stream of gadget references (one 16-byte slot for each instruction: the
 // gadget and its operand) and the gadgets that the stream needs, as

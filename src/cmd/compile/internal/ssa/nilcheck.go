@@ -194,9 +194,21 @@ const minZeroPage = 4096
 // faultOnLoad is true if a load to an address below minZeroPage will trigger a SIGSEGV.
 func faultOnLoad() bool { return buildcfg.GOOS != "aix" }
 
+// ExplicitNilChecks is whether a nil check is a comparison in the code,
+// which panics, in place of a load that the system has fail: a GOOS=godot
+// program of a machine's own instructions has no signals (the engine it
+// is linked with is the system: a console's does not give a program its
+// faults), so nothing would make a panic of a failed load. For
+// GOARCH=thasm the engine that runs the instructions reports it.
+func ExplicitNilChecks() bool { return buildcfg.GOOS == "godot" && !buildcfg.Thasm }
+
 // nilcheckelim2 eliminates unnecessary nil checks.
 // Runs after lowering and scheduling.
 func nilcheckelim2(f *Func) {
+	if ExplicitNilChecks() {
+		// (No load or store is a check.)
+		return
+	}
 	unnecessary := f.newSparseMap(f.NumValues()) // map from pointer that will be dereferenced to index of dereferencing value in b.Values[]
 	defer f.retSparseMap(unnecessary)
 

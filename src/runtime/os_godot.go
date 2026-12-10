@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
+//go:build thasm
+
 package runtime
 
 import (
@@ -329,6 +331,14 @@ func syscall_RawSyscall6(trap, a1, a2, a3, a4, a5, a6 uintptr) (r1, r2, err uint
 	r1, r2 = hostCall(trap, a1, a2, a3, a4, a5, a6)
 	return
 }
+
+// godotClaims is that the engine keeps which of its functions a thread is
+// in, for a goroutine to be made one that is in a system call there by
+// another thread (godotClaim): GOARCH=thasm.
+const godotClaims = true
+
+// sigpanicIsCalled is for a program without signals (trace_nogodot.go).
+const sigpanicIsCalled = false
 
 // godotCallbacks is the syscall package's function that calls a function
 // of its NewCallback, by its number.

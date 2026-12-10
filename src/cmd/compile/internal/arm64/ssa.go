@@ -1845,6 +1845,20 @@ func ssaGenValue(gd *base.Invocation, s *ssagen.State, v *ssa.Value) {
 
 	case ssa.OpARM64LoweredNilCheck:
 		// Issue a load which will fault if arg is nil.
+		if ssa.ExplicitNilChecks() {
+			// A comparison, and a call of what a failed load goes on
+			// at (the instruction after the call is never run: it
+			// has the check's line for the call's return address).
+			cbnz := s.Prog(arm64.ACBNZ)
+			cbnz.From.Type = obj.TYPE_REG
+			cbnz.From.Reg = v.Args[0].Reg()
+			cbnz.To.Type = obj.TYPE_BRANCH
+			call := s.Prog(obj.ACALL)
+			call.To = obj.Addr{Type: obj.TYPE_MEM, Name: obj.NAME_EXTERN, Sym: ir.Syms(gd).SigPanic}
+			s.Prog(obj.AUNDEF)
+			cbnz.To.SetTarget(s.Prog(obj.ANOP))
+			break
+		}
 		p := s.Prog(arm64.AMOVB)
 		p.From.Type = obj.TYPE_MEM
 		p.From.Reg = v.Args[0].Reg()

@@ -72,8 +72,7 @@ func CreateGDUnsafe(gd *base.Invocation, fn *ir.Func) bool {
 		}
 	}
 	if !buildcfg.Thasm {
-		gd.ErrorfAt(fn.Pos(), 0, "gd:unsafe: not supported on %s/%s", buildcfg.GOOS, buildcfg.GOARCHName)
-		return true
+		return createGDUnsafeNative(gd, fn, engine)
 	}
 	if fn.Type().Recv() != nil && !builtin {
 		gd.ErrorfAt(fn.Pos(), 0, "gd:unsafe: a method cannot be a function of the engine's")

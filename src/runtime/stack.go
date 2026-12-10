@@ -737,7 +737,7 @@ func adjustframe(frame *stkframe, adjinfo *adjustinfo) {
 		// by the caller in its frame (one word below its SP).
 		adjustpointer(adjinfo, unsafe.Pointer(frame.varp))
 	}
-	if goarch.ArchFamily == goarch.ARM64 && isInjectedCall(frame.fn.funcID) {
+	if goarch.ArchFamily == goarch.ARM64 && isInjectedCall(frame.fn.funcID) && !sigpanicIsCalled {
 		// If this is an injected call on arm64, then we need to adjust
 		// the frame pointer saved by the original function into which
 		// the call was injected. Normally this would be handled when

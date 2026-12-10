@@ -12,10 +12,12 @@ import (
 )
 
 // fastcbEntrySupported gates fastcbArmEntry: the direct C-ABI virtual-call
-// entry thunk is implemented for amd64 and validated on Linux. Other systems
-// (notably Windows, which needs the preemptExtLock discipline the thunk does
-// not carry) keep the stock cgocallback entry.
-const fastcbEntrySupported = GOOS == "linux"
+// entry thunk is implemented for amd64 and validated on Linux, and in an
+// engine that a GOOS=godot program is linked with (its callbacks are C's
+// there too: go_callback is the stock entry). Other systems (notably
+// Windows, which needs the preemptExtLock discipline the thunk does not
+// carry) keep the stock cgocallback entry.
+const fastcbEntrySupported = GOOS == "linux" || GOOS == "godot"
 
 // fastcbentry is the direct C-ABI virtual-call entry thunk
 // (fastcb_amd64.s). Never called from Go — the engine calls its PC with C

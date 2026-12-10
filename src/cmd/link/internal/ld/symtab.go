@@ -424,7 +424,7 @@ func (ctxt *Link) symtab(pcln *pclntab) []sym.SymKind {
 		switch ctxt.BuildMode {
 		case BuildModeCArchive, BuildModeCShared:
 			s := ldr.Lookup(ctxt.flagEntrySymbol, sym.SymVerABI0)
-			if s != 0 {
+			if s != 0 && godotObject == "" {
 				addinitarrdata(ctxt, ldr, s)
 			}
 		}

@@ -10,9 +10,9 @@ import (
 	"bytes"
 	"cmd/go/internal/base"
 	"cmd/go/internal/cfg"
-	"cmd/go/internal/portfiles"
 	"cmd/go/internal/fsys"
 	"cmd/go/internal/modload"
+	"cmd/go/internal/portfiles"
 	"cmd/internal/quoted"
 	"fmt"
 	"internal/platform"
@@ -262,7 +262,28 @@ func buildModeInit() {
 			}
 		}
 		ldBuildmode = "c-shared"
+	case "clang", "msvc":
+		// An object for the linker of an engine's build (GOOS=godot).
+		if cfg.BuildBuildmode == "msvc" {
+			base.Fatalf("-buildmode=msvc is not implemented yet (the object would be clang's)")
+		}
+		pkgsFilter = oneMainPkg
+		ldBuildmode = cfg.BuildBuildmode
+		if cfg.BuildBuildmode == "clang" {
+			// (So that the object can be of a program that is loaded
+			// anywhere, or of a library.)
+			codegenArg = "-shared"
+			cfg.ExeSuffix = ".o"
+		} else {
+			cfg.ExeSuffix = ".obj"
+		}
 	case "default":
+		if cfg.Goos == "godot" && cfg.Goarch != "thasm" {
+			ldBuildmode = "clang"
+			codegenArg = "-shared"
+			cfg.ExeSuffix = ".o"
+			break
+		}
 		ldBuildmode = "exe"
 		if platform.DefaultPIE(cfg.Goos, cfg.Goarch, cfg.BuildRace) {
 			ldBuildmode = "pie"

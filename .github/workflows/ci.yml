@@ -190,6 +190,8 @@ jobs:
           done
           for f in site/r2/gd-*; do
             case $f in *.zip) type=application/zip ;; *) type=application/gzip ;; esac
-            put "$(basename "$f")" "$f" "$type" "public, max-age=300"
+            # (the ones named by their commit never change.)
+            case $f in *-????????????????????????????????????????.*) cache="public, max-age=31536000, immutable" ;; *) cache="public, max-age=300" ;; esac
+            put "$(basename "$f")" "$f" "$type" "$cache"
           done
           cd site/dist && npx wrangler pages deploy . --project-name compiler-gd --branch main --commit-hash "$GITHUB_SHA"

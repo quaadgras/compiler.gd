@@ -1887,6 +1887,8 @@ var cgoEnabled = map[string]bool{
 	"portable/arm64":  false,
 	"linux/thasm":     false,
 	"godot/thasm":     false,
+	"godot/amd64":     false,
+	"godot/arm64":     false,
 	"netbsd/386":      true,
 	"netbsd/amd64":    true,
 	"netbsd/arm":      true,

@@ -2097,7 +2097,7 @@ func (state *dodataState) allocateDataSections(ctxt *Link) {
 	/* shared library initializer */
 	switch ctxt.BuildMode {
 	case BuildModeCArchive, BuildModeCShared, BuildModeShared, BuildModePlugin:
-		hasinitarr = true
+		hasinitarr = godotObject == ""
 	}
 
 	if ctxt.HeadType == objabi.Haix {

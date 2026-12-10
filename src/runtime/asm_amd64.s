@@ -237,6 +237,10 @@ needtls:
 	// skip TLS setup on Darwin
 	JMP ok
 #endif
+#ifdef GOOS_godot
+	// (The engine's threads have TLS, as C's has it.)
+	JMP ok
+#endif
 #ifdef GOOS_openbsd
 	// skip TLS setup on OpenBSD
 	JMP ok

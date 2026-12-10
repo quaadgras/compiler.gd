@@ -1779,6 +1779,23 @@ func ssaGenValue(gd *base.Invocation, s *ssagen.State, v *ssa.Value) {
 		// but it doesn't have false dependency on AX.
 		// Or maybe allocate an output register and use MOVL (reg),reg2 ?
 		// That trades clobbering flags for clobbering a register.
+		if ssa.ExplicitNilChecks() {
+			// A comparison, and a call of what a failed load goes on
+			// at (the instruction after the call is never run: it
+			// has the check's line for the call's return address).
+			p := s.Prog(x86.ATESTQ)
+			p.From.Type = obj.TYPE_REG
+			p.From.Reg = v.Args[0].Reg()
+			p.To.Type = obj.TYPE_REG
+			p.To.Reg = v.Args[0].Reg()
+			jne := s.Prog(x86.AJNE)
+			jne.To.Type = obj.TYPE_BRANCH
+			call := s.Prog(obj.ACALL)
+			call.To = obj.Addr{Type: obj.TYPE_MEM, Name: obj.NAME_EXTERN, Sym: ir.Syms(gd).SigPanic}
+			s.Prog(obj.AUNDEF)
+			jne.To.SetTarget(s.Prog(obj.ANOP))
+			break
+		}
 		p := s.Prog(x86.ATESTB)
 		p.From.Type = obj.TYPE_REG
 		p.From.Reg = x86.REG_AX

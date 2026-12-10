@@ -52,6 +52,18 @@ func mkstdembed(dir, file string) {
 	count += embedFile(tw, pathf("%s/VERSION", goroot), "VERSION")
 	count += embedFile(tw, pathf("%s/go.env", goroot), "go.env")
 
+	// The host of a GOOS=godot program (see misc/godot), which whatever
+	// links one compiles with the engine's headers: C for that compiler,
+	// of this runtime's version.
+	for _, name := range []string{
+		"misc/godot/gdhost.c",
+		"misc/godot/gohost.h",
+		"misc/godot/gohost_posix.c",
+		"misc/thimble/host/gdhost.gen.inc",
+	} {
+		count += embedFile(tw, pathf("%s/%s", goroot, name), name)
+	}
+
 	if err := tw.Close(); err != nil {
 		fatalf("mkstdembed: close tar: %v", err)
 	}

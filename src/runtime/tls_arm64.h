@@ -55,8 +55,9 @@
 #endif
 #endif
 
-// A GOOS=godot program does not find g in TLS (that is for cgo, which it
-// does not have): the instruction is never run.
+// A GOOS=godot program finds g in TLS where the engine calls it on its
+// threads (GOARCH=arm64, see tls_arm64.s: for GOARCH=thasm the instruction
+// is never run).
 #ifdef GOOS_godot
 #define MRS_TPIDR_R0 WORD $0xd53bd040 // MRS TPIDR_EL0, R0
 #endif

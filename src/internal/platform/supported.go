@@ -192,7 +192,19 @@ func BuildModeSupported(compiler, buildmode, goos, goarch string) bool {
 		return true
 
 	case "exe":
-		return true
+		// (A GOOS=godot program of a machine's own instructions is an
+		// object for the engine's linker: clang or msvc.)
+		return goos != "godot" || goarch == "thasm"
+
+	case "clang":
+		// An object of the format and the calling convention of C that
+		// Clang compiles for the machine (ELF), which the linker of an
+		// engine's build links with it.
+		return goos == "godot" && (goarch == "amd64" || goarch == "arm64")
+
+	case "msvc":
+		// As clang, of Microsoft's compiler's (COFF, its convention).
+		return goos == "godot" && goarch == "amd64"
 
 	case "pie":
 		switch platform {

@@ -26,6 +26,11 @@ const (
 	BuildModePlugin
 )
 
+// godotObject is set for -buildmode=clang and -buildmode=msvc: the output
+// is the object that a c-archive has, by itself, for the linker of an
+// engine's build (GOOS=godot). It is "clang" or "msvc".
+var godotObject string
+
 // Set implements flag.Value to set the build mode based on the argument
 // to the -buildmode flag.
 func (mode *BuildMode) Set(s string) error {
@@ -43,6 +48,9 @@ func (mode *BuildMode) Set(s string) error {
 		*mode = BuildModePIE
 	case "c-archive":
 		*mode = BuildModeCArchive
+	case "clang", "msvc":
+		*mode = BuildModeCArchive
+		godotObject = s
 	case "c-shared":
 		*mode = BuildModeCShared
 	case "shared":

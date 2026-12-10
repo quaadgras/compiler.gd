@@ -180,6 +180,17 @@ func (s *SymABIs) GenABIWrappers() {
 			}
 		}
 
+		if fn.GDUnsafe != "" && len(fn.Body) == 0 && buildcfg.GOOS == "godot" && !buildcfg.Thasm {
+			// A function of the Godot engine's has its arguments in
+			// memory, for the runtime to call it with as C is called
+			// (createGDUnsafeNative), and is in the engine, which the
+			// program is linked with.
+			fn.ABI = obj.ABI0
+			if fn.GDUnsafe != "*" {
+				typecheck.Target(gd).CgoPragmas = append(typecheck.Target(gd).CgoPragmas, []string{"cgo_import_static", fn.GDUnsafe})
+			}
+		}
+
 		// If cgo-exported, add the definition ABI to the cgo
 		// pragmas.
 		cgoExport := cgoExports[symName]

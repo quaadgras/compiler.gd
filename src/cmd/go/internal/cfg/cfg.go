@@ -569,6 +569,13 @@ var (
 	// otherwise $HOME/gd.
 	GDPATH string
 
+	// GDRevision is the commit of compiler.gd that the go command was
+	// built from, for one that is distributed by itself (set as it is
+	// linked, see doc/gd/site/binaries.sh), and "devel" for one built in
+	// a source tree, which is of whatever the tree has. It is what go env
+	// GDREVISION reports, for a tool to tell which go command it has.
+	GDRevision = "devel"
+
 	// Either empty or produced by filepath.Join(GOROOT, …).
 	GOROOTbin string
 	GOROOTpkg string
