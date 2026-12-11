@@ -13,4 +13,4 @@
 #	go test cmd/go/internal/fips140 -update
 #
 v1.0.0-c2097c7c.zip 63c666f5de6d50d84f3567926254fe3d39ace46be0f7eb8499591c181047b58e h1:ogJIBlgjiyUkJ0aQqt6/5H1XperBf7+mSURMxBvAstk=
-v1.26.0.zip 8d7d6dab4eea1cc4f5a2c6fd30dcd8546ab08916b7d77d4d0c1084ca6c159072 h1:We/6cSoPOraNjl2UBrfZNJpFZCejmh1H3BRtsMCLI18=
+v1.26.0-cd900eea.zip e112525800baac76a7197008e6e82c1ecd9e7b2a4e978fe58b3bff95076501bb h1:xoS8HprE5tmNx2eF2LKJxhvJiJucQNWNEFR2QEVlYKs=
