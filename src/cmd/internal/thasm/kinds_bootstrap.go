@@ -1,0 +1,12 @@
+// Copyright 2026 The Go Authors. All rights reserved.
+// Use of this source code is governed by a BSD-style
+// license that can be found in the LICENSE file.
+
+//go:build cmd_go_bootstrap
+
+package thasm
+
+// standardKinds is empty in the go command that cmd/dist builds, which has
+// no embedded files: it only builds the real go command, and translates no
+// program for thasm.
+var standardKinds string

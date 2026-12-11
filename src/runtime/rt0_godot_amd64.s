@@ -2,6 +2,8 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
+//go:build godot
+
 #include "textflag.h"
 
 // The engine starts the program by calling go_main, as C calls a function

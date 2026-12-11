@@ -8,7 +8,6 @@ import (
 	"bufio"
 	"crypto/sha256"
 	"debug/elf"
-	_ "embed"
 	"encoding/binary"
 	"encoding/gob"
 	"fmt"
@@ -180,10 +179,7 @@ var setLimit = 2048
 // instruction of each (and each instruction that names a register of the
 // engine's), which thasm -kinds adds those of a corpus to. It is the set of
 // thasm -set with no corpus, so an engine and a translator of the same
-// version of thasm have the same one.
-//
-//go:embed kinds.txt
-var standardKinds string
+// version of thasm have the same one (standardKinds, in kinds.go).
 
 // A text is the code of a program of the corpus, and its address.
 type text struct {
