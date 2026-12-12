@@ -297,6 +297,7 @@ internal/gover ok
 internal/goversion SKIP no test files
 internal/lazyregexp SKIP no test files
 internal/lazytemplate SKIP no test files
+internal/mediatype ok
 internal/msan SKIP no test files
 internal/nettest ok
 internal/nettrace SKIP no test files
