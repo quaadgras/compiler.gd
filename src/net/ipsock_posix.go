@@ -27,8 +27,9 @@ import (
 // IPv6 support too. So probe the kernel to figure it out.
 func (p *ipStackCapabilities) probe() {
 	switch runtime.GOOS {
-	case "js", "wasip1":
+	case "js", "wasip1", "godot":
 		// Both ipv4 and ipv6 are faked; see net_fake.go.
+		// (godot: the engine's sockets have both; see net_godot.go.)
 		p.ipv4Enabled = true
 		p.ipv6Enabled = true
 		p.ipv4MappedIPv6Enabled = true

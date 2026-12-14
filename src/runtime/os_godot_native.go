@@ -28,10 +28,7 @@ import (
 
 //go:cgo_import_static gohost_exit
 //go:cgo_import_static gohost_write
-//go:cgo_import_static gohost_map
-//go:cgo_import_static gohost_unmap
-//go:cgo_import_static gohost_protect
-//go:cgo_import_static gohost_discard
+//go:cgo_import_static gohost_alloc
 //go:cgo_import_static gohost_nanotime
 //go:cgo_import_static gohost_walltime
 //go:cgo_import_static gohost_thread
@@ -42,15 +39,11 @@ import (
 //go:cgo_import_static gohost_random
 //go:cgo_import_static gohost_cpus
 //go:cgo_import_static gohost_pagesize
-//go:cgo_import_static gohost_reserve
 
 // The addresses of the engine's functions (sys_godot_*.s).
 func gohost_exit_addr()
 func gohost_write_addr()
-func gohost_map_addr()
-func gohost_unmap_addr()
-func gohost_protect_addr()
-func gohost_discard_addr()
+func gohost_alloc_addr()
 func gohost_nanotime_addr()
 func gohost_walltime_addr()
 func gohost_thread_addr()
@@ -61,7 +54,6 @@ func gohost_sleep_addr()
 func gohost_random_addr()
 func gohost_cpus_addr()
 func gohost_pagesize_addr()
-func gohost_reserve_addr()
 
 // hostArgs is a call of a function of the engine's: its address, its
 // arguments and its result, which are words.
@@ -94,24 +86,12 @@ func hostWrite(fd uintptr, p unsafe.Pointer, n uintptr) uintptr {
 	return hostcall(abi.FuncPCABI0(gohost_write_addr), fd, uintptr(p), n, 0, 0, 0)
 }
 
+// hostAlloc returns n bytes of the engine's memory (a multiple of the
+// page size, at one), which are zero, or nil.
+//
 //go:nosplit
-func hostMap(addr unsafe.Pointer, n, access uintptr) unsafe.Pointer {
-	return unsafe.Pointer(hostcall(abi.FuncPCABI0(gohost_map_addr), uintptr(addr), n, access, 0, 0, 0))
-}
-
-//go:nosplit
-func hostUnmap(addr unsafe.Pointer, n uintptr) {
-	hostcall(abi.FuncPCABI0(gohost_unmap_addr), uintptr(addr), n, 0, 0, 0, 0)
-}
-
-//go:nosplit
-func hostProtect(addr unsafe.Pointer, n, access uintptr) uintptr {
-	return hostcall(abi.FuncPCABI0(gohost_protect_addr), uintptr(addr), n, access, 0, 0, 0)
-}
-
-//go:nosplit
-func hostDiscard(addr unsafe.Pointer, n uintptr) {
-	hostcall(abi.FuncPCABI0(gohost_discard_addr), uintptr(addr), n, 0, 0, 0, 0)
+func hostAlloc(n uintptr) unsafe.Pointer {
+	return unsafe.Pointer(hostcall(abi.FuncPCABI0(gohost_alloc_addr), n, 0, 0, 0, 0, 0))
 }
 
 //go:nosplit
@@ -159,6 +139,9 @@ func threadStart()
 type mOS struct {
 	waitsema uint32 // semaphore for parking on locks
 
+	// stackTop is the end of the thread's stack (newosproc), where
+	// threadStart has the thread run.
+	stackTop uintptr
 	// gdcall is the thread's call of a function of the engine's
 	// (godotcall).
 	gdcall *gdCall
@@ -171,6 +154,7 @@ type gsignalStack struct{}
 func osinit() {
 	numCPUStartup = getCPUCount()
 	physPageSize = hostcall(abi.FuncPCABI0(gohost_pagesize_addr), 0, 0, 0, 0, 0, 0)
+	memInit()
 }
 
 func getCPUCount() int32 {
@@ -190,17 +174,25 @@ func readRandom(r []byte) int {
 	return len(r)
 }
 
-// threadStack is the size of the stack that a thread of the program's is
-// asked of the engine with: the engine's functions run on it.
+// threadStack is the size of the stack of a thread of the program's,
+// which the engine's functions run on too. It is the program's memory, not
+// the stack that the engine starts the thread with (threadStart leaves
+// that one, of a size that the engine's threads have and nothing can ask
+// for), and is kept when the thread ends, which few do.
 const threadStack = 1 << 20
 
 // May run with m.p==nil, so write barriers are not allowed.
 //
 //go:nowritebarrier
 func newosproc(mp *m) {
+	stack := sysAllocOS(threadStack+physPageSize, "")
+	if stack == nil {
+		throw("runtime: out of memory for a thread's stack")
+	}
+	mp.stackTop = uintptr(stack) + threadStack + physPageSize
 	// (The size, for mstart, which finds where the stack is.)
 	mp.g0.stack.hi = threadStack
-	if hostcall(abi.FuncPCABI0(gohost_thread_addr), abi.FuncPCABI0(threadStart), uintptr(unsafe.Pointer(mp)), threadStack, 0, 0, 0) != 0 {
+	if hostcall(abi.FuncPCABI0(gohost_thread_addr), abi.FuncPCABI0(threadStart), uintptr(unsafe.Pointer(mp)), 0, 0, 0, 0) != 0 {
 		print("runtime: failed to create new OS thread (have ", mcount(), " already)\n")
 		throw("newosproc")
 	}

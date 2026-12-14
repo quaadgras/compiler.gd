@@ -15,17 +15,8 @@ TEXT runtime·gohost_exit_addr(SB),NOSPLIT|NOFRAME,$0
 TEXT runtime·gohost_write_addr(SB),NOSPLIT|NOFRAME,$0
 	B	gohost_write(SB)
 
-TEXT runtime·gohost_map_addr(SB),NOSPLIT|NOFRAME,$0
-	B	gohost_map(SB)
-
-TEXT runtime·gohost_unmap_addr(SB),NOSPLIT|NOFRAME,$0
-	B	gohost_unmap(SB)
-
-TEXT runtime·gohost_protect_addr(SB),NOSPLIT|NOFRAME,$0
-	B	gohost_protect(SB)
-
-TEXT runtime·gohost_discard_addr(SB),NOSPLIT|NOFRAME,$0
-	B	gohost_discard(SB)
+TEXT runtime·gohost_alloc_addr(SB),NOSPLIT|NOFRAME,$0
+	B	gohost_alloc(SB)
 
 TEXT runtime·gohost_nanotime_addr(SB),NOSPLIT|NOFRAME,$0
 	B	gohost_nanotime(SB)
@@ -57,9 +48,6 @@ TEXT runtime·gohost_cpus_addr(SB),NOSPLIT|NOFRAME,$0
 TEXT runtime·gohost_pagesize_addr(SB),NOSPLIT|NOFRAME,$0
 	B	gohost_pagesize(SB)
 
-TEXT runtime·gohost_reserve_addr(SB),NOSPLIT|NOFRAME,$0
-	B	gohost_reserve(SB)
-
 // hostCallC is called as C calls a function, with a hostArgs: it calls
 // the function with its six arguments, as C does, and keeps the result.
 TEXT runtime·hostCallC(SB),NOSPLIT,$16
@@ -84,7 +72,17 @@ TEXT runtime·threadStart(SB),NOSPLIT,$160
 	SAVE_F8_TO_F15(88)
 	MOVD	m_g0(R0), g
 	BL	runtime·save_g(SB)
+	// The thread runs on the stack that newosproc made for it, which
+	// keeps where the engine's is.
+	MOVD	g_m(g), R1
+	MOVD	(m_mOS+mOS_stackTop)(R1), R1
+	SUB	$16, R1
+	MOVD	RSP, R2
+	MOVD	R2, 0(R1)
+	MOVD	R1, RSP
 	BL	runtime·mstart(SB)
+	MOVD	0(RSP), R2
+	MOVD	R2, RSP
 	RESTORE_R19_TO_R28(8)
 	RESTORE_F8_TO_F15(88)
 	MOVD	$0, R0

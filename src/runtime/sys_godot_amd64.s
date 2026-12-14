@@ -16,17 +16,8 @@ TEXT runtime·gohost_exit_addr(SB),NOSPLIT|NOFRAME,$0
 TEXT runtime·gohost_write_addr(SB),NOSPLIT|NOFRAME,$0
 	JMP	gohost_write(SB)
 
-TEXT runtime·gohost_map_addr(SB),NOSPLIT|NOFRAME,$0
-	JMP	gohost_map(SB)
-
-TEXT runtime·gohost_unmap_addr(SB),NOSPLIT|NOFRAME,$0
-	JMP	gohost_unmap(SB)
-
-TEXT runtime·gohost_protect_addr(SB),NOSPLIT|NOFRAME,$0
-	JMP	gohost_protect(SB)
-
-TEXT runtime·gohost_discard_addr(SB),NOSPLIT|NOFRAME,$0
-	JMP	gohost_discard(SB)
+TEXT runtime·gohost_alloc_addr(SB),NOSPLIT|NOFRAME,$0
+	JMP	gohost_alloc(SB)
 
 TEXT runtime·gohost_nanotime_addr(SB),NOSPLIT|NOFRAME,$0
 	JMP	gohost_nanotime(SB)
@@ -58,9 +49,6 @@ TEXT runtime·gohost_cpus_addr(SB),NOSPLIT|NOFRAME,$0
 TEXT runtime·gohost_pagesize_addr(SB),NOSPLIT|NOFRAME,$0
 	JMP	gohost_pagesize(SB)
 
-TEXT runtime·gohost_reserve_addr(SB),NOSPLIT|NOFRAME,$0
-	JMP	gohost_reserve(SB)
-
 // hostCallC is called as C calls a function, with a hostArgs: it calls
 // the function with its six arguments, as C does, and keeps the result.
 TEXT runtime·hostCallC(SB),NOSPLIT|NOFRAME,$0
@@ -90,7 +78,14 @@ TEXT runtime·threadStart(SB),NOSPLIT|NOFRAME,$0
 	MOVQ	m_g0(DI), DX
 	get_tls(BX)
 	MOVQ	DX, g(BX)
+	// The thread runs on the stack that newosproc made for it, which
+	// keeps where the engine's is.
+	MOVQ	(m_mOS+mOS_stackTop)(DI), AX
+	SUBQ	$16, AX
+	MOVQ	SP, 0(AX)
+	MOVQ	AX, SP
 	CALL	runtime·mstart(SB)
+	MOVQ	0(SP), SP
 	POP_REGS_HOST_TO_ABI0()
 	XORL	AX, AX
 	RET

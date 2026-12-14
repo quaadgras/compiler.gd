@@ -10,6 +10,7 @@ import (
 	"cmd/internal/obj"
 	"cmd/internal/objabi"
 	"cmd/internal/src"
+	"internal/buildcfg"
 	"sort"
 )
 
@@ -1030,9 +1031,10 @@ const (
 )
 
 // CShadow reports whether the compiled code asks the shadow of C's
-// memory what a word is: where the runtime has one (its cShadowOn).
+// memory what a word is: where the runtime has one (its cShadowOn), which
+// a GOOS=godot program does not (it has no addresses that are not memory).
 func (c *Config) CShadow() bool {
-	return c.CHeaders() && c.arch == "amd64" && c.ctxt.Headtype == objabi.Hlinux && !c.ctxt.Flag_linkshared && c.gd.Debug.NoCShadow == 0
+	return c.CHeaders() && c.arch == "amd64" && c.ctxt.Headtype == objabi.Hlinux && buildcfg.GOOS != "godot" && !c.ctxt.Flag_linkshared && c.gd.Debug.NoCShadow == 0
 }
 
 // cConstOff returns k if q is p and a constant number of bytes more.

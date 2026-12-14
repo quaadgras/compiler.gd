@@ -147,8 +147,24 @@ func loadSystemRoots() (*CertPool, error) {
 		}
 	}
 
-	return loadOnDiskRoots(certFilePath, certDirPath)
+	roots, err := loadOnDiskRoots(certFilePath, certDirPath)
+	if engineRoots != nil && certFilePath == "" && certDirPath == "" {
+		// (godot: the engine has the system's certificates.)
+		if pem := engineRoots(); len(pem) > 0 {
+			if roots == nil {
+				roots = NewCertPool()
+			}
+			if roots.AppendCertsFromPEM(pem) {
+				err = nil
+			}
+		}
+	}
+	return roots, err
 }
+
+// engineRoots returns the certificates that an engine has for the
+// system's, in PEM, where a program's system is one (root_godot.go).
+var engineRoots func() []byte
 
 func loadOnDiskRoots(certFilePath, certDirPath string) (*CertPool, error) {
 	roots := NewCertPool()

@@ -1,6 +1,6 @@
 #!/bin/bash
 # gdextension.sh dir graphics.gd out.so: build the graphics.gd program of
-# dir for GOOS=godot and link it with gdhost.c (and gd.c, of the
+# dir for GOOS=godot and link it with gdhost.c, gohost.cpp (and gd.c, of the
 # graphics.gd directory) into a GDExtension library, whose entry is
 # gdhost_extension_init, for a Godot engine of this machine to load.
 #
@@ -16,4 +16,7 @@ out=$3
 obj=$(mktemp --suffix=.o)
 trap 'rm -f "$obj"' EXIT
 (cd "$dir" && GOOS=godot "$root/bin/go" build -gcflags=all=-d=checkptr=0 -o "$obj" .)
-${CC:-clang} -shared -fPIC -fvisibility=hidden -O2 -w -I "$gd" -o "$out" "$here/gdhost.c" "$obj" -lpthread -lm
+host=$(mktemp --suffix=.o)
+trap 'rm -f "$obj" "$host"' EXIT
+${CC:-clang} -c -fPIC -fvisibility=hidden -O2 -w -I "$gd" -o "$host" "$here/gdhost.c"
+${CXX:-clang++} -shared -fPIC -fvisibility=hidden -O2 -w -std=c++17 -o "$out" "$host" "$here/gohost.cpp" "$obj" -lpthread -lm

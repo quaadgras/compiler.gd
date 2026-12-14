@@ -58,7 +58,7 @@ func mkstdembed(dir, file string) {
 	for _, name := range []string{
 		"misc/godot/gdhost.c",
 		"misc/godot/gohost.h",
-		"misc/godot/gohost_posix.c",
+		"misc/godot/gohost.cpp",
 		"misc/thimble/host/gdhost.gen.inc",
 	} {
 		count += embedFile(tw, pathf("%s/%s", goroot, name), name)

@@ -14,6 +14,10 @@
 
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 // go_main is the program: the engine calls it once, on the thread that
 // the program's main is to run on, with a megabyte of stack or more. It
 // does not return (the program ends with gohost_exit).
@@ -30,32 +34,20 @@ void gohost_exit(uintptr_t code);
 // fd is 1 or 2: the engine's output and its errors. The result is n.
 uintptr_t gohost_write(uintptr_t fd, const void *p, uintptr_t n);
 
-// Memory is in pages. access is 0 (the addresses are kept, and nothing
-// is read or written), or 3 (read and written, zero at first).
-// gohost_map at an address that is not zero is a request for it, which
-// may give another; the result is zero if there is none.
-void *gohost_map(void *addr, uintptr_t n, uintptr_t access);
-void gohost_unmap(void *addr, uintptr_t n);
-// The result is zero if the pages have the access from now.
-uintptr_t gohost_protect(void *addr, uintptr_t n, uintptr_t access);
-// The contents are not needed: the pages may read as zero from now.
-void gohost_discard(void *addr, uintptr_t n);
-
-// gohost_reserve has the n bytes at addr, and at no other address, be
-// the program's to read and write: they are zero, and are memory only
-// once they are written (most never are: n is a part of the address space
-// that the program keeps for itself, far more than a machine has). The
-// result is zero if it has them so. (For GOARCH=amd64: the shadow of C's
-// memory, 16 TiB at 0x400000000000, see runtime/cshadow.go.)
-uintptr_t gohost_reserve(void *addr, uintptr_t n);
+// gohost_alloc is n bytes of memory that are zero, at a multiple of
+// gohost_pagesize, or zero if there is none: the program's for as long as
+// it runs (it keeps what it frees for what it needs next). n is a
+// multiple of the page size, and is megabytes for the heap.
+void *gohost_alloc(uintptr_t n);
 
 // Nanoseconds: of a clock that only goes on, and since 1970.
 int64_t gohost_nanotime(void);
 int64_t gohost_walltime(void);
 
-// gohost_thread starts a thread, with a stack of the size or more, which
-// calls fn(arg) and ends when it returns. The result is zero if it did.
-uintptr_t gohost_thread(void (*fn)(void *), void *arg, uintptr_t stack);
+// gohost_thread starts a thread, which calls fn(arg) and ends when it
+// returns. The result is zero if it did. (A stack of any size will do:
+// the program leaves it for one of its own.)
+uintptr_t gohost_thread(void (*fn)(void *), void *arg);
 // gohost_wait returns when gohost_wake is called for addr, after ns
 // nanoseconds (ns < 0: never), or for no reason; at once if the 32 bits
 // at addr are not value.
@@ -67,7 +59,17 @@ void gohost_sleep(int64_t ns);
 
 // Bytes that cannot be guessed.
 void gohost_random(void *p, uintptr_t n);
+// The result is zero if it is not known.
 uintptr_t gohost_cpus(void);
+// A power of two, 4096 or more: what memory is asked in multiples of.
 uintptr_t gohost_pagesize(void);
+
+// What gohost.cpp calls as the program ends, if it is set, before the
+// process does (it need not return).
+extern void (*gohost_exiting)(uintptr_t code);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

@@ -180,6 +180,10 @@ func goosPrefersCgo() bool {
 	case "darwin", "ios":
 		return true
 
+	// The engine has the names of a program for it (net_godot.go).
+	case "godot":
+		return true
+
 	// DNS requests don't work on Android, so prefer the cgo resolver.
 	// Issue #10714.
 	case "android":

@@ -6,8 +6,9 @@
 // Godot engine, as a GDExtension library: this file, compiled with
 // graphics.gd's gd.h and gd.c beside it (-I), is linked with the
 // program's object into a library that the engine loads (its entry is
-// gdhost_extension_init). An engine that has the program linked into
-// itself has the same, with its own gohost.h in place of gohost_posix.c.
+// gdhost_extension_init), with gohost.cpp, which is what the program has
+// of a system (gohost.h). An engine that has the program linked into
+// itself has the same.
 //
 // The program calls gd.h's functions by their names, which are this
 // library's, and the engine calls the program through the header's
@@ -21,12 +22,11 @@
 // the engine's stack. (The names are those of the host of a GOARCH=thasm
 // program, misc/thimble/host/gdhost.inc, which a program is written for.)
 
-static void gdhost_exit(long code);
-#define GOHOST_EXIT(code) (gdhost_exit((long)(code)), _exit((int)(code)))
-#define GOHOST_NO_MAIN
-#include "gohost_posix.c"
+#include "gohost.h"
 
 #include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define GD_CALLBACK(result, name, params) static result name params
@@ -201,7 +201,7 @@ uint32_t thimble_yield(void) {
 
 // The program's main has returned as the engine shuts down: the engine goes
 // on with that, and the program's threads end with the process.
-static void gdhost_exit(long code) {
+static void gdhost_exit(uintptr_t code) {
 	if (!gdhost_exiting || code != 0) return;
 	// (Nothing of the program's is called from here on.)
 	memset(thimble_callback_handles, 0, sizeof thimble_callback_handles);
@@ -214,8 +214,9 @@ static void gdhost_main(void) {
 
 static void gdhost_start(void) {
 	size_t size = 16 << 20;
-	char *stack = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-	if (stack == MAP_FAILED) abort();
+	char *stack = calloc(1, size);
+	if (!stack) abort();
+	gohost_exiting = gdhost_exit;
 	// (As gdhost_switch leaves a stack: what it keeps, and where it
 	// returns to, with the stack as a function has it when it is called.)
 	uint64_t *sp = (uint64_t *)(stack + size) - 2 - GDHOST_SAVED - 1;
