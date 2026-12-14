@@ -21,6 +21,28 @@ security for real-time graphics software running on personal devices.
 
 The language + standard library test suites pass on `amd64`, `arm64` & `js/wasm`.
 
+### GOOS=godot
+
+`GOOS=godot` compiles a Go program to run inside the [Godot](https://godotengine.org)
+engine, with no operating system of its own: what it needs of one is seventeen
+functions (`misc/godot/gohost.h`), and files, the network, name lookups, root
+certificates and entropy come from the engine's own classes.
+
+* `GOARCH=amd64` and `GOARCH=arm64` build an object file of the machine's own
+  instructions for a C toolchain to link with the engine: ELF with
+  `-buildmode=clang`, and COFF in Microsoft's calling convention with
+  `-buildmode=msvc` (`amd64` only).
+* `GOARCH=thasm` builds a program for a small interpreter in the engine, for
+  platforms that refuse new machine code, such as iOS.
+* `misc/godot/gohost.cpp` is those seventeen functions from the C and C++
+  standards alone (POSIX threads where the C library has them, `std::thread`
+  where it does not), so there is nothing in it to port to a new platform.
+
+The runtime's tests for this pass on Linux and Windows, and as homebrew builds
+under open-source emulators of the Nintendo Switch, Xbox Series and
+PlayStation 5. Those are builds of the Go program and its host alone, with no
+engine, made with community toolchains: no platform holder's SDK has been used.
+
 ### How? Why?
 
 @Splizard, the project's director, developed an interest (after 10 years of Go)
