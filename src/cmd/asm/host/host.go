@@ -122,6 +122,11 @@ func runMain(args []string, workDir string, stdout, stderr io.Writer) int {
 	ctxt.Flag_dynlink = ctx.Dynlink
 	ctxt.Flag_linkshared = ctx.Linkshared
 	ctxt.Flag_shared = ctx.Shared || ctx.Dynlink
+	if ctx.MSVC {
+		// (-buildmode=msvc: the object is as one for Windows is,
+		// whatever GOOS is.)
+		ctxt.Headtype = objabi.Hwindows
+	}
 	ctxt.Flag_maymorestack = ctx.DebugFlags.MayMoreStack
 	ctxt.Debugpcln = ctx.DebugFlags.PCTab
 	ctxt.IsAsm = true

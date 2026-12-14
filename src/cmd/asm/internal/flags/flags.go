@@ -26,6 +26,7 @@ type Context struct {
 	OutputFile string
 	TrimPath   string
 	Shared     bool
+	MSVC       bool
 	Dynlink    bool
 	Linkshared bool
 	AllErrors  bool
@@ -90,6 +91,7 @@ func Parse(args []string, stderr io.Writer) (*Context, error) {
 	fs.StringVar(&ctx.OutputFile, "o", "", "output file; default foo.o for /a/b/c/foo.s as first argument")
 	fs.StringVar(&ctx.TrimPath, "trimpath", "", "remove prefix from recorded source file paths")
 	fs.BoolVar(&ctx.Shared, "shared", false, "generate code that can be linked into a shared library")
+	fs.BoolVar(&ctx.MSVC, "msvc", false, "generate code for an object of Microsoft's compiler's format (-buildmode=msvc)")
 	fs.BoolVar(&ctx.Dynlink, "dynlink", false, "support references to Go symbols defined in other shared libraries")
 	fs.BoolVar(&ctx.Linkshared, "linkshared", false, "generate code that will be linked against Go shared libraries")
 	fs.BoolVar(&ctx.AllErrors, "e", false, "no limit on number of errors reported")

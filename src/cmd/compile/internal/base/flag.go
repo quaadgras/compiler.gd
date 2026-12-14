@@ -110,6 +110,7 @@ type CmdFlags struct {
 	LinkShared         *bool        "help:\"generate code that will be linked against Go shared libraries\"" // &Ctxt.Flag_linkshared, set below
 	Live               CountFlag    "help:\"debug liveness analysis\""
 	MSan               bool         "help:\"build code compatible with C/C++ memory sanitizer\""
+	MSVC               bool         "help:\"generate code for an object of Microsoft's compiler's format (-buildmode=msvc)\""
 	MemProfile         string       "help:\"write memory profile to `file`\""
 	MemProfileRate     int          "help:\"set runtime.MemProfileRate to `rate`\""
 	MutexProfile       string       "help:\"write mutex profile to `file`\""
@@ -294,6 +295,11 @@ func (gd *Invocation) ParseFlags(args []string) {
 	gd.MergeLocalsHash = gd.NewHashDebug("mergelocals", gd.Debug.MergeLocalsHash, nil)
 	gd.VariableMakeHash = gd.NewHashDebug("variablemake", gd.Debug.VariableMakeHash, nil)
 
+	if gd.Flag.MSVC {
+		// (-buildmode=msvc: the object is as one for Windows is,
+		// whatever GOOS is.)
+		gd.Ctxt.Headtype = objabi.Hwindows
+	}
 	if gd.Flag.MSan && !platform.MSanSupported(buildcfg.GOOS, buildcfg.GOARCH) {
 		log.Fatalf("%s/%s does not support -msan", buildcfg.GOOS, buildcfg.GOARCH)
 	}

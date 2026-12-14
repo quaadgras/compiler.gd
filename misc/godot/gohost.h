@@ -12,6 +12,7 @@
 #ifndef GOHOST_H
 #define GOHOST_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -64,9 +65,29 @@ uintptr_t gohost_cpus(void);
 // A power of two, 4096 or more: what memory is asked in multiples of.
 uintptr_t gohost_pagesize(void);
 
+// Where the thread's own variables of C are (its thread pointer), for a
+// system that does not keep it in the machine's register for it while the
+// thread runs (arm64's TPIDR_EL0, which a program for the Switch finds
+// empty and the system keeps for each thread): the program has the
+// register be it, once for a thread. Zero where the register is it.
+uintptr_t gohost_tp(void);
+
+#ifdef _WIN32
+// The offset, from where a thread's block is (the register GS), of a word
+// that is the thread's for the program to keep (of an object of
+// -buildmode=msvc, which is called once for it).
+uintptr_t gohost_tls(void);
+#endif
+
 // What gohost.cpp calls as the program ends, if it is set, before the
 // process does (it need not return).
 extern void (*gohost_exiting)(uintptr_t code);
+
+// What gohost_random asks first, if it is set: an engine's own source of
+// bytes that cannot be guessed, which fills p and returns true, or
+// returns false for gohost.cpp's (std::random_device, which is not such a
+// source with every C++ library).
+extern bool (*gohost_entropy)(void *p, uintptr_t n);
 
 #ifdef __cplusplus
 }

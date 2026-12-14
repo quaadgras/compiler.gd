@@ -71,6 +71,7 @@ TEXT runtime·threadStart(SB),NOSPLIT,$160
 	SAVE_R19_TO_R28(8)
 	SAVE_F8_TO_F15(88)
 	MOVD	m_g0(R0), g
+	BL	runtime·hosttp(SB)
 	BL	runtime·save_g(SB)
 	// The thread runs on the stack that newosproc made for it, which
 	// keeps where the engine's is.
@@ -81,8 +82,12 @@ TEXT runtime·threadStart(SB),NOSPLIT,$160
 	MOVD	R2, 0(R1)
 	MOVD	R1, RSP
 	BL	runtime·mstart(SB)
+	MOVD	8(RSP), R1
 	MOVD	0(RSP), R2
 	MOVD	R2, RSP
+	// (Off the stack, which is the next thread's from here.)
+	MOVD	$1, R2
+	MOVD	R2, 0(R1)
 	RESTORE_R19_TO_R28(8)
 	RESTORE_F8_TO_F15(88)
 	MOVD	$0, R0
@@ -163,10 +168,25 @@ TEXT go_callback(SB),NOSPLIT|NOFRAME,$0
 	ADD	$(8*24), RSP, R0
 	MOVD	R0, (8*2)(RSP)	// its argument
 	MOVD	$0, (8*3)(RSP)	// ctxt
+	BL	runtime·hosttp(SB)
 	BL	runtime·load_g(SB)
 	BL	runtime·cgocallback(SB)
 	RESTORE_R19_TO_R28(8*4)
 	RESTORE_F8_TO_F15(8*14)
 	LDP	(8*22)(RSP), (R29, R30)
 	ADD	$(8*26), RSP
+	RET
+
+// hosttp has the thread's register for where its own variables are
+// (TPIDR_EL0, which g is found from: tls_arm64.s) be that, on a system
+// whose threads do not have it so (gohost_tp), once for a thread: it is
+// called as C calls a function, at each way into the program that a
+// thread has.
+TEXT runtime·hosttp(SB),NOSPLIT,$16
+	WORD	$0xd53bd040	// MRS TPIDR_EL0, R0
+	CBNZ	R0, done
+	BL	gohost_tp(SB)
+	CBZ	R0, done
+	WORD	$0xd51bd040	// MSR R0, TPIDR_EL0
+done:
 	RET

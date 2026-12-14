@@ -108,7 +108,7 @@ void gd_ring_flush(void *entries, uint32_t tail, uint32_t head) {
 	}
 }
 static gdhost_ring *gdhost_ring_main;
-static __thread bool gdhost_ring_owner;
+static _Thread_local bool gdhost_ring_owner;
 void gd_ring_adopt(void *ring) {
 	gdhost_ring_main = ring;
 	gdhost_ring_owner = true;
@@ -140,7 +140,40 @@ uint64_t gd_method_direct(void) { return 0; }
 // goes on with what to has.
 struct gdhost_stack { void *sp; };
 void gdhost_switch(struct gdhost_stack *from, struct gdhost_stack *to);
-#if defined(__x86_64__)
+#if defined(__x86_64__) && defined(_WIN32)
+// (Microsoft's convention: what a function keeps is more, and the system
+// knows where a thread's stack is, in the thread's block, which is kept
+// with it: the stack's two ends and the one that it is freed from.)
+__asm__(
+	".text\n"
+	".globl gdhost_switch\n"
+	".def gdhost_switch; .scl 2; .type 32; .endef\n"
+	"gdhost_switch:\n"
+	"	pushq %rbp\n	pushq %rbx\n	pushq %rdi\n	pushq %rsi\n	pushq %r12\n	pushq %r13\n	pushq %r14\n	pushq %r15\n"
+	"	subq $184, %rsp\n"
+	"	movups %xmm6, 0(%rsp)\n	movups %xmm7, 16(%rsp)\n	movups %xmm8, 32(%rsp)\n	movups %xmm9, 48(%rsp)\n	movups %xmm10, 64(%rsp)\n"
+	"	movups %xmm11, 80(%rsp)\n	movups %xmm12, 96(%rsp)\n	movups %xmm13, 112(%rsp)\n	movups %xmm14, 128(%rsp)\n	movups %xmm15, 144(%rsp)\n"
+	"	movq %gs:0x08, %rax\n	movq %rax, 160(%rsp)\n"
+	"	movq %gs:0x10, %rax\n	movq %rax, 168(%rsp)\n"
+	"	movq %gs:0x1478, %rax\n	movq %rax, 176(%rsp)\n"
+	"	movq %rsp, (%rcx)\n"
+	"	movq (%rdx), %rsp\n"
+	"	movq 160(%rsp), %rax\n	movq %rax, %gs:0x08\n"
+	"	movq 168(%rsp), %rax\n	movq %rax, %gs:0x10\n"
+	"	movq 176(%rsp), %rax\n	movq %rax, %gs:0x1478\n"
+	"	movups 0(%rsp), %xmm6\n	movups 16(%rsp), %xmm7\n	movups 32(%rsp), %xmm8\n	movups 48(%rsp), %xmm9\n	movups 64(%rsp), %xmm10\n"
+	"	movups 80(%rsp), %xmm11\n	movups 96(%rsp), %xmm12\n	movups 112(%rsp), %xmm13\n	movups 128(%rsp), %xmm14\n	movups 144(%rsp), %xmm15\n"
+	"	addq $184, %rsp\n"
+	"	popq %r15\n	popq %r14\n	popq %r13\n	popq %r12\n	popq %rsi\n	popq %rdi\n	popq %rbx\n	popq %rbp\n"
+	"	ret\n");
+#define GDHOST_SAVED 31
+#define GDHOST_ENTRY 31
+// (Where the ends of the stack are among what is kept, and the words above
+// where the function starts: the 32 bytes that are a called function's,
+// with the stack as a call leaves it.)
+#define GDHOST_STACK_ENDS 20
+#define GDHOST_ABOVE 5
+#elif defined(__x86_64__)
 __asm__(
 	".text\n"
 	".type gdhost_switch,@function\n"
@@ -172,6 +205,9 @@ __asm__(
 #define GDHOST_ENTRY 11
 #else
 #error "gdhost.c: gdhost_switch is not written for this machine"
+#endif
+#ifndef GDHOST_ABOVE
+#define GDHOST_ABOVE 2
 #endif
 
 static struct gdhost_stack gdhost_engine_stack, gdhost_main_stack;
@@ -212,16 +248,58 @@ static void gdhost_main(void) {
 	go_main();
 }
 
+// The bytes that cannot be guessed are the engine's (its OS.get_entropy),
+// which every system that it is ported to has a source of.
+static bool gdhost_entropy(void *p, uintptr_t n) {
+	static gd_string_name os, get_entropy, size_of;
+	if (!os.opaque) {
+		get_entropy = gd_string_intern(GD_LATIN1, "get_entropy", 11);
+		size_of = gd_string_intern(GD_LATIN1, "size", 4);
+		os = gd_string_intern(GD_LATIN1, "OS", 2);
+	}
+	gd_object singleton = gd_object_singleton(os);
+	if (!singleton.opaque) return false;
+	gd_variant self = {0}, size = {0}, bytes = {0}, length = {0};
+	gd_call_error err = {0};
+	int64_t count = (int64_t)n;
+	gd_variant_from(GD_TYPE_OBJECT, &singleton, &self);
+	gd_variant_from(GD_TYPE_INT, &count, &size);
+	gd_variant_call(self.word[0], self.word[1], self.word[2], get_entropy, 1, &size, &bytes, &err);
+	bool ok = false;
+	if (err.code == 0 && gd_variant_type(bytes.word[0], bytes.word[1], bytes.word[2]) == GD_TYPE_PACKED_BYTE_ARRAY) {
+		uintptr_t array[2] = {0};
+		gd_variant_into(GD_TYPE_PACKED_BYTE_ARRAY, bytes.word[0], bytes.word[1], bytes.word[2], array);
+		int64_t has = 0;
+		gd_variant_call(bytes.word[0], bytes.word[1], bytes.word[2], size_of, 0, NULL, &length, &err);
+		gd_variant_into(GD_TYPE_INT, length.word[0], length.word[1], length.word[2], &has);
+		const void *data = has == count ? (const void *)gd_packed_array_data(GD_TYPE_PACKED_BYTE_ARRAY, array[0], array[1], 0) : NULL;
+		if (data && n > 0) {
+			memcpy(p, data, n);
+			ok = true;
+		}
+		gd_builtin_free(GD_TYPE_PACKED_BYTE_ARRAY, array);
+	}
+	gd_variant_free(bytes.word[0], bytes.word[1], bytes.word[2]);
+	gd_variant_free(self.word[0], self.word[1], self.word[2]);
+	return ok;
+}
+
 static void gdhost_start(void) {
 	size_t size = 16 << 20;
 	char *stack = calloc(1, size);
 	if (!stack) abort();
 	gohost_exiting = gdhost_exit;
+	gohost_entropy = gdhost_entropy;
 	// (As gdhost_switch leaves a stack: what it keeps, and where it
 	// returns to, with the stack as a function has it when it is called.)
-	uint64_t *sp = (uint64_t *)(stack + size) - 2 - GDHOST_SAVED - 1;
-	memset(sp, 0, (GDHOST_SAVED + 3) * 8);
+	uint64_t *sp = (uint64_t *)(stack + size) - GDHOST_ABOVE - GDHOST_SAVED - 1;
+	memset(sp, 0, (GDHOST_SAVED + 1 + GDHOST_ABOVE) * 8);
 	sp[GDHOST_ENTRY] = (uint64_t)gdhost_main;
+#ifdef GDHOST_STACK_ENDS
+	sp[GDHOST_STACK_ENDS] = (uint64_t)(stack + size);
+	sp[GDHOST_STACK_ENDS + 1] = (uint64_t)stack;
+	sp[GDHOST_STACK_ENDS + 2] = (uint64_t)stack;
+#endif
 	gdhost_main_stack.sp = sp;
 	gdhost_started = true;
 	gdhost_resume();

@@ -1919,7 +1919,9 @@ func asmbPe(ctxt *Link) {
 	ctxt.pefile.
 		addDWARF(ctxt)
 
-	if ctxt.LinkMode == LinkExternal {
+	if ctxt.LinkMode == LinkExternal && godotObject == "" {
+		// (Not for the object of an engine's build, -buildmode=msvc:
+		// the engine starts the program, with go_main.)
 		ctxt.pefile.
 			ctorsSect = ctxt.pefile.addInitArray(ctxt)
 	}

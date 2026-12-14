@@ -264,9 +264,6 @@ func buildModeInit() {
 		ldBuildmode = "c-shared"
 	case "clang", "msvc":
 		// An object for the linker of an engine's build (GOOS=godot).
-		if cfg.BuildBuildmode == "msvc" {
-			base.Fatalf("-buildmode=msvc is not implemented yet (the object would be clang's)")
-		}
 		pkgsFilter = oneMainPkg
 		ldBuildmode = cfg.BuildBuildmode
 		if cfg.BuildBuildmode == "clang" {
@@ -275,7 +272,12 @@ func buildModeInit() {
 			codegenArg = "-shared"
 			cfg.ExeSuffix = ".o"
 		} else {
+			// (The compiler and the assembler have the object be as
+			// one for Windows is, and the files of the tag are the
+			// ones for it.)
+			codegenArg = "-msvc"
 			cfg.ExeSuffix = ".obj"
+			cfg.BuildContext.ToolTags = append(cfg.BuildContext.ToolTags, "msvc")
 		}
 	case "default":
 		if cfg.Goos == "godot" && cfg.Goarch != "thasm" {

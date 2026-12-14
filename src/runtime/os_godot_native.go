@@ -178,18 +178,61 @@ func readRandom(r []byte) int {
 // which the engine's functions run on too. It is the program's memory, not
 // the stack that the engine starts the thread with (threadStart leaves
 // that one, of a size that the engine's threads have and nothing can ask
-// for), and is kept when the thread ends, which few do.
+// for), and is the stack of a later thread once the thread has ended.
 const threadStack = 1 << 20
+
+// threadStackHeader is at the start of a thread's stack, which is the
+// end of it that the thread does not reach (the stack grows down, from
+// the other end, and the runtime's stack is less than all of it).
+type threadStackHeader struct {
+	free uintptr // set by threadStart once the thread has left the stack
+	next uintptr // of every stack there is, which stays one
+}
+
+// threadStacks is every stack that newosproc has made (a
+// *threadStackHeader, of memory that is not the heap's).
+var threadStacks atomic.Uintptr
 
 // May run with m.p==nil, so write barriers are not allowed.
 //
 //go:nowritebarrier
 func newosproc(mp *m) {
-	stack := sysAllocOS(threadStack+physPageSize, "")
-	if stack == nil {
-		throw("runtime: out of memory for a thread's stack")
+	if godotMSVC {
+		// The thread runs on the stack that it has, which the system
+		// knows the ends of (it is a megabyte unless the engine's
+		// build says otherwise: what the runtime uses of it is less).
+		mp.g0.stack.hi = 256 << 10
+		if hostcall(abi.FuncPCABI0(gohost_thread_addr), abi.FuncPCABI0(threadStart), uintptr(unsafe.Pointer(mp)), 0, 0, 0, 0) != 0 {
+			print("runtime: failed to create new OS thread (have ", mcount(), " already)\n")
+			throw("newosproc")
+		}
+		return
 	}
-	mp.stackTop = uintptr(stack) + threadStack + physPageSize
+	var stack *threadStackHeader
+	for at := threadStacks.Load(); at != 0; {
+		s := (*threadStackHeader)(unsafe.Pointer(at))
+		if atomic.Loaduintptr(&s.free) != 0 && atomic.Casuintptr(&s.free, 1, 0) {
+			stack = s
+			break
+		}
+		at = s.next
+	}
+	if stack == nil {
+		stack = (*threadStackHeader)(sysAllocOS(threadStack+physPageSize, ""))
+		if stack == nil {
+			throw("runtime: out of memory for a thread's stack")
+		}
+		for {
+			head := threadStacks.Load()
+			stack.next = head
+			if threadStacks.CompareAndSwap(head, uintptr(unsafe.Pointer(stack))) {
+				break
+			}
+		}
+	}
+	mp.stackTop = uintptr(unsafe.Pointer(stack)) + threadStack + physPageSize
+	// (For threadStart, which says that the stack is free as it leaves it.)
+	*(*uintptr)(unsafe.Pointer(mp.stackTop - 8)) = uintptr(unsafe.Pointer(stack))
 	// (The size, for mstart, which finds where the stack is.)
 	mp.g0.stack.hi = threadStack
 	if hostcall(abi.FuncPCABI0(gohost_thread_addr), abi.FuncPCABI0(threadStart), uintptr(unsafe.Pointer(mp)), 0, 0, 0, 0) != 0 {
@@ -429,6 +472,29 @@ func godotcall(desc *uint32, fn uintptr, frame unsafe.Pointer) {
 	n := uintptr(*desc)
 	d := (*[64]uint32)(unsafe.Pointer(desc))
 	ints, floats := uintptr(0), uintptr(0)
+	// (Microsoft's convention has a result of more than eight bytes in
+	// memory that the caller has for it, which is the first argument:
+	// the call's own, which a call of the program in this one that
+	// calls the engine has too, so the function is to have made the
+	// result after what it calls.)
+	hidden := false
+	if godotMSVC {
+		rd := (*[64]uint32)(unsafe.Pointer(add(unsafe.Pointer(desc), (n+1)*4)))
+		size := uintptr(0)
+		for i := uintptr(1); i <= uintptr(rd[0]); i++ {
+			if rd[i]&0xff == gdF32 {
+				size += 4
+			} else {
+				size += 8
+			}
+		}
+		if hidden = size > 8; hidden {
+			// (After the word that godotCallC keeps the number that
+			// the function returns in.)
+			c.ints[0] = uintptr(unsafe.Pointer(&c.rf[1]))
+			ints = 1
+		}
+	}
 	for i := uintptr(1); i <= n; i++ {
 		p := add(frame, uintptr(d[i]>>8))
 		var v uintptr
@@ -448,13 +514,32 @@ func godotcall(desc *uint32, fn uintptr, frame unsafe.Pointer) {
 		case gdI32:
 			v = uintptr(*(*int32)(p))
 		case gdF32:
+			if godotMSVC {
+				v = uintptr(*(*uint32)(p))
+				break
+			}
 			c.floats[floats] = uint64(*(*uint32)(p))
 			floats++
 			continue
 		case gdF64:
+			if godotMSVC {
+				v = uintptr(*(*uint64)(p))
+				break
+			}
 			c.floats[floats] = *(*uint64)(p)
 			floats++
 			continue
+		}
+		if godotMSVC {
+			// (An argument is in the register of its kind for where it
+			// is among the first four, or on the stack: the word is
+			// both, and what godotCallC has in each.)
+			if ints >= uintptr(len(c.ints)) {
+				throw("gd:unsafe: more arguments than a call of the engine's has")
+			}
+			if ints < 4 {
+				c.floats[ints] = uint64(v)
+			}
 		}
 		c.ints[ints] = v
 		ints++
@@ -515,6 +600,26 @@ func godotcall(desc *uint32, fn uintptr, frame unsafe.Pointer) {
 	d = (*[64]uint32)(unsafe.Pointer(add(unsafe.Pointer(desc), (n+1)*4)))
 	n = uintptr(d[0])
 	if n == 0 {
+		return
+	}
+	if godotMSVC && n > 1 {
+		// (The words or the numbers of a struct, as they are in memory:
+		// in the register for integers if they are eight bytes, or
+		// where the function was told.)
+		from := unsafe.Pointer(&r[0])
+		if hidden {
+			from = unsafe.Pointer(&rf[1])
+		}
+		for i := uintptr(1); i <= n; i++ {
+			to := add(frame, uintptr(d[i]>>8))
+			if d[i]&0xff == gdF32 {
+				*(*uint32)(to) = *(*uint32)(from)
+				from = add(from, 4)
+			} else {
+				*(*uint64)(to) = *(*uint64)(from)
+				from = add(from, 8)
+			}
+		}
 		return
 	}
 	p := add(frame, uintptr(d[1]>>8))

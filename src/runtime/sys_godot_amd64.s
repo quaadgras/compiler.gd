@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-//go:build godot
+//go:build godot && !msvc
 
 #include "go_asm.h"
 #include "go_tls.h"
@@ -85,7 +85,11 @@ TEXT runtime·threadStart(SB),NOSPLIT|NOFRAME,$0
 	MOVQ	SP, 0(AX)
 	MOVQ	AX, SP
 	CALL	runtime·mstart(SB)
+	MOVQ	8(SP), CX
 	MOVQ	0(SP), SP
+	// (Off the stack, which is the next thread's from here.)
+	MOVQ	$1, AX
+	XCHGQ	AX, 0(CX)
 	POP_REGS_HOST_TO_ABI0()
 	XORL	AX, AX
 	RET

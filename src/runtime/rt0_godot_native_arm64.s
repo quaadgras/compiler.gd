@@ -11,6 +11,7 @@
 // There are no arguments and there is no environment.
 TEXT go_main(SB),NOSPLIT|NOFRAME,$0
 	SUB	$32, RSP
+	BL	runtime·hosttp(SB)
 	MOVD	$0, 0(RSP)	// (the end of the arguments)
 	MOVD	$0, 8(RSP)	// (the end of the environment)
 	MOVD	$0, 16(RSP)

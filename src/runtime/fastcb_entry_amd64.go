@@ -16,8 +16,9 @@ import (
 // engine that a GOOS=godot program is linked with (its callbacks are C's
 // there too: go_callback is the stock entry). Other systems (notably
 // Windows, which needs the preemptExtLock discipline the thunk does not
-// carry) keep the stock cgocallback entry.
-const fastcbEntrySupported = GOOS == "linux" || GOOS == "godot"
+// carry, and an engine that is built with Microsoft's compiler, whose
+// convention the thunk is not of) keep the stock cgocallback entry.
+const fastcbEntrySupported = GOOS == "linux" || GOOS == "godot" && !godotMSVC
 
 // fastcbentry is the direct C-ABI virtual-call entry thunk
 // (fastcb_amd64.s). Never called from Go — the engine calls its PC with C

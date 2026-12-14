@@ -353,6 +353,9 @@ func asmArgs(a *Action, p *load.Package) []any {
 		// include the package's headers.
 		args = append(args, "-I", p.Dir)
 	}
+	if cfg.BuildBuildmode == "msvc" {
+		args = append(args, "-D=GOBUILDMODE_msvc=1")
+	}
 	if p.ImportPath == "runtime" && cfg.Goarch == "386" {
 		for _, arg := range forcedAsmflags {
 			if arg == "-dynlink" {

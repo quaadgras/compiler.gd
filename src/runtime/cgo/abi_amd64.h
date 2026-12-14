@@ -8,7 +8,17 @@
 // these should have zero frame size to suppress the automatic frame
 // pointer, though it's harmless to not do this.
 
+// HOST_WIN64 is defined for the calling convention of Microsoft's
+// compiler: Windows, and an object for the linker of an engine that is
+// built with it (GOOS=godot, -buildmode=msvc).
 #ifdef GOOS_windows
+#define HOST_WIN64
+#endif
+#ifdef GOBUILDMODE_msvc
+#define HOST_WIN64
+#endif
+
+#ifdef HOST_WIN64
 
 // REGS_HOST_TO_ABI0_STACK is the stack bytes used by
 // PUSH_REGS_HOST_TO_ABI0.

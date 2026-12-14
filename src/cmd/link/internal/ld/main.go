@@ -327,6 +327,10 @@ func Main(arch *sys.Arch, theArch Arch, args []string, workDir string, status *i
 	if ctxt.HeadType == objabi.Hunknown {
 		ctxt.HeadType.Set(buildcfg.GOOS)
 	}
+	if godotObject == "msvc" {
+		// (The object is as one for Windows is: COFF.)
+		ctxt.HeadType = objabi.Hwindows
+	}
 	// A GOOS=portable program written as a PE executable is a Windows
 	// executable: its Windows host's imports are its import table.
 	switch ctxt.flagPortableFormat {

@@ -10,6 +10,7 @@ import (
 	"cmd/internal/src"
 	"encoding/base64"
 	"fmt"
+	"internal/buildcfg"
 	"math"
 )
 
@@ -105,7 +106,7 @@ func populateSeh(ctxt *obj.Link, s *obj.LSym) (sehsym *obj.LSym) {
 
 	var exceptionHandler *obj.LSym
 	var flags uint8
-	if s.Name == "runtime.asmcgocall_landingpad" {
+	if s.Name == "runtime.asmcgocall_landingpad" && buildcfg.GOOS == "windows" {
 		// Most cgo calls go through runtime.asmcgocall_landingpad,
 		// we can use it to catch exceptions from C code.
 		// TODO: use a more generic approach to identify which calls need an exception handler.
