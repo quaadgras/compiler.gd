@@ -207,6 +207,11 @@ func preprocessIn(srcs []source, incDirs []string, in *inputs) (toks []token, er
 	}
 	p.files = append(p.files, "<built-in>")
 	p.run()
+	if p.macros[noArenasMacro] != nil && len(p.out) > 0 && !isCxxFile(srcs[len(srcs)-1].name) {
+		// For the parser, after all that the file has.
+		end := p.out[len(p.out)-1]
+		p.out = append(p.out, token{file: end.file, line: end.line, kind: tkPragma, text: noArenasMacro})
+	}
 	out := make([]token, 0, len(p.out))
 	space := false
 	for _, t := range p.out {

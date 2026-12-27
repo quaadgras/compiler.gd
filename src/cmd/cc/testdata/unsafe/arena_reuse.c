@@ -1,3 +1,4 @@
+#define C23_NO_ARENAS
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

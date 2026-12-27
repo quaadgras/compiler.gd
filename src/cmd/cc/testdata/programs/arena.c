@@ -1,6 +1,7 @@
-// Allocators of the program's own: those that go on without their arena
-// (cmd/cc's arena.go gives them none), and those that would not, which are
-// left as they are.
+// Allocators of the program's own, in a file that asks to do without its
+// arenas: those that go on without (cmd/cc's arena.go gives them none), and
+// those that would not, which are left as they are.
+#define C23_NO_ARENAS
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

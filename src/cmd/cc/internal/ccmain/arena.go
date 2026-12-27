@@ -5,7 +5,6 @@
 package ccmain
 
 import (
-	"os"
 	"reflect"
 )
 
@@ -33,20 +32,26 @@ import (
 //	else p = malloc(size);
 //
 // So the arena gets no slots: n is 0. And a block is not allocated: a->mem
-// is null. An arena with none left is one that
-// the program knows what to do with, or it is not changed: each place that
-// takes from the list looks whether it is empty, and calls something that
-// allocates if so. Nothing about safety depends on that being so: a
-// program that was misread runs out of slots, and is checked as any other.
+// is null. An arena is changed only if each place that takes from the list
+// looks whether it is empty, and calls something that allocates if so.
 //
-// CCDEBUG=arenas leaves the arenas in.
+// That does not say that the program does the same without it. It may walk
+// over the objects that are in its block, use n for something else after the
+// loop, or take a list that is empty after it was filled for a failure: C
+// that is correct, and that gives another answer. Nothing here finds that
+// out, so it is only done for a file that asks for it, by the macro
+// C23_NO_ARENAS (#define in the file, or in one that includes the
+// program's): whoever sets it says that the program does not mind. Nothing
+// about safety depends on that being so: a program that does mind is checked
+// as any other.
 
-// keepArenas reports whether arenas are left as they are.
-func keepArenas() bool { return os.Getenv("CCDEBUG") == "arenas" }
+// noArenasMacro is the macro that a file asks for it by. What it is at the
+// file's end counts.
+const noArenasMacro = "C23_NO_ARENAS"
 
 // dropArenas takes the slots of the unit's arenas away.
 func (u *unit) dropArenas() {
-	if keepArenas() || target.ilp32() {
+	if target.ilp32() {
 		return
 	}
 	a := &arenas{fns: map[*symbol]*funcDecl{}}

@@ -422,7 +422,7 @@ func translateUnitFiles(files []unitFile, o options, dir, root string) (translat
 	var count atomic.Int64
 	one := func(i int) {
 		f, tag := files[i].path, files[i].tag
-		opts := fmt.Sprintf("%v|%s|%s|%v|%v|%v|%q|%s|%s|%x", keepArenas(), o.pkg, o.prefix, o.debug, o.noViews, o.main && !o.link, files[i].incDirs, root, key, sha256.Sum256([]byte(files[i].pre+predefinedMacros())))
+		opts := fmt.Sprintf("%s|%s|%v|%v|%v|%q|%s|%s|%x", o.pkg, o.prefix, o.debug, o.noViews, o.main && !o.link, files[i].incDirs, root, key, sha256.Sum256([]byte(files[i].pre+predefinedMacros())))
 		goFile, infoFile := filepath.Join(dir, tag+".go"), filepath.Join(dir, tag+".ccu")
 		if old := readUnitInfo(infoFile); old != nil && old.Options == opts && old.File == files[i].name {
 			fresh := true

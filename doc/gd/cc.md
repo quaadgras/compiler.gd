@@ -1331,9 +1331,11 @@ given out again for the same type nothing is seen at all: a pointer to the
 object that was given back is one to the new one, which the checks of
 malloc's memory would have found.
 
-### Arenas are left out
+### Arenas can be left out
 
-So where a program goes on without its arena, `cmd/cc` gives it none
+So a C file may ask to do without its arenas, with the macro
+`C23_NO_ARENAS`: `#define` it in the file, or in one that includes the
+program's and is translated in its place. `cmd/cc` then gives it none
 (`arena.go`), and each object is malloc's. Two shapes are known:
 
 - **A list of slots**: a loop cuts a block by bytes and puts each piece in
@@ -1346,15 +1348,22 @@ looks whether there is one or it is empty, and something is called that
 allocates if not, which does not fill the arena itself. A pool with
 nothing behind it, one that is filled again and a list that is no
 allocator are left as they are (`testdata/programs/arena.c`). It is the C
-file that is looked at, not the others of the program. A program that was
-misread runs out of slots; it is checked as any other. Not in C++.
+file that is looked at, not the others of the program. Not in C++.
+
+It is not done unless it is asked for, because a correct program may say
+something else without its arena, and nothing says so: one that walks over
+the objects in its block, uses the number of slots after it made them, or
+takes a list that is empty then for a failure
+(`testdata/programs/arena_kept.c`). What SQLite prints in the tests that
+were run is the same.
+Every check is made either way.
 
 SQLite has three, its lookaside, its page cache and its sorter: a test of
 2000 rows made 9038 repairs with them and makes 48, and one of 200000,
 which did not end in 400 s, takes 7.6. What SQLite says of its lookaside
 (`sqlite3_db_status`) is that it has no slots.
 
-`CCDEBUG=arenas` leaves them in.
+Without the macro it has them, and is as slow.
 
 ## SIMD
 

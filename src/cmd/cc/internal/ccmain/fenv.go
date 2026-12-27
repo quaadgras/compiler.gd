@@ -65,9 +65,12 @@ func (s fenvPragmas) active() bool { return s.runtime() || s.noContract }
 // mode is the direction argument of internal/c23's helpers.
 func (s fenvPragmas) mode() string { return fmt.Sprint(s.round) }
 
-// stdcPragma applies #pragma STDC t.text t.str.
+// stdcPragma applies #pragma STDC t.text t.str, or what the preprocessor
+// says of the file with a token like it.
 func (p *parser) stdcPragma(t token) {
 	switch t.text {
+	case noArenasMacro:
+		p.noArenas = true
 	case "FENV_ACCESS":
 		p.fe.access = t.str == "ON"
 	case "FP_CONTRACT":

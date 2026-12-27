@@ -98,6 +98,7 @@ type parser struct {
 	ctorDepth     int // constructAt calls in progress
 
 	noViews   map[string]bool // the unions that are no views (view.go)
+	noArenas  bool            // the file asks to do without its arenas (arena.go)
 	direct    bool            // the next call of a virtual function is not virtual: its name is qualified
 	qualified map[expr]bool   // the functions named with a qualified name
 	condDepth int             // in an operand that is not always evaluated
@@ -180,7 +181,7 @@ func parseViews(file string, toks []token, noViews map[string]bool) (u *unit, er
 	if p.cxx {
 		p.drain(true)
 	}
-	if !p.cxx {
+	if !p.cxx && p.noArenas {
 		p.u.dropArenas()
 	}
 	// A tentative definition with no initializer is a definition.
