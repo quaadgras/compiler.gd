@@ -170,8 +170,14 @@ Instructions for each element of loops over 1000 (perf stat, amd64):
 | `h[b[i]]++` | 5 | 6 | 101 | 60 |
 
 The last two keep a check for each element: of a byte that is stored, and
-of an index that is loaded. A loop of four elements costs what it did, and
-nothing is gained in code without a loop.
+of an index that is loaded. Nothing is gained in code without a loop.
+
+What got slower is a loop of less than 8 iterations, by 10 to 40
+instructions for each time that it is begun (6% for a loop over structs
+with pointers), and a loop that ends early after a few: a search is asked
+about before it is known that its first element is the one. That is 40
+instructions if it only loads, and 400 if it stores too, once; it is made
+up for by the third element and by the fifth.
 
 SQLite has 1001 loops with checks: 507 are copied, 434 have no check that
 can be left out and 54 are too large. It is 4.5% larger for it and takes
