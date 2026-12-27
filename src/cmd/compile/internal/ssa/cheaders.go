@@ -755,26 +755,8 @@ func cSlowVariable(f *Func, v, r *Value) {
 // is one when its arguments' roots differ, and the others are found
 // again with that known, until none differ.
 func cRoots(f *Func) func(*Value) *Value {
-	same := cSameLoads(f)
-	// The blocks after Firm, whose pointer is the one that it is given,
-	// or that converted again: the way without the call.
-	firm := map[*Block]int{}
-	for _, b := range f.Blocks {
-		if b.Kind != BlockIf || b.Controls[0].Op != OpC23Slow || b.Controls[0].AuxInt&0xff != CSlowFirm {
-			continue
-		}
-		slow, fast := b.Succs[0].b, b.Succs[1]
-		if len(slow.Succs) != 1 || len(slow.Preds) != 1 {
-			continue
-		}
-		join := slow.Succs[0].b
-		if fast.b != join && len(fast.b.Succs) == 1 && len(fast.b.Preds) == 1 {
-			fast = fast.b.Succs[0]
-		}
-		if fast.b == join && len(join.Preds) == 2 {
-			firm[join] = fast.i
-		}
-	}
+	firm := cFirmJoins(f)
+	same := cSameLoads(f, firm)
 	base := func(v *Value) *Value {
 		for {
 			if v.Op == OpLoad {
@@ -932,6 +914,30 @@ func cRoots(f *Func) func(*Value) *Value {
 	return root
 }
 
+// cFirmJoins returns the blocks after internal/c23's Firm, whose pointer is
+// the one that it is given, or that converted again, with the argument of
+// their phis that is the way without the call.
+func cFirmJoins(f *Func) map[*Block]int {
+	firm := map[*Block]int{}
+	for _, b := range f.Blocks {
+		if b.Kind != BlockIf || b.Controls[0].Op != OpC23Slow || b.Controls[0].AuxInt&0xff != CSlowFirm {
+			continue
+		}
+		slow, fast := b.Succs[0].b, b.Succs[1]
+		if len(slow.Succs) != 1 || len(slow.Preds) != 1 {
+			continue
+		}
+		join := slow.Succs[0].b
+		if fast.b != join && len(fast.b.Succs) == 1 && len(fast.b.Preds) == 1 {
+			fast = fast.b.Succs[0]
+		}
+		if fast.b == join && len(join.Preds) == 2 {
+			firm[join] = fast.i
+		}
+	}
+	return firm
+}
+
 // cSameLoads returns, for the loads of pointers of f that load what a
 // load before them loaded, that load: the same address in the same
 // memory, with nothing between the two but the checks of C's pointers.
@@ -948,10 +954,11 @@ func cRoots(f *Func) func(*Value) *Value {
 // The memory of a load is taken back through what a check leaves in it:
 // the calls of the checks, the stores to the compiler's own temporaries
 // that are made for a call (the pointers that arithmetic was on), and
-// the phis that join a check's two ways. Two loads are the same if their
+// the phis that join a check's two ways. Firm is such a check: its call is
+// a conversion (checkptrConvC), and nothing else is on that way. Two loads are the same if their
 // addresses are the same offset from one value, and their memories go
 // back to the same one; the first must be where the second can use it.
-func cSameLoads(f *Func) map[*Value]*Value {
+func cSameLoads(f *Func, firm map[*Block]int) map[*Value]*Value {
 	if !f.Config.gd.CObjects {
 		return nil
 	}
@@ -999,6 +1006,10 @@ func cSameLoads(f *Func) map[*Value]*Value {
 		c := m
 		switch m.Op {
 		case OpPhi:
+			if i, ok := firm[m.Block]; ok {
+				c = back(m.Args[i], depth+1)
+				break
+			}
 			var first *Value
 			for _, a := range m.Args {
 				x := back(a, depth+1)
@@ -1055,7 +1066,14 @@ func cSameLoads(f *Func) map[*Value]*Value {
 				continue
 			}
 			p, off := v.Args[0], int64(0)
-			for p.Op == OpOffPtr || p.Op == OpCopy || p.Op == OpNilCheck {
+			for {
+				if i, ok := firm[p.Block]; ok && p.Op == OpPhi {
+					p = p.Args[i]
+					continue
+				}
+				if p.Op != OpOffPtr && p.Op != OpCopy && p.Op != OpNilCheck {
+					break
+				}
 				if p.Op == OpOffPtr {
 					off += p.AuxInt
 				}

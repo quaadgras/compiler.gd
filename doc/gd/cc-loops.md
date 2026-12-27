@@ -129,6 +129,13 @@ iteration, or a phi of the header that begins without the bit. What is
 loaded before the loop through such a pointer is loaded after that look.
 Tests: `testdata/unsafe/loop_firm*.c`.
 
+Firm gives the pointer that it is given, or that converted again, so what is
+loaded through two of them is loaded through one pointer: `cSameLoads` takes
+an address and a memory back through Firm as through any other check, whose
+call it is. Without that each use of `v->r` was a pointer of its own that was
+looked up (`c23Header`): an interpreter that calls its instructions through
+pointers took 3.5 s, where it took 2.4 before Firm. It takes 2.7.
+
 ## What may go wrong, and why it does not
 
 - **`free` or `realloc` in the loop, or in another thread.** `free` ends
