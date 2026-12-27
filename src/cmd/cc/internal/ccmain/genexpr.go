@@ -643,13 +643,11 @@ func (g *gen) binary(e *binary) string {
 		if p, ok := g.telem(e); ok {
 			return p
 		}
-		p := g.rv(e.x)
 		if e.y.ty().isPtr() {
-			q := g.rv(e.y)
-
-			return g.tptrSub(p, q, xt, e.t)
-
+			p := g.rvAddr(e.x)
+			return g.tptrSub(p, g.rvAddr(e.y), xt, e.t)
 		}
+		p := g.rv(e.x)
 		return g.ptrAdd(p, xt, e.y, e.op == "-")
 	}
 	x, y := g.rv(e.x), g.rv(e.y)
@@ -834,10 +832,37 @@ func convertCode(x string, from, to *ctype) string {
 	panic(fmt.Sprintf("conversion of %s to %s", from, to))
 }
 
+// inUnion reports whether l is in a member of a union that is in a value
+// of its own (types.go's unionPtr), which is another when another member
+// of the union is used.
+func inUnion(l lval) bool {
+	return strings.Contains(l.x, "c23.UnionBox[") || strings.Contains(l.addr, "c23.UnionBox[")
+}
+
+// unionSet is x, the Go of an lvalue that is stored whole next, with
+// what the union held left alone if it is a member of one (internal/c23's
+// UnionSet).
+func unionSet(x string) string {
+	const box = "(*c23.UnionBox["
+	if strings.HasPrefix(x, box) && strings.HasSuffix(x, ")") && balanced(x[1:len(x)-1]) {
+		return "(*c23.UnionSet[" + x[len(box):]
+	}
+	return x
+}
+
 func (g *gen) assign(e *assign, value bool) string {
 	t := e.x.ty()
 	if t.kind == kStruct {
 		l := g.lv(e.x)
+		if inUnion(l) {
+			// (Below.)
+			src := g.tmp("*" + g.mirror(t))
+			g.p("%s = %s", src, g.rv(e.y))
+			l.x = unionSet(l.x)
+			g.bind(&l)
+			g.tstore(l, src, nil)
+			return l.addr
+		}
 		g.bind(&l)
 		src := g.rv(e.y)
 
@@ -865,9 +890,32 @@ func (g *gen) assign(e *assign, value bool) string {
 		return new
 	}
 	var v string
+	y := e.y
+	if (inUnion(l) || l.goVar == "" && !simpleLvalue(l.x)) && (e.op != "=" || !isConstExpr(y)) {
+		// The value is made before the member is asked for: what makes
+		// it may use another member of the same union, or call what
+		// does, and the union has another value then, which this
+		// member's is not in (u.list = append(0, u.expr)).
+		// And making it may claim the memory that the object is in for
+		// something else, by the address of something that is empty,
+		// and the object's address is one that nothing is stored
+		// through then (soft.go).
+		if yv := g.rv(y); inUnion(l) && strings.Contains(yv, "(") || claims(yv) {
+			t := g.tmp(g.gt(y.ty()))
+			g.p("%s = %s", t, yv)
+			y = &goVal{node{y.ty(), e.p}, t}
+		} else {
+			y = &goVal{node{y.ty(), e.p}, yv}
+		}
+	}
 	if e.op == "=" {
-		v = g.rv(e.y)
+		if g.softPtr(e.x) {
+			v = g.soften(e.x, g.rvAddr(y))
+		} else {
+			v = g.rv(y)
+		}
 		if l.goVar == "" {
+			l.x = unionSet(l.x)
 			g.bind(&l)
 		}
 	} else {
@@ -875,14 +923,14 @@ func (g *gen) assign(e *assign, value bool) string {
 		cur := g.load(l)
 		op := e.op[:len(e.op)-1]
 		if t.isPtr() {
-			v = g.ptrAdd(cur, t, e.y, op == "-")
+			v = g.soften(e.x, g.ptrAdd(cur, t, y, op == "-"))
 		} else {
 			s, fe := g.fenvOf(e)
 			x := convertCode(cur, t.unqual(), e.ct)
 			if fe {
 				x = convertUnder(cur, t.unqual(), e.ct, s)
 			}
-			y := g.rv(e.y)
+			y := g.rv(y)
 			if (op == "/" || op == "%") && isConstExpr(e.y) && !nonzeroConst(e.y) {
 				// (A division by zero, which Go would reject.)
 				y = "c23.Val(" + y + ")"
@@ -930,6 +978,12 @@ func (g *gen) assign(e *assign, value bool) string {
 // moveCode copies a struct (or array) of type t from src to dst.
 func moveCode(dst, src string, t *ctype) string {
 	return fmt.Sprintf("c23.Move(%s, %s, %d)", dst, src, t.sizeof())
+}
+
+// claims reports whether evaluating the Go expression v may claim memory: it
+// has a conversion or a call of the program's in it.
+func claims(v string) bool {
+	return strings.Contains(v, "unsafe.") || strings.Contains(v, "c0_") || strings.Contains(v, "c_") || strings.Contains(v, "Firm(") || strings.Contains(v, "c23.Union")
 }
 
 func (g *gen) incDec(e *incDec, value bool) string {
@@ -981,7 +1035,7 @@ func (g *gen) incDec(e *incDec, value bool) string {
 	var nv string
 	switch {
 	case t.isPtr():
-		nv = g.ptrAdd(old, t, &intConst{node{tLong, e.p}, 1}, e.op == "--")
+		nv = g.soften(e.x, g.ptrAdd(old, t, &intConst{node{tLong, e.p}, 1}, e.op == "--"))
 	case t.isCap():
 		nv = capArith(e.op[:1], old, "c23.IntToCap(1)", t)
 	case t.kind == kBool:

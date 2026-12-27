@@ -98,6 +98,19 @@ func cRepairIn(v, lo, hi uintptr) bool {
 	return lo <= v && v <= hi
 }
 
+// cRepairNext returns the address of the first word from a to top that has
+// what may be a pointer into the object from lo to hi, whatever it is said
+// to be, or top.
+func cRepairNext(a, top, lo, hi uintptr) uintptr {
+	n := hi - lo
+	for ; a < top; a += goarch.PtrSize {
+		if *(*uintptr)(unsafe.Pointer(a))&^cPtrBits-lo <= n {
+			return a
+		}
+	}
+	return top
+}
+
 // cRepairWord looks at the word at a, which holds a pointer to elem:
 // if that is one into the object and elem is no longer what the memory
 // is there, the word holds a pointer that nothing is loaded through from
@@ -106,6 +119,11 @@ func cRepairIn(v, lo, hi uintptr) bool {
 func cRepairWord(a, lo, hi uintptr, elem *_type, c bool) {
 	v := *(*uintptr)(unsafe.Pointer(a))
 	if !cRepairIn(v, lo, hi) || elem.Size_ == 0 {
+		return
+	}
+	if elem == cUnionRefType && cUnionRefAt(v&^cPtrBits) {
+		// The address of a union's pointer to its value, which
+		// internal/c23 has.
 		return
 	}
 	nv := cConvProbeElem(v, elem, c)
@@ -193,25 +211,23 @@ func cRepairWorld(cur *g, pc, sp, lo, hi uintptr) {
 				// No word of it is a pointer of a type.
 				continue
 			}
-			for i := uintptr(0); i < uintptr(s.nelems); i++ {
-				if s.isFree(i) {
+			for a, top := s.base(), s.limit&^(word-1); a < top; a += word {
+				a = cRepairNext(a, top, lo, hi)
+				if a >= top {
+					break
+				}
+				i, w := s.objIndex(a), (a-s.base())/word
+				if i >= uintptr(s.nelems) || s.isFree(i) || a >= s.base()+i*s.elemsize+alignUp(s.cSizeOf(i), word) || cClass(b, w) != cTyped {
 					continue
 				}
-				a := s.base() + i*s.elemsize
-				w, end := (a-s.base())/word, (a-s.base()+alignUp(s.cSizeOf(i), word))/word
-				for ; w < end; w++ {
-					if cClass(b, w) != cTyped {
+				if id := atomic.Load(ids.word(w)); id != 0 && id < cGoID {
+					t := cTypeOf(id)
+					if t.Kind() != abi.Pointer {
 						continue
 					}
-					if id := atomic.Load(ids.word(w)); id != 0 && id < cGoID {
-						t := cTypeOf(id)
-						if t.Kind() != abi.Pointer {
-							continue
-						}
-						// (A word is only claimed for a
-						// pointer to a byte by Go.)
-						cRepairWord(s.base()+w*word, lo, hi, (*ptrtype)(unsafe.Pointer(t)).Elem, !compatBytePtr(t))
-					}
+					// (A word is only claimed for a
+					// pointer to a byte by Go.)
+					cRepairWord(a, lo, hi, (*ptrtype)(unsafe.Pointer(t)).Elem, !compatBytePtr(t))
 				}
 			}
 			continue
@@ -219,12 +235,23 @@ func cRepairWorld(cur *g, pc, sp, lo, hi uintptr) {
 		if s.spanclass.noscan() {
 			continue
 		}
-		for i := uintptr(0); i < uintptr(s.nelems); i++ {
-			if s.isFree(i) {
-				continue
+		for next, top := s.base(), s.limit&^(word-1); next < top; {
+			next = cRepairNext(next, top, lo, hi)
+			if next >= top {
+				break
+			}
+			i := s.objIndex(next)
+			if i >= uintptr(s.nelems) {
+				break
 			}
 			base := s.base() + i*s.elemsize
 			limit := base + s.elemsize
+			next = limit
+			if s.isFree(i) || base == uintptr(unsafe.Pointer(cCopied.t.Load())) {
+				// (What is kept there is asked about when it
+				// is used.)
+				continue
+			}
 			typ, tbase := checkptrObjectType(s, base)
 			c := cObjectIsC(typ)
 			tp := s.typePointersOfUnchecked(base)

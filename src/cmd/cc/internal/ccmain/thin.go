@@ -165,6 +165,10 @@ func (g *gen) toOld(v string, t *ctype) string {
 func (g *gen) orv(e expr) string { return g.toOld(g.rv(e), e.ty()) }
 
 func (g *gen) tlv1(e expr, forAddr bool) lval {
+	// (What is evaluated on the way is no part of the lvalue.)
+	firmTo := g.firmTo
+	g.firmTo = 0
+	defer func() { g.firmTo = firmTo }()
 	switch e := e.(type) {
 	case *varRef:
 		s := e.sym
@@ -191,6 +195,9 @@ func (g *gen) tlv1(e expr, forAddr bool) lval {
 			return lval{x: x, t: e.t}
 		}
 		p := g.rv(e.x)
+		g.firmTo = firmTo
+		p = g.firm(e.x, p)
+		g.firmTo = 0
 		if want := "*" + g.mirror(e.t); g.gt(e.x.ty()) != want {
 			// A pointer whose Go type does not say what it points to.
 			p = fmt.Sprintf("(%s)(%s)", want, g.unsafePtr(p, e.x.ty()))
@@ -213,7 +220,14 @@ func (g *gen) tlv1(e expr, forAddr bool) lval {
 		}
 		var base string
 		if isLvalue(e.x) {
-			base = g.tlv(e.x, forAddr).x
+			n := e.t.sizeof()
+			switch {
+			case e.f.bits >= 0:
+				n = 8
+			case firmTo > 0:
+				n = firmTo
+			}
+			base = g.tlvIn(e.x, e.f.off+n, forAddr).x
 		} else {
 			base = tderef(g.rv(e.x))
 		}
@@ -463,7 +477,7 @@ func storageArray(s *symbol) bool {
 			t = &c
 		}
 	}
-	if s.kind != symVar || t.kind != kArray || t.isVLA() || t.align < target.ptrSize {
+	if s.kind != symVar || t.kind != kArray || t.isVLA() || t.align < target.ptrSize && !saveArray(s) {
 		return false
 	}
 	for t.kind == kArray {
@@ -472,9 +486,18 @@ func storageArray(s *symbol) bool {
 	return t.isInteger() && t.sizeof() == 1
 }
 
+// saveArray reports whether the local array s is one that memcpy copies to
+// and from, as a function has it that saves an object's bytes and puts
+// them back: SQLite's parser, which keeps half of a struct so while it
+// runs another. What it saves may have pointers, which are pointers again
+// where they are put back, so it is memory as storageArray's is.
+func saveArray(s *symbol) bool {
+	return s.copied == 3 && !s.global && !s.isParam && s.init == nil && s.t.isComplete() && s.t.sizeof() >= 2*target.ptrSize && target.ptrSize == 8
+}
+
 // allocAligned is the allocation of the over-aligned object s.
 func allocAligned(s *symbol) string {
-	return fmt.Sprintf("c23.MallocAligned(%d, %d)", s.t.alignof(), max(s.t.sizeof(), 1))
+	return fmt.Sprintf("c23.MallocAligned(%d, %d)", max(s.t.alignof(), target.ptrSize), max(s.t.sizeof(), 1))
 }
 
 // unsafePtr is the pointer p, of C type t, as an unsafe.Pointer.
@@ -646,6 +669,9 @@ func (g *gen) trv(e expr) (string, bool) {
 			return g.rv(in.scalar), true
 		}
 		g.refLoad = true
+		if g.softPtr(e) {
+			return "c23.Firm(" + g.load(g.tlv(e, false)) + ")", true
+		}
 		return g.load(g.tlv(e, false)), true
 	case *deref, *member, *compoundLit:
 		g.refLoad = true
@@ -1018,7 +1044,7 @@ func (g *gen) tptrSub(p, q string, pt, t *ctype) string {
 
 // tcompare compares the pointers of e.
 func (g *gen) tcompare(e *binary) string {
-	x, y := g.rv(e.x), g.rv(e.y)
+	x, y := g.rvAddr(e.x), g.rvAddr(e.y)
 	xt, yt := e.x.ty(), e.y.ty()
 	if !xt.isPtr() && xt.kind != kNullptr {
 		x, xt = g.tconv(x, xt, yt), yt // an integer: a null pointer constant
@@ -1225,6 +1251,9 @@ func (g *gen) tlocalInit(s *symbol) {
 	switch {
 	case s.init != nil && s.init.scalar != nil:
 		v := g.rv(s.init.scalar)
+		if v0 := (&varRef{node{s.t, s.p}, s}); g.softPtr(v0) {
+			v = g.soften(v0, v)
+		}
 		// Go's declaration is not in scope in its own value, as C's is
 		// (void *p = &p).
 		if here && !s.t.isAggregate() && !memValue(s.t) && !names(v, n) {
@@ -1468,13 +1497,6 @@ func (g *gen) tat(x string, t *ctype, off int64, ft *ctype) string {
 		case t.kind == kStruct && t.rec.complete:
 			g.mirror(t)
 			if t.rec.uptr {
-				// What an initializer gives a union with
-				// pointers: its member that is being
-				// initialized, if that has one.
-				if f := g.initUnion[origOff-off]; f != nil && hasPointers(f.t) {
-					x, t = g.unionHeld(x, f.t), f.t
-					continue
-				}
 				if off == 0 && hasPointers(ft) {
 					return g.unionHeld(x, ft)
 				}
@@ -1504,8 +1526,6 @@ func (g *gen) tat(x string, t *ctype, off int64, ft *ctype) string {
 // tinitObject stores an initializer into the object x of type t, which
 // is zero.
 func (g *gen) tinitObject(x string, t *ctype, in *initializer) {
-	defer func(m map[int64]*field) { g.initUnion = m }(g.initUnion)
-	g.initUnion = in.unions
 	if in.scalar != nil {
 		g.tstore(lval{x: x, t: t}, g.rv(in.scalar), in.scalar)
 		return
@@ -1514,13 +1534,15 @@ func (g *gen) tinitObject(x string, t *ctype, in *initializer) {
 		return
 	}
 	for _, it := range in.items {
+		x, t, base := g.initIn(x, t, it.in)
+		off := it.off - base
 		switch {
 		case it.f != nil && it.f.bits >= 0:
-			g.bitStore(addOff("(*c23.Void)(unsafe.Pointer("+taddr(x)+"))", it.off), it.f, g.rv(it.x), it.x)
+			g.bitStore(addOff("(*c23.Void)(unsafe.Pointer("+taddr(x)+"))", off), it.f, g.rv(it.x), it.x)
 		case it.zero:
-			g.p("%s = %s{}", g.tat(x, t, it.off, it.t), g.mirror(it.t))
+			g.p("%s = %s{}", g.tat(x, t, off, it.t), g.mirror(it.t))
 		default:
-			dst := g.tat(x, t, it.off, it.t)
+			dst := g.tat(x, t, off, it.t)
 			if s, ok := it.x.(*strLit); ok && it.t.kind == kArray {
 				n := min(it.t.sizeof(), s.t.sizeof())
 				src := taddr(g.tlv(s, true).x)
@@ -1530,9 +1552,21 @@ func (g *gen) tinitObject(x string, t *ctype, in *initializer) {
 				g.p("c23.Memcpy1((*c23.Void)(unsafe.Pointer(%s)), (*c23.Void)(unsafe.Pointer(%s)), %d)", taddr(dst), src, n)
 				continue
 			}
-			g.tstore(lval{x: dst, t: it.t}, g.rv(it.x), it.x)
+			g.tstore(lval{x: unionSet(dst), t: it.t}, g.rv(it.x), it.x)
 		}
 	}
+}
+
+// initIn is what an item of an initializer of x, a t, is in, if it is in
+// the union in: the value of the union's member, its type, and where that
+// begins, in the initializer's offsets.
+func (g *gen) initIn(x string, t *ctype, in *initUnion) (string, *ctype, int64) {
+	if in == nil {
+		return x, t, 0
+	}
+	x, t, base := g.initIn(x, t, in.in)
+	u := &ctype{kind: kStruct, rec: in.rec}
+	return g.unionHeld(g.tat(x, t, in.off-base, u), in.f.t), in.f.t, in.off
 }
 
 var fdName = regexp.MustCompile(`^fd_[A-Za-z0-9_]+$`)
@@ -1857,7 +1891,7 @@ func (g *gen) initLit(t *ctype, in *initializer) (string, bool) {
 		switch {
 		case it.zero:
 			continue
-		case it.f != nil && it.f.bits >= 0:
+		case it.f != nil && it.f.bits >= 0 || it.in != nil:
 			return "", false
 		}
 		leaf, ok := g.initLeaf(it.t, it.x)

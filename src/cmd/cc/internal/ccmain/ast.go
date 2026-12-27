@@ -169,17 +169,26 @@ type (
 type initItem struct {
 	off  int64
 	t    *ctype
-	f    *field // a bit-field, if it stores one
-	x    expr   // a scalar, struct value, or string literal for an array
-	zero bool   // zero t's bytes at off first (a union member's padding)
+	f    *field     // a bit-field, if it stores one
+	x    expr       // a scalar, struct value, or string literal for an array
+	zero bool       // zero t's bytes at off first (a union member's padding)
+	in   *initUnion // the union that it is in a member of, or nil
+}
+
+// An initUnion is a union that keeps its pointers in a value of its own
+// (types.go's unionPtr), and the member with pointers that an initializer
+// initializes: that member is in the value, and may be more than the
+// union's own bytes, so an item's offset alone does not say what it is of.
+type initUnion struct {
+	off int64 // in the object
+	rec *record
+	f   *field
+	in  *initUnion // the union that this one is in a member of, or nil
 }
 
 type initializer struct {
 	items  []initItem
 	scalar expr // for a scalar not in memory
-	// The member that each union of the object is initialized as, by
-	// the union's offset: the last, if the initializer names several.
-	unions map[int64]*field
 }
 
 type storage uint8
@@ -234,6 +243,8 @@ type symbol struct {
 	cleanup   *symbol // __attribute__((cleanup(f))): f(&it) when its block is left
 	nested    bool    // GNU's nested function
 	vlaSize   string  // the Go temp with a VLA's size in bytes
+	copied    uint8   // a local array of bytes: 1 if memcpy copies to it, 2 if from it (saveArray)
+	stepped   bool    // a pointer that is given a sum of a pointer and an integer (soft.go)
 	allocSize int64   // more than its type\'s size: a flexible array member\'s initializer
 
 	// C++ (cxx.go). A symbol with C++ linkage has its mangled name as

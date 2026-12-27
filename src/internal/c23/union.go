@@ -38,7 +38,10 @@ type unionHeader struct {
 //
 //go:nocheckptr
 func unionValue(slot *UnionRef) *unionHeader {
-	if uintptr(*slot)&(endTag|poisonTag) != 0 {
+	u := uintptr(*slot)
+	if u&(endTag|poisonTag) != 0 || u < 4096 || unsafe.Sizeof(u) == 8 && uint64(u)>>48 != 0 {
+		// (The last two are no address: what was in the memory when it
+		// was used for something else.)
 		return nil
 	}
 	return (*unionHeader)(*slot)
@@ -59,6 +62,24 @@ func UnionBox[M any](slot *UnionRef) *M {
 	}
 	return (*M)(unionBox(slot, t))
 }
+
+// UnionSet is UnionBox for a member that is stored whole next: what the
+// union held is not looked at, so a pointer that it had is not converted
+// to what it never was to C. (The conversion claims the memory that it
+// is to: a parser that stores a null in what held a list, which another
+// of its values has now, would take the list from that one.)
+//
+//go:nocheckptr
+func UnionSet[M any](slot *UnionRef) *M {
+	t := abi.TypeFor[M]()
+	if h := unionValue(slot); h != nil && h.typ == t && h.back == unsafe.Pointer(slot) {
+		return (*M)(unsafe.Add(unsafe.Pointer(h), unsafe.Sizeof(unionHeader{})))
+	}
+	return (*M)(unionSet(slot, t))
+}
+
+//go:linkname unionSet runtime.c23UnionSet
+func unionSet(slot *UnionRef, t *abi.Type) unsafe.Pointer
 
 // UnionAddr stores the address that the pointer v is in the first bytes
 // of the union at u, which has a member that is an integer of a
@@ -276,6 +297,16 @@ func UnionGlobal[T any](p *T) bool {
 //go:linkname HasUnions runtime.c23HasUnions
 func HasUnions() bool
 
+// HasUnionsCxx is HasUnions for a unit of C++, which puts an object where
+// there was another by its address alone (placement new).
+func HasUnionsCxx() bool {
+	unionsCxx()
+	return HasUnions()
+}
+
+//go:linkname unionsCxx runtime.c23UnionsCxx
+func unionsCxx()
+
 //go:linkname unionGlobal runtime.c23UnionGlobal
 func unionGlobal(p unsafe.Pointer, t *abi.Type)
 
@@ -289,6 +320,49 @@ func unionGlobal(p unsafe.Pointer, t *abi.Type)
 func ConvSoft[T any](p unsafe.Pointer) *T {
 	return (*T)(convSoft(p, abi.TypeFor[T]()))
 }
+
+// Firm is p, a pointer that ConvSoft made and that is to be used: if the
+// memory there held something else when p was made (cEnd), it is claimed for
+// a T now, as (*T)(p) would have claimed it then. cmd/cc writes it where a
+// local variable that is stepped along an array is used.
+//
+//go:nocheckptr
+func Firm[T any](p *T) *T {
+	if unsafe.Sizeof(uintptr(0)) == 8 && uint64(uintptr(unsafe.Pointer(p)))&(1<<54) != 0 {
+		return firm[T](uintptr(unsafe.Pointer(p)))
+	}
+	return p
+}
+
+// FirmTo is Firm for an access to the first n bytes of what p points to,
+// which may be all that the program allocated of it.
+//
+//go:nocheckptr
+func FirmTo[T any](p *T, n uintptr) *T {
+	if unsafe.Sizeof(uintptr(0)) == 8 && uint64(uintptr(unsafe.Pointer(p)))&(1<<54) != 0 {
+		return firmTo[T](uintptr(unsafe.Pointer(p)), n)
+	}
+	return p
+}
+
+//go:noinline
+//go:nosplit
+//go:nocheckptr
+func firmTo[T any](p, n uintptr) *T {
+	return (*T)(convTo(unsafe.Pointer(p), abi.TypeFor[T](), n))
+}
+
+//go:linkname convTo runtime.c23ConvTo
+func convTo(p unsafe.Pointer, t *abi.Type, n uintptr) unsafe.Pointer
+
+// firm is Firm's runtime call. It is given the address alone, and is
+// nosplit, as byteViewEnd is and for its reasons: a variable whose address
+// C takes is not one of the heap for it.
+//
+//go:noinline
+//go:nosplit
+//go:nocheckptr
+func firm[T any](p uintptr) *T { return (*T)(convHard(unsafe.Pointer(p), abi.TypeFor[T]())) }
 
 //go:linkname convSoft runtime.c23ConvSoft
 func convSoft(p unsafe.Pointer, t *abi.Type) unsafe.Pointer

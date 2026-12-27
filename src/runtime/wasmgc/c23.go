@@ -287,6 +287,12 @@ var cUnionRefType *_type
 //go:linkname c23SetUnionRef
 func c23SetUnionRef(t *_type) { cUnionRefType = t }
 
+//go:linkname c23ConvTo
+func c23ConvTo(p unsafe.Pointer, elem *_type, n uintptr) unsafe.Pointer { return p }
+
+//go:linkname c23UnionsCxx
+func c23UnionsCxx() {}
+
 //go:linkname c23HasUnions
 func c23HasUnions() bool { return true }
 
@@ -368,6 +374,20 @@ func c23UnionClone(slot *unsafe.Pointer) {
 		c23UnionBox(slot, old.typ)
 	}
 }
+
+// c23UnionSet is c23UnionBox for a value that is stored whole next: a new
+// one, zero, whatever the union had.
+//
+//go:linkname c23UnionSet
+func c23UnionSet(slot *unsafe.Pointer, typ *_type) unsafe.Pointer {
+	*slot = nil
+	return c23UnionBox(slot, typ)
+}
+
+// c23ArrayOf is cclaim.go's: what the words here hold is in no claim.
+//
+//go:linkname c23ArrayOf
+func c23ArrayOf(p unsafe.Pointer, elem *_type, n uintptr) bool { return true }
 
 //go:linkname c23UnionPointer
 func c23UnionPointer(x unsafe.Pointer) (unsafe.Pointer, bool) {

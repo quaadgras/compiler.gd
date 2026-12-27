@@ -653,6 +653,9 @@ func VaArgPtr(ap *Void) *Void {
 // with what p's object holds. p is NULL or what malloc returned
 // (checkRealloc).
 func ReallocOf[T any](p *Void, n uintptr) *Void {
+	if p != nil && !arrayOf(unsafe.Pointer(p), abi.TypeFor[T](), n) {
+		return ReallocRaw(p, uint64(n))
+	}
 	q := NewArray[T](n)
 	if p != nil && q != nil {
 		memmove(unsafe.Pointer(q), unsafe.Pointer(p), min(n, reallocSize(unsafe.Pointer(p))))

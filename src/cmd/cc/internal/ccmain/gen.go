@@ -81,6 +81,7 @@ type pkgGen struct {
 	refs     map[*symbol]bool // nil: not being made
 	refFunc  bool             // it refers to a function
 	refLoad  bool             // it loads a variable
+	firmTo   int64            // how much of what the lvalue that is being written points to is used, if not all (tlvIn)
 	tlsSelf  *symbol          // the thread-local object whose maker is being written
 
 	// The struct and union types that a unit completes, by what names
@@ -103,13 +104,10 @@ type pkgGen struct {
 // gen generates one function, or file-scope code, of a unit.
 type gen struct {
 	*pkgGen
-	// The member that each union of the object being initialized is
-	// initialized as, by offset (initializer.unions): for tat.
-	initUnion map[int64]*field
-	u         *unit
-	unitN     int
-	out       *strings.Builder
-	ind       int
+	u     *unit
+	unitN int
+	out   *strings.Builder
+	ind   int
 
 	fn      *funcDecl
 	locals  strings.Builder // the function's hoisted declarations
@@ -776,10 +774,14 @@ func (g *gen) record(t *ctype) string {
 			// The runtime looks for the unions that pointers are
 			// the addresses of in a program that has one.
 			g.hasUnions = true
+			has := "c23.HasUnions()"
+			if isCxxFile(g.u.file) {
+				has = "c23.HasUnionsCxx()"
+			}
 			if g.o.unit != "" {
-				g.prelude.WriteString("\tc23.HasUnions()\n" + initSplit)
+				g.prelude.WriteString("\t" + has + "\n" + initSplit)
 			} else {
-				b.WriteString("var _ = c23.HasUnions()\n\n")
+				b.WriteString("var _ = " + has + "\n\n")
 			}
 		}
 	} else if bytes {

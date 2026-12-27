@@ -90,6 +90,18 @@ func Check(p *Void, n uintptr) unsafe.Pointer {
 	return unsafe.Pointer(p)
 }
 
+// inside is p, which is used for the bytes there and which something is after, without the bit of a pointer that
+// nothing is loaded through (endTag): it is to bytes that are there, though
+// not to what its type said.
+//
+//go:nocheckptr
+func inside(p unsafe.Pointer) unsafe.Pointer {
+	if uintptr(p)&endTag != 0 {
+		return unsafe.Pointer(uintptr(p) &^ endTag)
+	}
+	return p
+}
+
 // Array returns p for a function that goes through the n elements of
 // size bytes that p points to: all of them are in what p points into,
 // which is checked once, here. The steps that the function then makes
@@ -132,7 +144,7 @@ func BytesAt(p *Void, n uintptr) []byte {
 	if n == 0 {
 		return nil
 	}
-	return slice(Check(p, n), n)
+	return slice(inside(Check(p, n)), n)
 }
 
 // BytesFrom returns the bytes from p to the end of what it points into,
@@ -142,7 +154,10 @@ func BytesFrom(p *Void) []byte {
 	if !ok {
 		outside(p, 1, 0, false)
 	}
-	return slice(unsafe.Pointer(p), after)
+	if after == 0 {
+		return nil
+	}
+	return slice(inside(unsafe.Pointer(p)), after)
 }
 
 // Writable returns the n bytes at p, to write: Check's. Every store in
@@ -155,7 +170,7 @@ func Writable(p *Void, n uintptr) []byte {
 	if n == 0 {
 		return nil
 	}
-	a := Check(p, n)
+	a := inside(Check(p, n))
 	bytesStored(a, n)
 	return slice(a, n)
 }

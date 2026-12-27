@@ -330,6 +330,11 @@ func checkptrArithmeticC(p unsafe.Pointer, originals []unsafe.Pointer) unsafe.Po
 
 func checkptrArithmeticCMoved(p unsafe.Pointer, originals []unsafe.Pointer) unsafe.Pointer {
 	r := uintptr(p)
+	if len(originals) == 1 {
+		if back := cBeforeOf(uintptr(originals[0])); back != nil {
+			return cBeforeStep(r&^(cPoison|cPtrBits), back)
+		}
+	}
 	if r&cPoison != 0 {
 		// Made of what was no pointer: it stays that.
 		return p
@@ -343,7 +348,9 @@ func checkptrArithmeticCMoved(p unsafe.Pointer, originals []unsafe.Pointer) unsa
 	known := false
 	for _, original := range originals {
 		o := uintptr(original)
-		if o&cPoison != 0 {
+		if o&cPoison != 0 || o >= minLegalPointer && cNoAddress(o) {
+			// (The second is what was in a word before it was
+			// claimed for a pointer, cClaimWord.)
 			return unsafe.Pointer(a | cPoison)
 		}
 		base, size, kind := cObjectOf(cEndAddr(o))
@@ -356,6 +363,8 @@ func checkptrArithmeticCMoved(p unsafe.Pointer, originals []unsafe.Pointer) unsa
 			return unsafe.Pointer(a)
 		case a-base == size:
 			return unsafe.Pointer(a | cEnd)
+		case a < base && base-a <= cBeforeMax && len(originals) == 1:
+			return cBeforeStep(a, original)
 		}
 	}
 	if !known {
@@ -376,7 +385,63 @@ func checkptrArithmeticCMoved(p unsafe.Pointer, originals []unsafe.Pointer) unsa
 	// not reached, &s[-1]; what a loop that runs back ends with): it
 	// is one that nothing is loaded or stored through, as a pointer
 	// that the program made of an integer is, and arithmetic does
-	// not bring it back.
+	// not bring it back, but for one that is kept (cBefore).
+	cOutPtrs.Add(1)
+	return unsafe.Pointer(a | cPoison)
+}
+
+// cBefore keeps the pointers that arithmetic last took to before the object
+// that they were in, which a program may step into it again (op = &ops[-1],
+// and then op++ at the end of a loop). The address does not say what
+// object it is of, and does not keep it: it may be freed, and another be
+// there. So the object is kept here, by a pointer to it, and a step from an
+// address that is not here is one from no pointer, as ever. An entry may be
+// of two threads' that were stored at once: what it has is a pointer that
+// the program had, whatever the address is.
+var cBefore [64]struct {
+	at uintptr        // the address
+	p  unsafe.Pointer // into the object
+}
+
+// cBeforeMax is how far before its object an address may be.
+const cBeforeMax = 1 << 16
+
+// cBeforeOf returns the pointer to the object that the pointer o, which
+// nothing is loaded through, was taken out of, if it is kept.
+func cBeforeOf(o uintptr) unsafe.Pointer {
+	if o&cPoison == 0 {
+		return nil
+	}
+	o &^= cPoison | cPtrBits
+	e := &cBefore[o/goarch.PtrSize%uintptr(len(cBefore))]
+	if atomic.Loaduintptr(&e.at) != o {
+		return nil
+	}
+	p := atomic.Loadp(unsafe.Pointer(&e.p))
+	if a := uintptr(p) &^ cPtrBits; a < o || a-o > 2*cBeforeMax {
+		return nil
+	}
+	return p
+}
+
+// cBeforeStep is the pointer with the address a that arithmetic made of a
+// pointer into the object that back is in.
+func cBeforeStep(a uintptr, back unsafe.Pointer) unsafe.Pointer {
+	base, size, kind := cObjectOf(cEndAddr(uintptr(back)))
+	if kind != cObjNone {
+		switch {
+		case a-base < size:
+			return unsafe.Pointer(a)
+		case a-base == size:
+			return unsafe.Pointer(a | cEnd)
+		case a < base && base-a <= cBeforeMax && a >= minLegalPointer:
+			if spanOfHeap(base) != nil { // (not a variable of the stack, which moves)
+				e := &cBefore[a/goarch.PtrSize%uintptr(len(cBefore))]
+				atomicstorep(unsafe.Pointer(&e.p), unsafe.Pointer(base))
+				atomic.Storeuintptr(&e.at, a)
+			}
+		}
+	}
 	cOutPtrs.Add(1)
 	return unsafe.Pointer(a | cPoison)
 }
@@ -526,7 +591,7 @@ func checkptrConvCMoved(p unsafe.Pointer, elem *_type, load, tried bool) unsafe.
 		// A pointer that nothing is loaded through: to the end of
 		// its object, which it stays, or to what was not what its
 		// type said, which may be what elem says.
-		if base, size, kind := cObjectOf(cEndAddr(a)); kind == cObjNone || a&^cPtrBits-base >= size {
+		if !cEndInside(a) {
 			return p
 		}
 	}

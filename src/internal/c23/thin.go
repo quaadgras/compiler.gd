@@ -125,8 +125,20 @@ func sizeOf(p unsafe.Pointer) uintptr {
 	return size - (uintptr(p) - uintptr(base))
 }
 
-// ReallocOf1 is realloc(p, n) converted to *T.
+// arrayOf reports whether the n bytes at p may be an array of t's.
+//
+//go:linkname arrayOf runtime.c23ArrayOf
+//go:noescape
+func arrayOf(p unsafe.Pointer, t *abi.Type, n uintptr) bool
+
+// ReallocOf1 is realloc(p, n) converted to *T: an array of T's, unless
+// what is copied is not one. (An allocator that keeps each block's size
+// before it, in a long long, moves it as a pointer to that: the block's
+// pointers are none if its words are claimed for numbers.)
 func ReallocOf1[T any](p *T, n uint64) *T {
+	if p != nil && !arrayOf(unsafe.Pointer(p), abi.TypeFor[T](), uintptr(n)) {
+		return (*T)(unsafe.Pointer(ReallocRaw((*Void)(unsafe.Pointer(p)), n)))
+	}
 	q := AllocOf[T](n)
 	if p != nil && q != nil {
 		memmove(unsafe.Pointer(q), unsafe.Pointer(p), min(uintptr(n), reallocSize(unsafe.Pointer(p))))

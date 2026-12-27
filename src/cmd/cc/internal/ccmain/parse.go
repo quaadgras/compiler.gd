@@ -2686,6 +2686,7 @@ func (p *parser) defineFunc(sym *symbol, ft *funcType, name string, at pos, inli
 			p.errorAt(l.p, "label %q used but not defined", l.name)
 		}
 	}
+	p.headerVars(f)
 	p.u.funcs = append(p.u.funcs, f)
 	if ci := sym.keyOf; ci != nil && ci.emit != nil {
 		// The class's key function: its tables are this unit's.

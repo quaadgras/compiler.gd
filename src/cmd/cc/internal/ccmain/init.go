@@ -62,7 +62,7 @@ func (p *parser) initializer(sym *symbol) *initializer {
 	if sym.t.isScalar() && len(ip.items) == 0 {
 		return &initializer{scalar: p.convert(&intConst{node{tInt, p.here()}, 0}, sym.t)}
 	}
-	return &initializer{items: ip.items, unions: ip.unions}
+	return &initializer{items: ip.items}
 }
 
 // initFor is the initializer of a t from the value e.
@@ -82,8 +82,10 @@ type initParser struct {
 	// An initializer expression already parsed, for the next scalar: a
 	// struct's elements, when it turned out not to be the struct's value.
 	pending expr
-	top     *ctype           // the object's type
-	unions  map[int64]*field // the member each union is initialized as
+	top     *ctype                   // the object's type
+	in      *initUnion               // the innermost union whose member is being initialized
+	unions  map[initUnion]*field     // the member each union (its f nil) is initialized as
+	made    map[initUnion]*initUnion // one of each, which are compared by address
 }
 
 // reset zeroes the subobject t at off, if an earlier initializer
@@ -95,17 +97,18 @@ func (ip *initParser) reset(t *ctype, off int64) {
 		return
 	}
 	for _, it := range ip.items {
-		if it.off < off+size && off < it.off+it.t.sizeof() {
-			ip.items = append(ip.items, initItem{off: off, t: t, zero: true})
+		if it.in == ip.in && it.off < off+size && off < it.off+it.t.sizeof() {
+			ip.items = append(ip.items, initItem{off: off, t: t, zero: true, in: ip.in})
 			return
 		}
 	}
 }
 
 func (ip *initParser) add(it initItem) {
+	it.in = ip.in
 	ip.items = append(ip.items, it)
 	end := it.off + it.t.sizeof()
-	if end > ip.maxEnd {
+	if end > ip.maxEnd && it.in == nil { // (a union's member is in the union)
 		ip.maxEnd = end
 	}
 }
@@ -301,8 +304,9 @@ func (ip *initParser) list(t *ctype, off int64, braced, desig bool) {
 			k, hi := ip.designator(t, off, fields)
 			idx = k
 			et, eoff, ef := elemAt(k)
+			outer := ip.in
 			if t.kind == kStruct && t.rec.union {
-				ip.unionMember(off, t, ef)
+				outer = ip.unionMember(off, t, ef)
 			}
 			start := len(ip.items)
 			if p.is("[") && !p.lambdaHere() || p.is(".") {
@@ -325,10 +329,12 @@ func (ip *initParser) list(t *ctype, off int64, braced, desig bool) {
 						c := it
 						c.off += (j - k) * size
 						ip.add(c)
+						ip.items[len(ip.items)-1].in = ip.moved(it.in, (j-k)*size)
 					}
 				}
 				idx = hi
 			}
+			ip.in = outer
 			idx++
 		case n >= 0 && idx >= n && !(t.kind == kArray && t.n < 0):
 			// Excess initializers: GCC warns and drops them.
@@ -342,10 +348,12 @@ func (ip *initParser) list(t *ctype, off int64, braced, desig bool) {
 			}
 		default:
 			et, eoff, ef := elemAt(idx)
+			outer := ip.in
 			if t.kind == kStruct && t.rec.union {
-				ip.unionMember(off, t, ef)
+				outer = ip.unionMember(off, t, ef)
 			}
 			ip.element(et, eoff, ef, false)
+			ip.in = outer
 			idx++
 		}
 		if top && t.kind == kArray {
@@ -384,17 +392,42 @@ func (ip *initParser) skipBraced() {
 	}
 }
 
-// unionMember notes that the union at off is initialized as member f:
-// its bytes are zeroed first if it was another.
-func (ip *initParser) unionMember(off int64, t *ctype, f *field) {
+// unionMember notes that what follows initializes the member f of the
+// union t at off, whose bytes are zeroed first if it was another. It
+// returns the ip.in to go back to after.
+func (ip *initParser) unionMember(off int64, t *ctype, f *field) *initUnion {
+	outer := ip.in
+	key := initUnion{off: off, rec: t.rec, in: outer}
 	if ip.unions == nil {
-		ip.unions = map[int64]*field{}
+		ip.unions = map[initUnion]*field{}
 	}
-	if cur, ok := ip.unions[off]; ok && cur == f {
-		return
+	if cur, ok := ip.unions[key]; !ok || cur != f {
+		ip.unions[key] = f
+		ip.add(initItem{off: off, t: t, zero: true})
 	}
-	ip.unions[off] = f
-	ip.add(initItem{off: off, t: t, zero: true})
+	if t.rec.uptr && hasPointers(f.t) {
+		key.f = f
+		ip.in = ip.union(key)
+	}
+	return outer
+}
+
+func (ip *initParser) union(u initUnion) *initUnion {
+	if ip.made[u] == nil {
+		if ip.made == nil {
+			ip.made = map[initUnion]*initUnion{}
+		}
+		ip.made[u] = &u
+	}
+	return ip.made[u]
+}
+
+// moved is the union u, in the member that ip is at, d bytes further.
+func (ip *initParser) moved(u *initUnion, d int64) *initUnion {
+	if u == ip.in {
+		return u
+	}
+	return ip.union(initUnion{off: u.off + d, rec: u.rec, f: u.f, in: ip.moved(u.in, d)})
 }
 
 // lambdaHere reports whether the [ that the parser is at begins a lambda

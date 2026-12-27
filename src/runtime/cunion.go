@@ -122,6 +122,11 @@ func c23UnionBox(slot *unsafe.Pointer, typ *_type) unsafe.Pointer {
 	if !cUnionsUsed {
 		cUnionsUsed = true
 	}
+	if v := uintptr(*slot); v&cEnd != 0 && v&cPoison == 0 && cUnionValueAt(v&^cPtrBits) != nil {
+		// The union's value, in a word that was claimed for another
+		// pointer meanwhile.
+		*slot = unsafe.Pointer(v &^ cPtrBits)
+	}
 	old := cUnionValue(*slot)
 	if old != nil && old.typ == typ && old.back == unsafe.Pointer(slot) {
 		return add(unsafe.Pointer(old), cUnionHeader)
@@ -149,6 +154,9 @@ func c23UnionBox(slot *unsafe.Pointer, typ *_type) unsafe.Pointer {
 	}
 	x := cUnionNew(typ, unsafe.Pointer(slot), size)
 	v := add(x, cUnionHeader)
+	if old == nil {
+		cUnionBytesValue(v, slot, *slot, typ)
+	}
 	if old != nil {
 		ov := add(unsafe.Pointer(old), cUnionHeader)
 		switch {
@@ -176,6 +184,25 @@ func c23UnionBox(slot *unsafe.Pointer, typ *_type) unsafe.Pointer {
 			}
 		}
 	}
+	cUnionSlot(slot, x)
+	return v
+}
+
+// c23UnionSet is c23UnionBox for a value that is stored whole next
+// (internal/c23's UnionSet): a new one, zero, whatever the union had.
+//
+//go:linkname c23UnionSet
+func c23UnionSet(slot *unsafe.Pointer, typ *_type) unsafe.Pointer {
+	if !cUnionsUsed {
+		cUnionsUsed = true
+	}
+	x := cUnionNew(typ, unsafe.Pointer(slot), typ.Size_)
+	cUnionSlot(slot, x)
+	return add(x, cUnionHeader)
+}
+
+// cUnionSlot makes x the value of the union whose pointer is at slot.
+func cUnionSlot(slot *unsafe.Pointer, x unsafe.Pointer) {
 	// The word that points to the value is one that the collector
 	// looks at from here on, if nothing said so yet: the library
 	// gives a union of malloc's memory its value before C converts a
@@ -188,7 +215,6 @@ func c23UnionBox(slot *unsafe.Pointer, typ *_type) unsafe.Pointer {
 		}
 	}
 	*slot = x
-	return v
 }
 
 // cUnionClones gives the unions inside of the value of type t at v, which
@@ -409,6 +435,12 @@ func c23HasUnions() bool {
 	return true
 }
 
+// cUnionsCxx says that a unit of C++ declares such a union (cUnionReused).
+var cUnionsCxx bool
+
+//go:linkname c23UnionsCxx
+func c23UnionsCxx() { cUnionsCxx = true }
+
 // cIntcapType is internal/c23's Intcap, an intptr_t or a uintptr_t of
 // C's in memory: nil in a program that has no C. cCapID is the id of a
 // word that is claimed for one.
@@ -624,12 +656,155 @@ func cUnionConv(a uintptr, elem *_type) unsafe.Pointer {
 		return nil
 	}
 	if ref := cUnionAt(a); ref != nil {
+		if cUnionReused(a, uintptr(unsafe.Pointer(ref)), elem) {
+			cUnionUnbox(a, ref, elem)
+			return nil
+		}
 		return c23UnionBox(ref, elem)
 	}
 	if h := cUnionValueOf(a); h != nil && !cViewOK(h.typ, elem) && *(*unsafe.Pointer)(h.back) == unsafe.Pointer(h) {
+		if start, ok := cUnionStartOf(uintptr(h.back)); ok && cUnionReused(start, uintptr(h.back), elem) {
+			// The address of the union, that the program had as
+			// one of its value.
+			cClaimAt(start, elem)
+			return unsafe.Pointer(start)
+		}
 		return c23UnionBox((*unsafe.Pointer)(h.back), elem)
 	}
 	return nil
+}
+
+// cUnionReused reports whether a conversion of a, where a union begins whose
+// UnionRef is at ref, to a pointer to elem is of the memory that the union
+// is in and not of the union: it is what malloc gave, and an elem is more
+// than the union's bytes, so it is none of its members. An allocator of the
+// program's own gave the memory again, for something else.
+//
+// What is no more than the union may be either, a node of a list of free
+// memory (or an array of pointers), or a member that the program reaches by
+// the union's address, as a void *. (A cast of the union's address itself
+// is cmd/cc's unionCast.) In C it is taken for the first, and the union's
+// value is put in its bytes if it is an elem, where the program finds it
+// if it is the second (cUnionUnbox, cUnionBytesValue). C++ builds a member
+// where the union is with a new expression that is given such a void *,
+// and it is taken for the second.
+func cUnionReused(a, ref uintptr, elem *_type) bool {
+	if elem.Size_ <= max(ref-a, goarch.PtrSize) {
+		if cUnionsCxx {
+			return false
+		}
+	} else {
+		if a == ref && cUnionsCxx {
+			return false
+		}
+		if h := cUnionValue(*(*unsafe.Pointer)(unsafe.Pointer(ref))); h != nil && h.back == unsafe.Pointer(ref) && h.typ == elem {
+			return false // more than its bytes, which it is not in
+		}
+	}
+	s := spanOfHeap(a)
+	if s == nil || s.isUserArenaChunk || !s.spanclass.c() {
+		return false
+	}
+	i := s.objIndex(a)
+	return elem.Size_ <= s.base()+i*s.elemsize+s.cSizeOf(i)-a && a&(uintptr(min(elem.Align_, goarch.PtrSize))-1) == 0
+}
+
+// cUnionUnbox puts the value of the union that begins at a, whose UnionRef
+// is at ref, where the union is, if it is of the type elem and not more than
+// the union's bytes: the memory is used as an elem from here on.
+func cUnionUnbox(a uintptr, ref *unsafe.Pointer, elem *_type) {
+	h := cUnionValue(*ref)
+	if h == nil || h.typ != elem || h.back != unsafe.Pointer(ref) || elem.Size_ > max(uintptr(unsafe.Pointer(ref))-a, goarch.PtrSize) {
+		return
+	}
+	*ref = nil
+	cClaimAt(a, elem)
+	c23Memmove(unsafe.Pointer(a), add(unsafe.Pointer(h), cUnionHeader), elem.Size_)
+}
+
+// cUnionBytesValue puts in v, the new value of type typ of the union whose
+// UnionRef is at slot and which had none, the pointers that are where the
+// union is, if there are any: what the program stored there through a
+// pointer that did not say that it is to a union (cUnionReused).
+func cUnionBytesValue(v unsafe.Pointer, slot *unsafe.Pointer, was unsafe.Pointer, typ *_type) {
+	const word = goarch.PtrSize
+	if cUnionsCxx || !typ.Pointers() {
+		return
+	}
+	start, ok := cUnionStartOf(uintptr(unsafe.Pointer(slot)))
+	if !ok || typ.Size_ > uintptr(unsafe.Pointer(slot))-start+word {
+		return
+	}
+	mask := getGCMask(typ)
+	for off := uintptr(0); off < typ.PtrBytes; off += word {
+		if !compatMaskBit(typ, mask, off) {
+			continue
+		}
+		a := start + off
+		p := uintptr(was)
+		if a != uintptr(unsafe.Pointer(slot)) {
+			p = *(*uintptr)(unsafe.Pointer(a))
+			if c, _ := cWordOf(a); c < cUntyped && !cCopiedHas(a, p) {
+				return
+			}
+		}
+		if p < minLegalPointer || p&cPoison != 0 {
+			return
+		}
+		k, leaf, _ := compatLeaf(typ, off)
+		if k == compatPtr && !compatBytePtr(leaf) {
+			p = cConvProbeElem(p&^cPtrBits, (*ptrtype)(unsafe.Pointer(leaf)).Elem, true)
+		} else if k != compatPtr && k != compatUnsafe {
+			return
+		}
+		*(*unsafe.Pointer)(add(v, off)) = unsafe.Pointer(p)
+	}
+	for off := uintptr(0); off < typ.Size_; off += word {
+		if off >= typ.PtrBytes || !compatMaskBit(typ, mask, off) {
+			*(*uintptr)(add(v, off)) = *(*uintptr)(unsafe.Pointer(start + off))
+		}
+	}
+}
+
+// cUnionRefAt reports whether the word at a, of malloc's memory, is claimed
+// for a UnionRef.
+func cUnionRefAt(a uintptr) bool {
+	s := spanOfHeap(a)
+	if s == nil || a%goarch.PtrSize != 0 || s.isUserArenaChunk || !s.spanclass.c() {
+		return false
+	}
+	b, ids := s.cBitsOf(), s.cIDsOf()
+	if b == nil || ids == nil {
+		return false
+	}
+	w := (a - s.base()) / goarch.PtrSize
+	return cClass(b, w) == cTyped && atomic.Load(ids.word(w)) >= cUnionRefID
+}
+
+// cUnionStartOf returns where the union begins whose UnionRef is at ref, in
+// memory of malloc's.
+func cUnionStartOf(ref uintptr) (uintptr, bool) {
+	s := spanOfHeap(ref)
+	if s == nil || s.isUserArenaChunk || !s.spanclass.c() {
+		return 0, false
+	}
+	b, ids := s.cBitsOf(), s.cIDsOf()
+	if b == nil || ids == nil {
+		return 0, false
+	}
+	w := (ref - s.base()) / goarch.PtrSize
+	id := atomic.Load(ids.word(w))
+	if cClass(b, w) != cTyped || id < cUnionRefID {
+		return 0, false
+	}
+	start := ref - uintptr(id&cUnionWords)*goarch.PtrSize
+	return start, cUnionAt(start) == (*unsafe.Pointer)(unsafe.Pointer(ref))
+}
+
+// cClaimAt claims the memory of malloc's at a for an elem.
+func cClaimAt(a uintptr, elem *_type) {
+	s := spanOfHeap(a)
+	cClaim(s, s.objIndex(a), a, elem, 1, false, true)
 }
 
 // cUnionValueOf returns the header of the union value whose value

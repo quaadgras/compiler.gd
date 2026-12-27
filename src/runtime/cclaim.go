@@ -285,16 +285,21 @@ func cClaim(s *mspan, i, p uintptr, elem *_type, n uintptr, load, c bool) {
 	// pointer of a type.
 	direct := load || cDirect(elem, c)
 	repair := false // words were claimed again: see cReclaim
+	probe := getg().m.cprobe
 	// again is which of them, of the words from lo, were claimed for a
 	// pointer: the first of those that were for none (cReclaimed).
 	var again [2][8]uint64
 	for a := lo; a < hi; a += word {
 		w := (a - sbase) / word
+		have := cClass(b, w)
+		// A conversion that is only asked about leaves the word of
+		// something else, whose id it is, as it is.
+		keep := probe && have == cTyped
 		want, id := uint32(cScalar), uint32(0)
 		if plan != nil {
 			e := plan.word((a - p) % elem.Size_ / word)
 			want, id = e.want, e.id
-			if e.union {
+			if e.union && !keep {
 				ids := s.cIDsOf()
 				if ids == nil {
 					ids = s.newCIDs()
@@ -313,16 +318,17 @@ func cClaim(s *mspan, i, p uintptr, elem *_type, n uintptr, load, c bool) {
 				// value: the id says so, whatever claimed the
 				// word before (cunion.go).
 				want, id = c, uid
-				ids := s.cIDsOf()
-				if ids == nil {
-					ids = s.newCIDs()
-				}
-				if atomic.Load(ids.word(w)) != uid {
-					atomic.Store(ids.word(w), uid)
+				if !keep {
+					ids := s.cIDsOf()
+					if ids == nil {
+						ids = s.newCIDs()
+					}
+					if atomic.Load(ids.word(w)) != uid {
+						atomic.Store(ids.word(w), uid)
+					}
 				}
 			}
 		}
-		have := cClass(b, w)
 		var old uint32
 		if have == cTyped {
 			if ids := s.cIDsOf(); ids != nil {
@@ -380,6 +386,15 @@ func cClaim(s *mspan, i, p uintptr, elem *_type, n uintptr, load, c bool) {
 				// was copied or looked at as a pointer to
 				// anything before the union was: what it holds is
 				// looked at each time the union is (c23UnionBox).
+				// (Only asked about, it stays what it is; and a
+				// pointer that is there already was to a union
+				// that is there no more: crepair.go.)
+				if probe {
+					if getg().m.cprobeStrict {
+						getg().m.cprobeFail = true
+					}
+					continue
+				}
 				cClaimWord(s, b, w, a, have, want, id)
 				continue
 			}
@@ -433,7 +448,7 @@ func cReclaimed(a uintptr, have, want, id uint32) {
 	default:
 		p := (*uintptr)(unsafe.Pointer(a))
 		v := atomic.Loaduintptr(p)
-		if v >= minLegalPointer && v&(cPoison|cPtrBits) == 0 && !cVirtValue(v) && !(want == cTyped && id >= cGoID) {
+		if !cNoAddress(v) && v&(cPoison|cPtrBits) == 0 && !cVirtValue(v) && !cCopiedHas(a, v) && !(want == cTyped && id >= cGoID) {
 			atomic.Casuintptr(p, v, v|cPoison)
 		}
 	}
@@ -458,6 +473,10 @@ func cCompatIDs(old, id uint32, c bool) bool {
 // cProbeMax is how deep a conversion that is only asked about asks
 // about what the memory points to.
 const cProbeMax = 256
+
+// cProbeStack is how much of the system stack, which does not grow, such a
+// conversion leaves (crepair.go asks there).
+const cProbeStack = 6 << 10
 
 // cConvProbe returns what the pointer v, which a word of C's holds, is
 // as a pointer of the type that id stands for: v, or v with cEnd, as
@@ -523,6 +542,31 @@ func c23ConvHard(p unsafe.Pointer, elem *_type) unsafe.Pointer {
 	return checkptrConvC(p, elem, 1)
 }
 
+// c23ConvTo is c23ConvHard for a pointer through which the program uses the
+// first n bytes of an elem (internal/c23's FirmTo). If not all of an elem is
+// in what p points into, which is malloc's, but that is, the words that are
+// there are claimed for it, and the pointer may be used for those bytes.
+//
+//go:linkname c23ConvTo
+func c23ConvTo(p unsafe.Pointer, elem *_type, n uintptr) unsafe.Pointer {
+	r := checkptrConvC(p, elem, 1)
+	a := uintptr(r)
+	if a&cEnd == 0 || a&cPoison != 0 {
+		return r
+	}
+	a &^= cPtrBits
+	s := spanOfHeap(a)
+	if s == nil || s.isUserArenaChunk || !s.spanclass.c() || a&(uintptr(min(elem.Align_, goarch.PtrSize))-1) != 0 {
+		return r
+	}
+	i := s.objIndex(a)
+	if limit := s.base() + i*s.elemsize + s.cSizeOf(i); a >= limit || n > limit-a {
+		return r
+	}
+	cClaim(s, i, a, elem, 1, false, true)
+	return unsafe.Pointer(a)
+}
+
 // cConvProbeElem is cConvProbeType for a pointer to elem.
 func cConvProbeElem(v uintptr, elem *_type, c bool) uintptr {
 	if cVirtValue(v) {
@@ -539,7 +583,7 @@ func cConvProbeElem(v uintptr, elem *_type, c bool) uintptr {
 	}
 	mp := acquirem()
 	was, wasFail := mp.cprobe, mp.cprobeFail
-	if mp.cprobeDepth >= cProbeMax {
+	if gp := getg(); mp.cprobeDepth >= cProbeMax || gp == mp.g0 && sys.GetCallerSP()-gp.stack.lo < cProbeStack {
 		releasem(mp)
 		return v&^cPtrBits | cEnd
 	}
@@ -581,12 +625,22 @@ func cNarrowOK(a uintptr, id uint32) bool {
 // pointer of the type that id stands for, which the word is claimed for
 // next: the same pointer, if what it points to is what the type says or
 // can be claimed for it, and otherwise one that nothing is loaded
-// through.
+// through. A pointer that nothing is loaded through because it is not
+// what the word was claimed for (cEnd, of what is no end) may be what the
+// word is claimed for now, as when the program converts it
+// (checkptrConvC).
 func cNarrow(a uintptr, id uint32) {
 	p := (*uintptr)(unsafe.Pointer(a))
 	for {
 		v := atomic.Loaduintptr(p)
-		nv := cConvProbe(v, id)
+		nv := cCopiedClean(a, v)
+		if nv&cEnd != 0 && v&cPoison == 0 && v&^cPtrBits >= minLegalPointer && cEndInside(v) {
+			nv = v &^ cPtrBits
+		}
+		nv = cConvProbe(nv, id)
+		if nv == v|cEnd && nv != v {
+			cCopiedAdd(a, v)
+		}
 		if nv == v || atomic.Casuintptr(p, v, nv) {
 			return
 		}
@@ -635,6 +689,135 @@ func cClaimScalars(b *cBits, w, k uintptr) bool {
 	return true
 }
 
+// A pointer that memcpy copies to a word that was claimed for an integer is
+// one still, to C, once the program converts the memory to what was copied:
+// an allocator of its own gave memory again that had integers there, and
+// the first thing that the program did with it was to copy a struct to it.
+// The word does not say so, and what is stored in it as an integer may be
+// anything. So the last such copies are kept here, the pointer with the
+// address of the word, and so is the pointer that a word had when it was
+// claimed for something else (which may have been by an address that the
+// program never used, and then the word is claimed for the pointer again).
+// If the word has that very value when it is claimed
+// for a pointer, it is a pointer that the program was given, which is alive,
+// since this has it. (One that is kept no more is an integer, as ever.)
+var cCopied struct {
+	lock mutex
+	t    atomic.Pointer[[cCopiedMax]cCopy] // nil until there is one
+}
+
+type cCopy struct {
+	at uintptr
+	p  unsafe.Pointer
+}
+
+// cCopiedMax is how many are kept: one for each word of 128 KB that is in
+// use for one thing and another, before one takes another's place.
+const cCopiedMax = 1 << 14
+
+func cCopiedSlot(a uintptr) uintptr {
+	return (a/goarch.PtrSize ^ a/goarch.PtrSize/cCopiedMax*31) % cCopiedMax
+}
+
+// cCopiedAdd keeps that the pointer v is or was in the word at a.
+func cCopiedAdd(a, v uintptr) {
+	if v < minLegalPointer || v&(cPoison|cPtrBits&^cEnd) != 0 || cVirtValue(v) {
+		return
+	}
+	if v&cEnd != 0 && cCopiedHas(a, v) {
+		return // it may be known without the bit
+	}
+	c := &cCopied
+	mp := acquirem()
+	t := c.t.Load()
+	if t == nil {
+		if getg() == mp.g0 || mp.mallocing != 0 {
+			releasem(mp)
+			return
+		}
+		t = new([cCopiedMax]cCopy)
+		if !c.t.CompareAndSwap(nil, t) {
+			t = c.t.Load()
+		}
+	}
+	e := &t[cCopiedSlot(a)]
+	lock(&c.lock)
+	atomic.Storeuintptr(&e.at, a)
+	e.p = unsafe.Pointer(v)
+	unlock(&c.lock)
+	releasem(mp)
+}
+
+// cCopiedAt returns the pointer that is kept for the word at a, or 0.
+func cCopiedAt(a uintptr) (v uintptr) {
+	c := &cCopied
+	t := c.t.Load()
+	if t == nil {
+		return 0
+	}
+	mp := acquirem()
+	e := &t[cCopiedSlot(a)]
+	lock(&c.lock)
+	if e.at == a {
+		v = uintptr(e.p)
+	}
+	unlock(&c.lock)
+	releasem(mp)
+	return v
+}
+
+// cCopiedMove keeps, for the words that are about to be copied from src to
+// dst, the pointers that are kept for them and that they still have: a
+// block that is moved (realloc) takes them along.
+func cCopiedMove(t *[cCopiedMax]cCopy, dst, src, n uintptr) {
+	const word = goarch.PtrSize
+	if (dst^src)&(word-1) != 0 {
+		return // no word is copied whole
+	}
+	one := func(a uintptr) {
+		// (The word is there: its bytes are copied.)
+		if v := atomic.Loaduintptr((*uintptr)(unsafe.Pointer(a))); v != 0 && cCopiedHas(a, v) {
+			cCopiedAdd(a-src+dst, v)
+		}
+	}
+	lo, hi := alignUp(src, word), alignDown(src+n, word)
+	if hi <= lo {
+		return
+	}
+	if s := spanOfHeap(src); s == nil || src+n > s.limit || cMoveBounds(unsafe.Pointer(src), n) == nil {
+		return // cMoveBounds stops what is out of its object
+	}
+	if (hi-lo)/word <= cCopiedMax {
+		for a := lo; a < hi; a += word {
+			if atomic.Loaduintptr(&t[cCopiedSlot(a)].at) == a {
+				one(a)
+			}
+		}
+		return
+	}
+	for i := range t {
+		if a := atomic.Loaduintptr(&t[i].at); lo <= a && a < hi {
+			one(a)
+		}
+	}
+}
+
+// cCopiedClean returns the pointer v that the word at a holds, without cEnd
+// if it had none when it came there: what the word was claimed for was not
+// what the pointer is to.
+func cCopiedClean(a, v uintptr) uintptr {
+	if v&cEnd != 0 && v&cPoison == 0 && cCopiedAt(a) == v&^cPtrBits {
+		return v &^ cPtrBits
+	}
+	return v
+}
+
+// cCopiedHas reports whether the pointer v is or was in the word at a.
+func cCopiedHas(a, v uintptr) bool {
+	p := cCopiedAt(a)
+	return p != 0 && p&^cEnd == v&^cEnd
+}
+
 // cClaimWord claims the w'th word of s, at a, whose class is have, for
 // want, and id if that is cTyped.
 func cClaimWord(s *mspan, b *cBits, w, a uintptr, have, want, id uint32) {
@@ -665,6 +848,12 @@ func cClaimWord(s *mspan, b *cBits, w, a uintptr, have, want, id uint32) {
 			// no program's type was stored in: what native code that was
 			// given the memory wrote there (an array of handles that a
 			// library fills in). Nothing of Go's is at it.
+		} else if have < cUntyped && v >= minLegalPointer && v&cPoison == 0 && cCopiedHas(a, v) {
+			// A pointer that memcpy copied there, or that the
+			// word had when it was claimed for a pointer before.
+			if want == cTyped && id < cGoID {
+				cNarrow(a, id)
+			}
 		} else if have < cUntyped && v != 0 && v&cPoison == 0 {
 			// What was written there as bytes, or as an integer,
 			// is not a pointer that the program was given, and
@@ -675,10 +864,34 @@ func cClaimWord(s *mspan, b *cBits, w, a uintptr, have, want, id uint32) {
 			} else {
 				cClaimStats.forged.Add(1)
 			}
-			if v >= minLegalPointer {
+			if cNoAddress(v) {
+				// Nor is it an address: it stays what it is,
+				// text, say, that the claim may be wrong about
+				// (c23.Firm).
+				if v >= minLegalPointer {
+					v = 0
+				}
+			} else {
 				atomic.Casuintptr((*uintptr)(unsafe.Pointer(a)), v, v&^cPtrBits|cPoison)
 				v = 0
 			}
+		}
+	}
+	if want < cUntyped && have >= cUntyped {
+		// If the memory is what it was after all (the claim was of
+		// an address that the program never used, c23.Firm), so is
+		// the pointer.
+		cCopiedAdd(a, v)
+	}
+	if want == cTyped && id >= cUnionRefID && v&cEnd != 0 && v&cPoison == 0 && cUnionValue(unsafe.Pointer(v&^cPtrBits)) != nil {
+		// A union's value, in a word that was claimed for another
+		// pointer meanwhile.
+		atomic.Casuintptr((*uintptr)(unsafe.Pointer(a)), v, v&^cPtrBits)
+	}
+	if want == cUntyped && v&cEnd != 0 && v&cPoison == 0 {
+		// A pointer to anything is to what is there.
+		if r := uintptr(cRevive(unsafe.Pointer(cCopiedClean(a, v)))); r != v {
+			atomic.Casuintptr((*uintptr)(unsafe.Pointer(a)), v, r)
 		}
 	}
 	// The collector sees what the word holds, whichever way its
@@ -1019,6 +1232,46 @@ func c23slow(q, p unsafe.Pointer) bool { return true }
 //go:linkname c23Convert
 func c23Convert(p unsafe.Pointer, elem *_type, n uintptr) {
 	checkptrAlignmentC(p, elem, n)
+}
+
+// c23ArrayOf reports whether the n bytes at p, or what there is of them in
+// its object, may be an array of elems, which its words are claimed for or
+// nothing is. An object that begins with a header of the program's
+// allocator is a *elem to the program, and what follows the header is
+// anything.
+//
+//go:linkname c23ArrayOf
+func c23ArrayOf(p unsafe.Pointer, elem *_type, n uintptr) bool {
+	a := uintptr(p)
+	s := spanOfHeap(a)
+	if s == nil || s.isUserArenaChunk || !s.spanclass.c() || elem.Size_ == 0 {
+		return true
+	}
+	i := s.objIndex(a)
+	limit := s.base() + i*s.elemsize + s.cSizeOf(i)
+	if a >= limit {
+		return true
+	}
+	n = min(n, limit-a)
+	if !cMovePtrs(s, a, n) {
+		// (Numbers where an elem has a pointer are none to keep.)
+		return true
+	}
+	if !elem.Pointers() {
+		return false
+	}
+	k := n / elem.Size_
+	if rest := n - k*elem.Size_; rest != 0 && cMovePtrs(s, a+k*elem.Size_, rest) {
+		return false
+	}
+	mp := acquirem()
+	was, wasFail := mp.cprobe, mp.cprobeFail
+	mp.cprobe, mp.cprobeFail = true, false
+	cClaim(s, i, a, elem, k, false, true)
+	ok := !mp.cprobeFail
+	mp.cprobe, mp.cprobeFail = was, wasFail
+	releasem(mp)
+	return ok
 }
 
 // c23ConvertPtr is the conversion of p to a pointer to an elem that a
@@ -1599,11 +1852,30 @@ func cRevive(p unsafe.Pointer) unsafe.Pointer {
 	if a&cEnd == 0 || a&cPoison != 0 {
 		return p
 	}
-	x := a &^ cPtrBits
-	if base, size, kind := cObjectOf(cEndAddr(a)); kind != cObjNone && x-base < size {
-		return unsafe.Pointer(x)
+	if cEndInside(a) {
+		return unsafe.Pointer(a &^ cPtrBits)
 	}
 	return p
+}
+
+// cEndInside reports whether a, a pointer with cEnd, is to something in an
+// object and not to the end of one: it is not what its type said, or not
+// all of it.
+func cEndInside(a uintptr) bool {
+	x := a &^ cPtrBits
+	e := cEndAddr(a)
+	base, size, kind := cObjectOf(e)
+	if kind != cObjNone && x-base < size {
+		return true
+	}
+	if e == x || kind != cObjNone && size != 0 && base+size == x {
+		return false
+	}
+	// The first byte of a variable, with nothing known before it that ends
+	// there (the address of a char as that of a struct, of which the
+	// program uses the first member).
+	base, size, kind = cObjectOf(x)
+	return kind != cObjNone && x-base < size
 }
 
 // cMoveBounds stops the program if the n bytes at p, which memcpy or
@@ -1677,6 +1949,21 @@ func cMovePtrs(s *mspan, a, n uintptr) bool {
 	return false
 }
 
+// cNoAddress reports whether v, in a word that is claimed for a pointer, is
+// the address of nothing whatever is done with it: null and the first
+// page, which C keeps small integers in, or what no address is even without
+// the bits that say more of a pointer.
+func cNoAddress(v uintptr) bool {
+	if v < minLegalPointer {
+		return true
+	}
+	hi := uint64(v&^(cPtrBits|cPoison)) >> 48
+	if GOARCH == "arm64" {
+		hi &= 0xff // (it does not look at the rest)
+	}
+	return goarch.PtrSize == 8 && hi != 0
+}
+
 // cMoveCheck is what c23Memmove asks before it copies n bytes from sr
 // to d, into an object of the heap: what a store would be asked
 // (c23ByteStore, c23PtrStore), for every word. Bytes are not copied over
@@ -1721,6 +2008,9 @@ func cMoveCheck(d, sr, n uintptr, apply bool) (fix bool) {
 			}
 		}
 	}
+	// The words from the first to the last that bytes are copied to which
+	// are the address of nothing and could be taken for one.
+	var blo, bhi uintptr
 	for a := wlo; a < whi; a += word {
 		dc, did := cWordOf(a)
 		if dc < cUntyped {
@@ -1767,11 +2057,33 @@ func cMoveCheck(d, sr, n uintptr, apply bool) (fix bool) {
 				throw("checkptr: memory copied over a string, a slice or an interface of Go's")
 			}
 		case sc < cUntyped:
+			// Bytes, or an integer.
+			switch {
+			case cNoAddress(v):
+				// Text, say, in memory that an allocator of
+				// C's gave again: it stays what it is, and a
+				// pointer that is loaded there is to nothing.
+				continue
+			case !apply && dc != cUnknown:
+				if _, _, kind := cObjectOf(v &^ cPtrBits); kind == cObjNone {
+					if blo == 0 {
+						blo = a
+					}
+					bhi = a + word
+				}
+			}
 			nv = v&^cPtrBits | cPoison
 		case dc == cUntyped:
 		case did >= cUnionStartID:
-			if sid != did {
-				nv = v&^cPtrBits | cPoison
+			// What says where a union is, in memory that an
+			// allocator of C's gave again: what is copied is a
+			// pointer, though not the union's, and is one again
+			// when the memory is converted to what was copied
+			// (cNarrow).
+			// (The value of a union in a variable of the stack is
+			// one, whatever the word there is said to be.)
+			if sid != did && cUnionValueAt(v) == nil {
+				nv = v&^cPtrBits | cEnd
 			}
 		case sc == cTyped && (sid == did || cCompatIDs(sid, did, true)):
 		default:
@@ -1780,12 +2092,22 @@ func cMoveCheck(d, sr, n uintptr, apply bool) (fix bool) {
 		if nv != v {
 			fix = true
 			if apply {
+				if nv == v|cEnd {
+					cCopiedAdd(a, v)
+				}
 				if nv&cPoison != 0 {
 					cClaimStats.forged.Add(1)
 				}
 				*(*uintptr)(unsafe.Pointer(a)) = nv
 			}
 		}
+	}
+	if blo != 0 && cStoreReclaim(blo, bhi-blo, cUnclaimed) {
+		// The words are used for bytes now, as where they are
+		// stored one by one (c23ByteStore), and take the claims of
+		// what is copied. What there is to put right of the others
+		// is found when they are copied.
+		return true
 	}
 	return fix
 }
@@ -1800,6 +2122,9 @@ func c23Memmove(dst, src unsafe.Pointer, n uintptr) {
 		return
 	}
 	dst, src = cRevive(dst), cRevive(src)
+	if t := cCopied.t.Load(); t != nil && n >= goarch.PtrSize {
+		cCopiedMove(t, uintptr(dst)&^cPtrBits, uintptr(src)&^cPtrBits, n)
+	}
 	if cMoveFast(uintptr(dst), uintptr(src), n) {
 		return
 	}
@@ -1969,6 +2294,18 @@ func c23Memmove1(dst, src unsafe.Pointer, n uintptr, ds, ss *mspan) {
 				}
 			}
 		}
+		if have&cClassLows != 0 && (typedSrc || sb != nil) {
+			// Pointers that are copied to words of integers
+			// (cCopied).
+			for j := uintptr(0); j < k; j++ {
+				if have>>(8*j)&3 != cScalar {
+					continue
+				}
+				if c, _ := cWordOf(sw + (i+j)*word); c != cUnknown && c >= cUntyped {
+					cCopiedAdd(wlo+(i+j)*word, *(*uintptr)(unsafe.Pointer(sw + (i+j)*word)))
+				}
+			}
+		}
 		tables = tables || have != cClassLows*cScalar&all
 		if writeBarrier.enabled && have != cClassLows*cScalar&all {
 			for j := uintptr(0); j < k; j++ {
@@ -2009,7 +2346,9 @@ func c23Memset(dst unsafe.Pointer, c byte, n uintptr) {
 			whi < d+n && cByteOver(whi, d+n-whi) && !cStoreReclaim(whi, d+n-whi, cUnclaimed):
 			throw("checkptr: bytes set over part of a pointer")
 		}
-		poison = c != 0
+		// (A word of 0x20s is no address: text, say, in memory that is
+		// given again.)
+		poison = c != 0 && !cNoAddress(^uintptr(0)/255*uintptr(c))
 	}
 	mp := acquirem()
 	c23Memset1(dst, c, n)

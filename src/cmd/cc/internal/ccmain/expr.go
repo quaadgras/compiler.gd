@@ -82,6 +82,9 @@ func (p *parser) makeAssign(at pos, op string, x, y expr) expr {
 	p.checkModifiable(x, at)
 	xt := x.ty()
 	if op == "=" {
+		if isPtrArith(y) {
+			noteStep(x)
+		}
 		return &assign{node{xt.unqual(), at}, "=", x, p.assignConvert(y, xt, at, "assignment"), xt}
 	}
 	bop := op[:len(op)-1]
@@ -91,6 +94,7 @@ func (p *parser) makeAssign(at pos, op string, x, y expr) expr {
 			p.errorAt(at, "invalid operands to %s", op)
 		}
 		p.checkPtrArith(xt, at)
+		noteStep(x)
 		return &assign{node{xt.unqual(), at}, op, x, p.convert(y, tLong), xt}
 	}
 	if xt.isVector() {
@@ -493,8 +497,18 @@ func (p *parser) constexprLoad(e expr) (expr, bool) {
 		return nil, false
 	}
 	bf := bitField(e)
+	uoff, held := constexprUnion(e)
 	for i := len(sym.init.items) - 1; i >= 0; i-- {
 		it := sym.init.items[i]
+		if held && it.in != nil && it.in.in != nil {
+			return nil, false
+		}
+		if held && it.in == nil && it.zero && uoff >= it.off && uoff < it.off+it.t.sizeof() {
+			break
+		}
+		if held != (it.in != nil) || held && it.in.off != uoff {
+			continue // another object's, whatever its offset is
+		}
 		if it.zero && off >= it.off && off < it.off+it.t.sizeof() {
 			break // zeroed after what came before
 		}
@@ -523,7 +537,7 @@ func (p *parser) constexprLoad(e expr) (expr, bool) {
 		}
 	}
 	// Not initialized: zero.
-	if off >= 0 && off < sym.t.sizeof() {
+	if off >= 0 && (held || off < sym.t.sizeof()) {
 		return p.convert(p.intc(0, tInt, e.at()), e.ty().unqual()), true
 	}
 	return nil, false
@@ -562,6 +576,34 @@ func bitField(e expr) *field {
 		return m.f
 	}
 	return nil
+}
+
+// constexprUnion reports whether e is (in) a member with pointers of a
+// union in a constexpr object, which is in a value of its own
+// (types.go's unionPtr), and the offset of the outermost such union.
+func constexprUnion(e expr) (off int64, held bool) {
+	switch e := e.(type) {
+	case *member:
+		if off, held = constexprUnion(e.x); held {
+			return off, true
+		}
+		if xt := e.x.ty(); xt.kind == kStruct && xt.rec.uptr && hasPointers(e.t) {
+			_, off, held = constexprPlace(e.x)
+			return off, held
+		}
+	case *deref:
+		return constexprUnion(e.x)
+	case *decay:
+		return constexprUnion(e.x)
+	case *binary:
+		return constexprUnion(e.x)
+	case *cond:
+		if c, ok := e.c.(*intConst); ok && c.v == 0 {
+			return constexprUnion(e.y)
+		}
+		return constexprUnion(e.x)
+	}
+	return 0, false
 }
 
 // constexprPlace finds the constexpr object e is in, and its offset.
@@ -1237,6 +1279,7 @@ func (p *parser) incDecOf(x expr, op string, post bool, at pos) expr {
 	}
 	if t.isPtr() {
 		p.checkPtrArith(t, at)
+		noteStep(x)
 	}
 	return p.fenvMark(&incDec{node{t.unqual(), at}, op, post, x})
 }
@@ -1417,6 +1460,7 @@ func (p *parser) callOf(x expr, at pos) expr {
 	if p.fn != nil && f.ret.kind == kStruct {
 		// The result lives in a temporary.
 	}
+	noteCopies(fx, args)
 	return p.simdMem(p.fenvMark(&call{node{f.ret.unqual(), at}, fx, f, args}))
 }
 
@@ -2526,4 +2570,47 @@ func ptrOffsets(x, y expr, sub bool, at pos) (expr, bool) {
 		op, v = "-", -v
 	}
 	return &binary{node{b.t, at}, op, b.x, &intConst{node{tLong, at}, v}}, true
+}
+
+// noteCopies notes the local array that a call of memcpy or memmove copies
+// all of an object to, or from: see saveArray.
+func noteCopies(fn expr, args []expr) {
+	f := fn
+	for {
+		switch e := f.(type) {
+		case *cast:
+			f = e.x
+			continue
+		case *decay:
+			f = e.x
+			continue
+		case *addrOf:
+			f = e.x
+			continue
+		}
+		break
+	}
+	v, ok := f.(*varRef)
+	if !ok || v.sym.kind != symFunc || len(args) != 3 {
+		return
+	}
+	switch v.sym.name {
+	case "memcpy", "memmove", "__builtin_memcpy", "__builtin_memmove":
+	default:
+		return
+	}
+	for i, a := range args[:2] {
+		for {
+			c, ok := a.(*cast)
+			if !ok {
+				break
+			}
+			a = c.x
+		}
+		if d, ok := a.(*decay); ok {
+			if v, ok := d.x.(*varRef); ok && v.sym.kind == symVar {
+				v.sym.copied |= 1 << i
+			}
+		}
+	}
 }
