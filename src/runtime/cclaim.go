@@ -285,6 +285,9 @@ func cClaim(s *mspan, i, p uintptr, elem *_type, n uintptr, load, c bool) {
 	// pointer of a type.
 	direct := load || cDirect(elem, c)
 	repair := false // words were claimed again: see cReclaim
+	// again is which of them, of the words from lo, were claimed for a
+	// pointer: the first of those that were for none (cReclaimed).
+	var again [2][8]uint64
 	for a := lo; a < hi; a += word {
 		w := (a - sbase) / word
 		want, id := uint32(cScalar), uint32(0)
@@ -383,10 +386,56 @@ func cClaim(s *mspan, i, p uintptr, elem *_type, n uintptr, load, c bool) {
 		}
 		if cReclaim(s, b, w, a, have, want, old, id, elem) {
 			repair = true
+			if k := (a - lo) / word; want >= cUntyped {
+				if k >= uintptr(len(again[0]))*64 {
+					cRepair(sbase+i*s.elemsize, s.cSizeOf(i))
+					cReclaimed(a, have, want, id)
+				} else if have < cUntyped {
+					again[0][k/64] |= 1 << (k % 64)
+				} else {
+					again[1][k/64] |= 1 << (k % 64)
+				}
+			}
 		}
 	}
 	if repair {
 		cRepair(sbase+i*s.elemsize, s.cSizeOf(i))
+		for t, have := range [2]uint32{cScalar, cUntyped} {
+			for k, m := range again[t] {
+				for ; m != 0; m &= m - 1 {
+					a := lo + (uintptr(k)*64+uintptr(sys.TrailingZeros64(m)))*word
+					w := (a - sbase) / word
+					var id uint32
+					if ids := s.cIDsOf(); ids != nil {
+						id = atomic.Load(ids.word(w))
+					}
+					cReclaimed(a, have, cClass(b, w), id)
+				}
+			}
+		}
+	}
+}
+
+// cReclaimed looks again at the word at a, which was of the class have
+// and was claimed again for want and id, once the pointers that were
+// converted before are taken away (cRepair). Another thread may have
+// stored through one of those after the word was claimed and before the
+// world was stopped: an integer, or a pointer of the type that the word
+// was for. Nobody has stored a pointer there yet that the word may hold,
+// for that is what this conversion is to give.
+func cReclaimed(a uintptr, have, want, id uint32) {
+	switch {
+	case want < cUntyped:
+	case have >= cUntyped:
+		if want == cTyped && id != 0 && id < cGoID {
+			cNarrow(a, id)
+		}
+	default:
+		p := (*uintptr)(unsafe.Pointer(a))
+		v := atomic.Loaduintptr(p)
+		if v >= minLegalPointer && v&(cPoison|cPtrBits) == 0 && !cVirtValue(v) && !(want == cTyped && id >= cGoID) {
+			atomic.Casuintptr(p, v, v|cPoison)
+		}
 	}
 }
 
@@ -1147,6 +1196,7 @@ func cStoreReclaim(a, n uintptr, want uint32) bool {
 	base := s.base() + i*s.elemsize
 	size := s.cSizeOf(i)
 	lo, hi := alignDown(a, word), min(alignUp(a+n, word), alignUp(base+size, word))
+	was := cClass(b, (lo-s.base())/word)
 	for x := lo; x < hi; x += word {
 		w := (x - s.base()) / word
 		have := cClass(b, w)
@@ -1158,6 +1208,9 @@ func cStoreReclaim(a, n uintptr, want uint32) bool {
 	}
 	if mode == 0 {
 		cRepair(base, size)
+		if want == cUntyped && hi-lo == word {
+			cReclaimed(lo, was, want, 0)
+		}
 	}
 	return true
 }

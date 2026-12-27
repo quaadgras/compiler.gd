@@ -497,12 +497,18 @@ func checkptrConvCLoad(p unsafe.Pointer, elem *_type, n uintptr) unsafe.Pointer 
 // tried says that cConvFast did not take the conversion.
 func checkptrConvC1(p unsafe.Pointer, elem *_type, load, tried bool) unsafe.Pointer {
 	// (If the stack was copied the address that was looked up is of
-	// the old one: checkptrArithmeticC.)
+	// the old one: checkptrArithmeticC. And if the world was stopped to
+	// take pointers away, crepair.go, the words that this claimed may be
+	// claimed for something else since, by another thread: that took the
+	// pointers of the compiled code away, but not the one that is here.
+	// After a repair of its own it is asked once more, and changes
+	// nothing then. Nothing after the last look lets the goroutine be
+	// stopped before the compiled code has the pointer.)
 	for {
 		gp := getg()
-		moves := gp.stackMoves
+		moves, repairs := gp.stackMoves, cRepairs.Load()
 		r := checkptrConvCMoved(p, elem, load, tried)
-		if gp.stackMoves == moves {
+		if gp.stackMoves == moves && cRepairs.Load() == repairs {
 			return r
 		}
 		tried = false
