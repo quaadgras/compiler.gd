@@ -232,7 +232,9 @@ func cRepairWorld(cur *g, pc, sp, lo, hi uintptr) {
 			}
 			continue
 		}
-		if s.spanclass.noscan() {
+		if s.spanclass.noscan() || cCopiedIn(s.base()) {
+			// (What is kept in cCopied is asked about when it is
+			// used.)
 			continue
 		}
 		for next, top := s.base(), s.limit&^(word-1); next < top; {
@@ -247,9 +249,7 @@ func cRepairWorld(cur *g, pc, sp, lo, hi uintptr) {
 			base := s.base() + i*s.elemsize
 			limit := base + s.elemsize
 			next = limit
-			if s.isFree(i) || base == uintptr(unsafe.Pointer(cCopied.t.Load())) {
-				// (What is kept there is asked about when it
-				// is used.)
+			if s.isFree(i) {
 				continue
 			}
 			typ, tbase := checkptrObjectType(s, base)

@@ -86,6 +86,7 @@ var cClaimStats struct {
 	narrowed atomic.Uint64 // words that held a pointer to anything, claimed for a typed pointer
 	forged   atomic.Uint64 // words claimed for a pointer that held something else than a pointer, and not 0
 	bytes    atomic.Uint64 // words claimed for a pointer that bytes were written in
+	lost     atomic.Uint64 // pointers that cCopied had no room for
 }
 
 // cClaimCounting is set if the first claims that are made at once
@@ -103,7 +104,8 @@ func cClaimReport() {
 	print("c claims: ", st.claims.Load(), " words claimed, ", st.reclaims.Load(), " claimed again, ",
 		st.narrowed.Load(), " untyped pointers typed, ", st.forged.Load(), " pointers of what was none, ",
 		st.bytes.Load(), " pointers written over with bytes, ", cIntPtrs.Load(), " integers that were addresses made pointers, ",
-		cRepairs.Load(), " times the world was stopped for it\n")
+		cRepairs.Load(), " times the world was stopped for it, ",
+		st.lost.Load(), " pointers lost\n")
 }
 
 // cTypeID returns the number that stands for the type t in the ids of a
@@ -701,29 +703,74 @@ func cClaimScalars(b *cBits, w, k uintptr) bool {
 // an allocator of its own gave memory again that had integers there, and
 // the first thing that the program did with it was to copy a struct to it.
 // The word does not say so, and what is stored in it as an integer may be
-// anything. So the last such copies are kept here, the pointer with the
+// anything. So such copies are kept here, the pointer with the
 // address of the word, and so is the pointer that a word had when it was
 // claimed for something else (which may have been by an address that the
 // program never used, and then the word is claimed for the pointer again).
 // If the word has that very value when it is claimed
 // for a pointer, it is a pointer that the program was given, which is alive,
-// since this has it. (One that is kept no more is an integer, as ever.)
+// since this has it.
+//
+// None is forgotten while the word has the pointer: the program would find
+// one that it cannot use, or that is null to it, where it stored a good one,
+// and only where two addresses happened to share a place here. So the table
+// is probed from a word's place on, and a larger one takes its place when it
+// is half full, with those of the words that have the pointer still.
 var cCopied struct {
-	lock mutex
-	t    atomic.Pointer[[cCopiedMax]cCopy] // nil until there is one
+	lock   mutex
+	t      atomic.Pointer[cCopyTable] // nil until there is one
+	moving atomic.Int32               // the copies that are kept for words that do not have them yet
+}
+
+type cCopyTable struct {
+	e    []cCopy // a power of two of them
+	used int     // that have an address; under cCopied.lock
+	was  []cCopy // those of the table before, so that nothing else is where they are (cCopiedIn)
 }
 
 type cCopy struct {
-	at uintptr
+	at uintptr // the address of the word: never 0 again, but another's if the word lost the pointer
 	p  unsafe.Pointer
 }
 
-// cCopiedMax is how many are kept: one for each word of 128 KB that is in
-// use for one thing and another, before one takes another's place.
-const cCopiedMax = 1 << 14
+// cCopiedMin is how many there is room for at first.
+const cCopiedMin = 1 << 14
 
-func cCopiedSlot(a uintptr) uintptr {
-	return (a/goarch.PtrSize ^ a/goarch.PtrSize/cCopiedMax*31) % cCopiedMax
+// find returns the entry of the word at a, and nil if there is none: then
+// free is the one to put it in, if there is one. It takes no lock: what an
+// entry has is to be asked for under it.
+func (t *cCopyTable) find(a uintptr) (e, free *cCopy) {
+	n := uintptr(len(t.e))
+	i := a/goarch.PtrSize ^ a/goarch.PtrSize/cCopiedMin*31
+	for k := uintptr(0); k < n; k++ {
+		e := &t.e[(i+k)&(n-1)]
+		switch atomic.Loaduintptr(&e.at) {
+		case a:
+			return e, nil
+		case 0:
+			return nil, e
+		}
+	}
+	return nil, nil
+}
+
+// has reports whether the word at e.at has e's pointer still, with
+// whatever bits, or may have it.
+func (e *cCopy) has() bool {
+	if cCopied.moving.Load() != 0 {
+		return true
+	}
+	s := spanOfHeap(e.at)
+	if s == nil {
+		return false
+	}
+	if sg := atomic.Load(&s.sweepgen); sg != mheap_.sweepgen && sg != mheap_.sweepgen+3 {
+		// It may be swept now, and its memory be given back. One that
+		// was swept is there until the collector's next cycle, which
+		// waits for this m.
+		return true
+	}
+	return (atomic.Loaduintptr((*uintptr)(unsafe.Pointer(e.at)))^uintptr(e.p))&^(cPtrBits|cPoison) == 0
 }
 
 // cCopiedAdd keeps that the pointer v is or was in the word at a.
@@ -736,36 +783,105 @@ func cCopiedAdd(a, v uintptr) {
 	}
 	c := &cCopied
 	mp := acquirem()
-	t := c.t.Load()
-	if t == nil {
-		if getg() == mp.g0 || mp.mallocing != 0 {
-			releasem(mp)
-			return
+	// (On g0, in a repair, nothing can be allocated: the other half of
+	// the table is for that.)
+	grows := getg() != mp.g0 && mp.mallocing == 0
+	for {
+		t := c.t.Load()
+		if grows && (t == nil || t.used >= len(t.e)/2) {
+			cCopiedGrow(t)
+			continue
 		}
-		t = new([cCopiedMax]cCopy)
-		if !c.t.CompareAndSwap(nil, t) {
-			t = c.t.Load()
+		if t == nil {
+			break
+		}
+		lock(&c.lock)
+		if c.t.Load() != t {
+			unlock(&c.lock)
+			continue
+		}
+		e, free := t.find(a)
+		if e == nil {
+			if e = free; e == nil {
+				// Full, in one repair: as if it had not been kept.
+				unlock(&c.lock)
+				cClaimStats.lost.Add(1)
+				break
+			}
+			t.used++
+		}
+		// (The pointer first: who finds the address asks for it under
+		// the lock.)
+		e.p = unsafe.Pointer(v)
+		atomic.Storeuintptr(&e.at, a)
+		unlock(&c.lock)
+		break
+	}
+	releasem(mp)
+}
+
+// cCopiedGrow puts a table in the place of t, which is half full or nil,
+// with room for four times what is to be kept of it.
+func cCopiedGrow(t *cCopyTable) {
+	c := &cCopied
+	n := cCopiedMin
+	if t != nil {
+		live := 0
+		lock(&c.lock)
+		for i := range t.e {
+			if e := &t.e[i]; e.at != 0 && e.has() {
+				live++
+			}
+		}
+		unlock(&c.lock)
+		for n < 4*live {
+			n *= 2
 		}
 	}
-	e := &t[cCopiedSlot(a)]
+	to := &cCopyTable{e: make([]cCopy, n)}
 	lock(&c.lock)
-	atomic.Storeuintptr(&e.at, a)
-	e.p = unsafe.Pointer(v)
+	if c.t.Load() != t {
+		unlock(&c.lock) // another thread did it
+		return
+	}
+	if t != nil {
+		to.was = t.e
+		for i := range t.e {
+			e := &t.e[i]
+			if e.at == 0 || !e.has() {
+				continue
+			}
+			_, free := to.find(e.at)
+			if free == nil || to.used >= n/2 {
+				// More than there were a moment ago: again.
+				unlock(&c.lock)
+				return
+			}
+			free.p = e.p
+			atomic.Storeuintptr(&free.at, e.at)
+			to.used++
+		}
+	}
+	c.t.Store(to)
 	unlock(&c.lock)
-	releasem(mp)
+}
+
+// cCopiedIn reports whether base is where the entries of cCopied are, or
+// those of the table before it, which is not freed yet: a span of their own.
+func cCopiedIn(base uintptr) bool {
+	t := cCopied.t.Load()
+	return t != nil && (base == uintptr(unsafe.Pointer(&t.e[0])) || len(t.was) != 0 && base == uintptr(unsafe.Pointer(&t.was[0])))
 }
 
 // cCopiedAt returns the pointer that is kept for the word at a, or 0.
 func cCopiedAt(a uintptr) (v uintptr) {
 	c := &cCopied
-	t := c.t.Load()
-	if t == nil {
+	if c.t.Load() == nil {
 		return 0
 	}
 	mp := acquirem()
-	e := &t[cCopiedSlot(a)]
 	lock(&c.lock)
-	if e.at == a {
+	if e, _ := c.t.Load().find(a); e != nil {
 		v = uintptr(e.p)
 	}
 	unlock(&c.lock)
@@ -775,8 +891,9 @@ func cCopiedAt(a uintptr) (v uintptr) {
 
 // cCopiedMove keeps, for the words that are about to be copied from src to
 // dst, the pointers that are kept for them and that they still have: a
-// block that is moved (realloc) takes them along.
-func cCopiedMove(t *[cCopiedMax]cCopy, dst, src, n uintptr) {
+// block that is moved (realloc) takes them along. It reports whether there
+// are any: then the caller says when they are copied (cCopied.moving).
+func cCopiedMove(dst, src, n uintptr) (moving bool) {
 	const word = goarch.PtrSize
 	if (dst^src)&(word-1) != 0 {
 		return // no word is copied whole
@@ -784,6 +901,10 @@ func cCopiedMove(t *[cCopiedMax]cCopy, dst, src, n uintptr) {
 	one := func(a uintptr) {
 		// (The word is there: its bytes are copied.)
 		if v := atomic.Loaduintptr((*uintptr)(unsafe.Pointer(a))); v != 0 && cCopiedHas(a, v) {
+			if !moving {
+				moving = true
+				cCopied.moving.Add(1)
+			}
 			cCopiedAdd(a-src+dst, v)
 		}
 	}
@@ -794,19 +915,21 @@ func cCopiedMove(t *[cCopiedMax]cCopy, dst, src, n uintptr) {
 	if s := spanOfHeap(src); s == nil || src+n > s.limit || cMoveBounds(unsafe.Pointer(src), n) == nil {
 		return // cMoveBounds stops what is out of its object
 	}
-	if (hi-lo)/word <= cCopiedMax {
+	t := cCopied.t.Load()
+	if (hi-lo)/word <= uintptr(len(t.e)) {
 		for a := lo; a < hi; a += word {
-			if atomic.Loaduintptr(&t[cCopiedSlot(a)].at) == a {
+			if e, _ := t.find(a); e != nil {
 				one(a)
 			}
 		}
 		return
 	}
-	for i := range t {
-		if a := atomic.Loaduintptr(&t[i].at); lo <= a && a < hi {
+	for i := range t.e {
+		if a := atomic.Loaduintptr(&t.e[i].at); lo <= a && a < hi {
 			one(a)
 		}
 	}
+	return
 }
 
 // cCopiedClean returns the pointer v that the word at a holds, without cEnd
@@ -2063,6 +2186,13 @@ func cMoveCheck(d, sr, n uintptr, apply bool) (fix bool) {
 			if sid != did {
 				throw("checkptr: memory copied over a string, a slice or an interface of Go's")
 			}
+		case sc < cUntyped && (dc == cUntyped || did < cGoID) && v >= minLegalPointer && v&cPtrBits == 0 && cCopiedHas(a, v):
+			// The pointer that was in the word before the program
+			// looked at it as an integer, which c23Memmove keeps
+			// for the word that it is copied to.
+			if dc == cTyped {
+				nv = cConvProbe(v, did)
+			}
 		case sc < cUntyped:
 			// Bytes, or an integer.
 			switch {
@@ -2129,10 +2259,11 @@ func c23Memmove(dst, src unsafe.Pointer, n uintptr) {
 		return
 	}
 	dst, src = cRevive(dst), cRevive(src)
-	if t := cCopied.t.Load(); t != nil && n >= goarch.PtrSize {
-		cCopiedMove(t, uintptr(dst)&^cPtrBits, uintptr(src)&^cPtrBits, n)
-	}
+	moving := cCopied.t.Load() != nil && n >= goarch.PtrSize && cCopiedMove(uintptr(dst)&^cPtrBits, uintptr(src)&^cPtrBits, n)
 	if cMoveFast(uintptr(dst), uintptr(src), n) {
+		if moving {
+			cCopied.moving.Add(-1)
+		}
 		return
 	}
 	ds := cMoveBounds(dst, n)
@@ -2155,6 +2286,9 @@ func c23Memmove(dst, src unsafe.Pointer, n uintptr) {
 		cMoveCheck(uintptr(dst), uintptr(src), n, true)
 	}
 	releasem(mp)
+	if moving {
+		cCopied.moving.Add(-1)
+	}
 }
 
 // c23Memmove1 is the copy of c23Memmove: the words of it that may be whole
@@ -2223,6 +2357,7 @@ func c23Memmove1(dst, src unsafe.Pointer, n uintptr, ds, ss *mspan) {
 	// an object of Go's, or a variable of the stack or of the data.
 	// (What has none claims nothing where it is copied to: bytes.)
 	typedSrc := false
+	moving := false // cCopied has words that are not copied yet
 	if ss == nil {
 		_, _, typ, typed, state := checkptrVar(sw)
 		typedSrc = state == varFound && typed && typ != nil && typ.Pointers()
@@ -2309,6 +2444,10 @@ func c23Memmove1(dst, src unsafe.Pointer, n uintptr, ds, ss *mspan) {
 					continue
 				}
 				if c, _ := cWordOf(sw + (i+j)*word); c != cUnknown && c >= cUntyped {
+					if !moving {
+						moving = true
+						cCopied.moving.Add(1)
+					}
 					cCopiedAdd(wlo+(i+j)*word, *(*uintptr)(unsafe.Pointer(sw + (i+j)*word)))
 				}
 			}
@@ -2323,6 +2462,9 @@ func c23Memmove1(dst, src unsafe.Pointer, n uintptr, ds, ss *mspan) {
 		}
 	}
 	memmove(dst, src, n)
+	if moving {
+		cCopied.moving.Add(-1)
+	}
 	if tables {
 		cVirtTagWords(d, d+n)
 	}

@@ -2355,6 +2355,21 @@ func SetCReclaim(v int32) int32 {
 	return old
 }
 
+// CCopiedAdd keeps the pointer v for the word at a, and CCopiedHas reports
+// whether it is kept.
+func CCopiedAdd(a, v unsafe.Pointer)      { cCopiedAdd(uintptr(a), uintptr(v)) }
+func CCopiedHas(a, v unsafe.Pointer) bool { return cCopiedHas(uintptr(a), uintptr(v)) }
+
+// CCopiedSize returns how many places cCopied has, and how many of them
+// are used.
+func CCopiedSize() (n, used int) {
+	t := cCopied.t.Load()
+	if t == nil {
+		return 0, 0
+	}
+	return len(t.e), t.used
+}
+
 func CTag(p unsafe.Pointer) unsafe.Pointer { return unsafe.Pointer(uintptr(p) | cPtrTag) }
 
 func CUntag(p unsafe.Pointer) unsafe.Pointer { return unsafe.Pointer(uintptr(p) &^ cPtrTag) }

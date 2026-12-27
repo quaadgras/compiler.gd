@@ -725,3 +725,52 @@ func TestCSpanTag(t *testing.T) {
 	}
 	runtime.KeepAlive(raw)
 }
+
+// No pointer that is kept for a word is forgotten while the word has it,
+// however many there are, and those that a word lost make room.
+func TestCCopied(t *testing.T) {
+	const n = 60000
+	block := (*[n]unsafe.Pointer)(runtime.MallocC(n * unsafe.Sizeof(uintptr(0))))
+	to := (*[n]byte)(runtime.MallocC(n))
+	if block == nil || to == nil {
+		t.Fatal("no memory")
+	}
+	keep := func(from, to0 int) {
+		for i := from; i < to0; i++ {
+			block[i] = unsafe.Pointer(&to[i])
+			runtime.CCopiedAdd(unsafe.Pointer(&block[i]), block[i])
+		}
+	}
+	check := func(from, to0 int) {
+		t.Helper()
+		lost := 0
+		for i := from; i < to0; i++ {
+			if !runtime.CCopiedHas(unsafe.Pointer(&block[i]), unsafe.Pointer(&to[i])) {
+				lost++
+			}
+		}
+		if lost != 0 {
+			t.Errorf("%d of %d pointers were forgotten", lost, to0-from)
+		}
+	}
+	keep(0, n)
+	check(0, n)
+	runtime.GC()
+	check(0, n)
+
+	// Most words lose theirs, again and again: the rest are kept, in no
+	// more room.
+	size, _ := runtime.CCopiedSize()
+	for range 20 {
+		for i := 1000; i < n; i++ {
+			block[i] = nil
+		}
+		keep(1000, n)
+	}
+	check(0, n)
+	if now, _ := runtime.CCopiedSize(); now > 2*size {
+		t.Errorf("room for %d, was %d", now, size)
+	}
+	runtime.KeepAlive(block)
+	runtime.KeepAlive(to)
+}
