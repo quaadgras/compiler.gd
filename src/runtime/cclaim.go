@@ -816,6 +816,27 @@ var (
 //
 //go:nosplit
 func c23Header(p unsafe.Pointer) (d, n, m, b8, sh, bits uintptr) {
+	// What most are: into a small object of C's of a page that was looked
+	// up before. A pointer with a bit that says more of it, an integer and
+	// an address of the stack are of no page that is kept, so this asks
+	// nothing else.
+	if pp := getg().m.p.ptr(); pp != nil {
+		a := uintptr(p)
+		he := &pp.cHeaders[a/pageSize%uintptr(len(pp.cHeaders))]
+		if he.page == a/pageSize && he.epoch == cHeaderEpoch.Load() && a < he.limit && !he.large {
+			i := uintptr(uint64(a-he.base) * uint64(he.divMul) >> 32)
+			base := i * he.elemsize
+			size := uintptr(*(*uint16)(unsafe.Pointer(he.sizes + i*2)))
+			return a - he.base - base, size, size, base, 3, he.bits
+		}
+	}
+	return c23HeaderRest(p)
+}
+
+// c23HeaderRest is c23Header for any other pointer.
+//
+//go:nosplit
+func c23HeaderRest(p unsafe.Pointer) (d, n, m, b8, sh, bits uintptr) {
 	sh, bits = 63, uintptr(unsafe.Pointer(&cStoreFree))
 	a := uintptr(p) &^ cPtrBits
 	if uintptr(p)&cPoison != 0 || a < minLegalPointer {

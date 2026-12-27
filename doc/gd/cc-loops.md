@@ -151,3 +151,53 @@ A loop is there twice if it is copied, so it is not copied if it has more
 than 400 values or 48 blocks, if no check of it can be left out, or if it
 has other loops in it. `-d=cloops=1` turns the pass off, and `-d=cloops=2`
 says of each loop what was made of it.
+
+## What it is worth
+
+Instructions for each element of loops over 1000 (perf stat, amd64):
+
+| Loop | gcc -O2 | checks off | before | now |
+| --- | --- | --- | --- | --- |
+| `for (p = a; p < a + n; p++) s += *p` | 3 | 8 | 240 | 7 |
+| `while (*p) s += *p++` | 5 | 6 | 39 | 9 |
+| `c[i] = a[i] * 2 + b[i]` | 7 | 8 | 144 | 8 |
+| a column of a matrix | 3 | 8 | 45 | 11 |
+| members of a struct, `p != e` | 8 | 9 | 68 | 16 |
+| `s += h->a[i]`, `i < h->n` | 5 | 10 | 129 | 7 |
+| `h->e[i].name`, a struct with pointers | 9 | 14 | 755 | 59 |
+| `if (a[i] == x) return i` | 5 | 8 | 44 | 8 |
+| `while ((*d++ = *s++))` | 5 | 7 | 107 | 33 |
+| `h[b[i]]++` | 5 | 6 | 101 | 60 |
+
+The last two keep a check for each element: of a byte that is stored, and
+of an index that is loaded. A loop of four elements costs what it did, and
+nothing is gained in code without a loop.
+
+SQLite has 1001 loops with checks: 507 are copied, 434 have no check that
+can be left out and 54 are too large. It is 4.5% larger for it and takes
+10% more instructions to compile; Lua is 0.8% larger. What keeps a check
+most often is a pointer that the loop loads and might have changed
+(`s->a[i]` where the loop stores or calls), and next a pointer that steps
+by another amount each time.
+
+## Calls through a pointer
+
+A call through a pointer to a function asks what the pointer is to and
+whether that is of the type of the call (`c23.Typed`). On linux/amd64 the
+pointer that C has is the address of an entry point that native code can
+call, and its number is that of the function in a table
+(`callbackFuncAt`); elsewhere it is the address of the descriptor. Both
+are asked first and without a call. Nothing is remembered that can become
+wrong: an entry point is given to one function before C has its address
+and to no other after, a descriptor that was found to be one is kept by
+the table that says so, and neither the functions of a descriptor nor
+their types change. The type is compared at each call.
+
+Nothing is remembered at the call itself: a program that has one call for
+many functions, as an interpreter does, would find another there each
+time, and one more word at every call is one more line of the cache.
+
+Most of the rest of such a call is what the function does first, which is
+to look up the pointers that it was given: `c23Header` asks whether the
+page is one that it has before anything else, since a pointer with a bit
+and an address of the stack are of no page that it keeps.

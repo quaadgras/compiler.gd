@@ -593,7 +593,7 @@ func callbackFuncAt(p *Void) *Func {
 		return nil
 	}
 	id := uint32(d / 32)
-	if c := callbackFuncs[id/callbackChunk].Load(); c != nil {
+	if c := callbackFuncs[id/callbackChunk%callbackChunks].Load(); c != nil {
 		return c[id%callbackChunk]
 	}
 	return nil

@@ -33,3 +33,6 @@ func sealPtr(p unsafe.Pointer) unsafe.Pointer
 
 //go:linkname unsealPtr runtime.c23Unseal
 func unsealPtr(p unsafe.Pointer, t *abi.Type) unsafe.Pointer
+
+// funcSeen: the pointer is not the object's address here (unseal).
+func funcSeen(p *Void) *Func { return nil }

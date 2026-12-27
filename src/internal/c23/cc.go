@@ -257,7 +257,10 @@ func funcAt(p *Void) *Func {
 //
 //go:noinline
 func FuncOf[F any](p *Void) F {
-	fn := funcAt(p)
+	fn := funcKnown(p)
+	if fn == nil {
+		fn = funcAt(p)
+	}
 	if f, ok := fn.f.(F); ok {
 		return f
 	}
@@ -288,6 +291,32 @@ func FuncOf[F any](p *Void) F {
 //go:noinline
 //go:nocheckptr
 func Typed(p *Void, t unsafe.Pointer, slow func(*Void) unsafe.Pointer) unsafe.Pointer {
+	if fn := funcKnown(p); fn != nil {
+		if e := (*abi.EmptyInterface)(unsafe.Pointer(&fn.t)); unsafe.Pointer(e.Type) == t {
+			return e.Data
+		}
+	}
+	return typedRest(p, t, slow)
+}
+
+// funcKnown is funcAt for what nearly every call is through, without a
+// call: the address of an entry point (callbackFuncAt), whose function is
+// set before C has the address and is never another, or where a system has
+// none of those an object that was called before (funcSeen). It returns
+// nil for what is neither, which funcAt looks up.
+func funcKnown(p *Void) *Func {
+	if fn := callbackFuncAt(p); fn != nil {
+		return fn
+	}
+	return funcSeen(p)
+}
+
+// typedRest is Typed for a function that was not called of late, or one
+// of another type.
+//
+//go:noinline
+//go:nocheckptr
+func typedRest(p *Void, t unsafe.Pointer, slow func(*Void) unsafe.Pointer) unsafe.Pointer {
 	fn := funcAt(p)
 	if e := (*abi.EmptyInterface)(unsafe.Pointer(&fn.t)); unsafe.Pointer(e.Type) == t {
 		return e.Data
