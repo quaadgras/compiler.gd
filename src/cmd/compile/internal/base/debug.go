@@ -25,6 +25,7 @@ type DebugFlags struct {
 	SlowFunc              int    `help:"print the functions that take the back end this many milliseconds or more" concurrent:"ok"`
 	Units                 int    `help:"print how many of the files compiled by themselves (//go:unit) were compiled and not taken from the cache" concurrent:"ok"`
 	NoUnitEsc             int    `help:"compile each unit without what escape analysis finds of the other units' functions" concurrent:"ok"`
+	CLoops                int    `help:"with 1, do not make copies of C's loops that check their pointers before them; with 2, print what is made of each loop" concurrent:"ok"`
 	CHeaders              int    `help:"with 1, leave the checks of C's pointers and its stores of pointers to the runtime, each a call" concurrent:"ok"`
 	Checkptr              int    `help:"instrument unsafe pointer conversions\n0: instrumentation disabled\n1: conversions involving unsafe.Pointer are instrumented\n2: conversions to unsafe.Pointer force heap allocation" concurrent:"ok"`
 	Closure               int    `help:"print information about closure compilation"`

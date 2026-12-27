@@ -262,6 +262,11 @@ made of that one by an offset or an index
   whole check and says what it finds; the comparison only lets through
   what the call would have.
 
+In a loop the checks are made once, before it, for as many of its
+iterations as they are then known to pass for, and those run in a copy of
+the loop without them (`cmd/compile/internal/ssa/cloops.go`,
+[cc-loops.md](cc-loops.md)).
+
 `-d=cheaders=1` leaves every check to the runtime, as `-N` and 32-bit
 targets do. `TestChecks` in cmd/cc runs C whose pointers leave their
 objects both ways.

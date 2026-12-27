@@ -7131,6 +7131,8 @@ const (
 	OpVarDef
 	OpVarLive
 	OpC23Slow
+	OpC23Off
+	OpC23Lim
 	OpC23ShadowCheck
 	OpC23KeepArith
 	OpC23KeepConvLoad
@@ -107775,6 +107777,17 @@ var opcodeTable = [...]opInfo{
 		name:    "C23Slow",
 		auxType: auxInt64,
 		argLen:  3,
+		generic: true,
+	},
+	{
+		name:    "C23Off",
+		argLen:  3,
+		generic: true,
+	},
+	{
+		name:    "C23Lim",
+		auxType: auxInt64,
+		argLen:  2,
 		generic: true,
 	},
 	{

@@ -620,6 +620,13 @@ var genericOps = []opData{
 	// alignment that arg0 is to have <<8 and the size that it is
 	// converted to <<16.
 	{name: "C23Slow", argLength: 3, aux: "Int64", typ: "Bool"}, // arg2=mem
+	// C23Off is where arg0, a pointer made of the pointer arg1, is in what
+	// arg1 points into, as c23Header says, and C23Lim the offset from which
+	// what a C23Slow of the same auxint asks about does not fit there: 0 if
+	// nothing is known of arg1. "c loops" makes them and "c headers" makes
+	// of them what it knows.
+	{name: "C23Off", argLength: 3, typ: "Uintptr"},               // arg2=mem
+	{name: "C23Lim", argLength: 2, aux: "Int64", typ: "Uintptr"}, // arg1=mem
 	// The check of a C23Slow that a stub of the runtime makes with the
 	// shadow of C's memory (cheaders.go's cShadowSite): true if the
 	// runtime is to see arg0, a pointer. auxint is the stub's number

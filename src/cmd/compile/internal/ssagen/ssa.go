@@ -186,6 +186,8 @@ func InitConfig(gd *base.Invocation) {
 	ir.Syms(gd).
 		C23Header = typecheck.LookupRuntimeFunc(gd, "c23Header")
 	ir.Syms(gd).
+		C23Run = typecheck.LookupRuntimeFunc(gd, "c23Run")
+	ir.Syms(gd).
 		CheckPtrView = typecheck.LookupRuntimeFunc(gd, "checkptrView")
 	ir.Syms(gd).
 		CheckPtrViewKept = typecheck.LookupRuntimeFunc(gd, "checkptrViewKept")
@@ -10652,6 +10654,8 @@ func (e *ssafn) Syslook(name string) *obj.LSym {
 		return ir.Syms(e.gd).SliceHdrNotInHeap
 	case "c23Header":
 		return ir.Syms(e.gd).C23Header
+	case "c23Run":
+		return ir.Syms(e.gd).C23Run
 	case "checkptrArithmeticC":
 		return ir.Syms(e.gd).CheckPtrArithmeticC
 	case "checkptrArithmeticC1":

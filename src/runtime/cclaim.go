@@ -2187,3 +2187,141 @@ func cMoveFast(d, s, n uintptr) bool {
 	memmove(unsafe.Pointer(d), unsafe.Pointer(s), n)
 	return true
 }
+
+// c23Run is what the compiled code asks before a loop of C's about the
+// words that the loop is to use through a pointer that steps by stride
+// bytes (cmd/compile/internal/ssa/cloops.go): for how many of n
+// iterations, from the first, the words of what the pointer points to
+// have a class now. what is the class, and the size of what is pointed
+// to <<8, which is in what p points into for all n; if elem is not nil
+// it is what is pointed to, a type with pointers, and the class is that
+// of a pointer of a type.
+//
+// The result has p, which the loop computes its pointers from: as an
+// unsafe.Pointer, so that a repair takes it away wherever it is
+// (crepair.go), and with it what the loop was told here. A word that
+// nothing claimed ends the run: the first claim of one makes no repair.
+//
+// (Nothing that it calls grows the stack once p is looked up.)
+func c23Run(p unsafe.Pointer, n uint64, stride, what uintptr, elem *_type) (unsafe.Pointer, uint64) {
+	const word = goarch.PtrSize
+	class, size := uint64(what&3), what>>8
+	if elem != nil {
+		return p, c23RunTyped(p, n, stride, elem)
+	}
+	d, _, _, b8, sh, bits := c23Header(p)
+	if sh != 3 || n == 0 {
+		return p, 0
+	}
+	x, run := d+b8, n
+	if stride == 0 {
+		n = 1
+	}
+	if stride == size && size%word == 0 {
+		// Each word after the other.
+		at, words, want := bits+x>>3, uintptr(n)*(size/word), cClassLows*class
+		w := uintptr(0)
+		for ; w+4*cClassPer <= words; w += 4 * cClassPer {
+			c := (*[4]uint64)(unsafe.Pointer(at + w))
+			if ((c[0]^want)|(c[1]^want)|(c[2]^want)|(c[3]^want))&(cClassLows*3) != 0 {
+				break
+			}
+		}
+		for ; w < words; w++ {
+			if uint64(*(*uint8)(unsafe.Pointer(at + w)))&3 != class {
+				break
+			}
+		}
+		return p, uint64(w / (size / word))
+	}
+	for i := uint64(0); i < n; i++ {
+		for w := x >> 3; w <= (x+size-1)>>3; w++ {
+			if uint64(*(*uint8)(unsafe.Pointer(bits + w)))&3 != class {
+				return p, i
+			}
+		}
+		x += stride
+	}
+	return p, run
+}
+
+// c23RunTyped is c23Run for a type with pointers: for how many of n
+// iterations the words of the value are claimed for just what elem has
+// there, as cConvFast asks of one, or are of a variable that is an elem
+// or an array of them. Of a union it says nothing: a conversion of one
+// may give another pointer (cUnionConv).
+func c23RunTyped(p unsafe.Pointer, n uint64, stride uintptr, elem *_type) uint64 {
+	const word = goarch.PtrSize
+	plan := cPlanOf(elem, true)
+	if plan == nil || n == 0 {
+		return 0
+	}
+	ids := unsafe.Slice(plan.ids, int(plan.nids))
+	for _, e := range ids {
+		if e.id >= cGoID {
+			return 0
+		}
+	}
+	// (From here on nothing grows the stack.)
+	a, run := uintptr(p), n
+	if a&(word-1) != 0 || stride&(word-1) != 0 {
+		return 0
+	}
+	if stride == 0 {
+		n = 1
+	}
+	h, base, _, ok := cHeaderOf(a)
+	if !ok {
+		vbase, _, typ, typed, state := checkptrVar(a)
+		if state != varFound || !typed || typ == nil || stride%elem.Size_ != 0 {
+			return 0
+		}
+		off := a - vbase
+		for typ != elem {
+			if typ.Kind() != abi.Array {
+				return 0
+			}
+			typ = (*arraytype)(unsafe.Pointer(typ)).Elem
+			if typ.Size_ == 0 {
+				return 0
+			}
+			off %= typ.Size_
+		}
+		if off != 0 {
+			return 0
+		}
+		return run
+	}
+	sids := (*mspan)(unsafe.Pointer(h.span)).cIDsOf()
+	if sids == nil && len(ids) != 0 {
+		return 0
+	}
+	if sids != nil && a-base == cUnionHeader && atomic.Load(sids.word((base-h.base)/word)) == cUnionValueID {
+		return 0
+	}
+	k := elem.Size_ / word
+	last := cClassesOf((k-1)%cClassPer + 1)
+	for i := uint64(0); i < n; i++ {
+		w := (a - h.base) / word
+		// (As the compiled code loads the classes: they are bytes.)
+		for j := uintptr(0); j < k; j += cClassPer {
+			x := *(*uint64)(unsafe.Pointer(h.bits + w + j))
+			if k-j <= cClassPer {
+				x &= last
+			}
+			if x != plan.classes(j/cClassPer) {
+				return i
+			}
+		}
+		for _, e := range ids {
+			if atomic.Load(sids.word(w+uintptr(e.word))) != e.id {
+				return i
+			}
+		}
+		if plan.word(0).want != cTyped && sids != nil && atomic.Load(sids.word(w)) >= cUnionStartID {
+			return i
+		}
+		a += stride
+	}
+	return run
+}

@@ -55,6 +55,7 @@ type SymsStruct struct {
 	CheckPtrStore             *obj.LSym
 	CheckPtrAlignmentLoad     *obj.LSym
 	C23Header                 *obj.LSym
+	C23Run                    *obj.LSym
 	CheckPtrView              *obj.LSym
 	CheckPtrViewKept          *obj.LSym
 	Deferproc                 *obj.LSym

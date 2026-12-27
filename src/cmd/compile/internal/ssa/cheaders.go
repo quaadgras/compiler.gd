@@ -103,7 +103,7 @@ func cheaders(f *Func) {
 	var sites []*Value
 	for _, b := range f.Blocks {
 		for _, v := range b.Values {
-			if v.Op != OpC23Slow {
+			if v.Op != OpC23Slow && v.Op != OpC23Off && v.Op != OpC23Lim {
 				continue
 			}
 			sites = append(sites, v)
@@ -127,18 +127,18 @@ func cheaders(f *Func) {
 		// of its checks, which cost little after the call.
 		not := map[*Value]bool{}
 		for _, v := range sites {
-			r := root(v.Args[1])
+			r := root(cSiteRoot(v))
 			if r == nil {
 				continue
 			}
-			if r.Op == OpLocalAddr || !cShadowSite(f, v, true) {
+			if v.Op != OpC23Slow || r.Op == OpLocalAddr || !cShadowSite(f, v, true) {
 				not[r] = true
 			}
 		}
 		rest := sites[:0]
 		for _, v := range sites {
-			r := root(v.Args[1])
-			if r != nil && not[r] || !cShadowSite(f, v, false) {
+			r := root(cSiteRoot(v))
+			if v.Op != OpC23Slow || r != nil && not[r] || !cShadowSite(f, v, false) {
 				rest = append(rest, v)
 			}
 		}
@@ -157,7 +157,7 @@ func cheaders(f *Func) {
 	})
 	byRoot := map[*Value][]*Value{}
 	for _, v := range sites {
-		if r := root(v.Args[1]); r != nil {
+		if r := root(cSiteRoot(v)); r != nil {
 			byRoot[r] = append(byRoot[r], v)
 		}
 	}
@@ -283,7 +283,7 @@ func cheaders(f *Func) {
 	// call's memory after.
 	var anchorAt func(b *Block, mem *Value, pos src.XPos, r *Value) *header
 	anchor := func(v, r *Value) *header {
-		return anchorAt(v.Block, v.Args[2], v.Pos, r)
+		return anchorAt(v.Block, v.MemoryArg(), v.Pos, r)
 	}
 	// endMem returns the memory at the end of b: lastMems is what
 	// findLastMems says, until a call is put somewhere.
@@ -350,7 +350,7 @@ func cheaders(f *Func) {
 
 	process := func(v *Value) {
 		b := v.Block
-		r := root(v.Args[1])
+		r := root(cSiteRoot(v))
 		if r == nil || !r.Type.IsPtrShaped() || r.Op == OpConstNil {
 			cSlowAlways(v)
 			return
@@ -432,7 +432,18 @@ func cheaders(f *Func) {
 			return
 		}
 
-		pos, mem := v.Pos, v.Args[2]
+		pos, mem := v.Pos, v.MemoryArg()
+		if v.Op == OpC23Lim {
+			switch v.AuxInt & 0xff {
+			case CSlowArith:
+				v.copyOf(result(h, 1))
+			case CSlowConv:
+				v.copyOf(fit(h, v.AuxInt>>16, false))
+			default:
+				v.copyOf(fit(h, v.AuxInt>>16, true))
+			}
+			return
+		}
 		check := v.AuxInt & 0xff
 		mask := v.AuxInt >> 8 & 0xff
 		q := b.NewValue2(pos, OpConvert, uintptrT, v.Args[0], mem)
@@ -441,6 +452,10 @@ func cheaders(f *Func) {
 		// the bit is out of it, and the runtime's.)
 		ra := b.NewValue2(pos, OpAnd64, uintptrT, b.NewValue2(pos, OpConvert, uintptrT, r, mem), f.ConstInt64(uintptrT, ^CEnd))
 		off := b.NewValue2(pos, OpAdd64, uintptrT, b.NewValue2(pos, OpSub64, uintptrT, q, ra), result(h, 0))
+		if v.Op == OpC23Off {
+			v.copyOf(off)
+			return
+		}
 		switch check {
 		case CSlowArith:
 			v.reset(OpLeq64U)
@@ -628,8 +643,24 @@ func cAddend(v *Value) *Value {
 	return nil
 }
 
+// cSiteRoot returns the pointer that v, a C23Slow, a C23Off or a C23Lim,
+// is about the object of.
+func cSiteRoot(v *Value) *Value {
+	if v.Op == OpC23Lim {
+		return v.Args[0]
+	}
+	return v.Args[1]
+}
+
 // cSlowAlways makes v, a C23Slow, true: the runtime makes the check.
+//
+// Of a C23Off or a C23Lim it makes 0: no pointer is known to be in
+// anything, and a loop is left as it is (cloops).
 func cSlowAlways(v *Value) {
+	if v.Op != OpC23Slow {
+		v.reset(OpConst64)
+		return
+	}
 	v.reset(OpConstBool)
 	v.AuxInt = 1
 }
@@ -749,7 +780,7 @@ func cRoots(f *Func) func(*Value) *Value {
 				// to check, as any that a comparison stops.)
 				if c := v.Args[0]; v.AuxInt == 0 && c.Op == OpStaticLECall {
 					switch c.Aux.(*AuxCall).Fn {
-					case f.fe.Syslook("checkptrArithmeticC"), f.fe.Syslook("checkptrArithmeticC1"), f.fe.Syslook("checkptrConvC"), f.fe.Syslook("checkptrConvCLoad"):
+					case f.fe.Syslook("c23Run"), f.fe.Syslook("checkptrArithmeticC"), f.fe.Syslook("checkptrArithmeticC1"), f.fe.Syslook("checkptrConvC"), f.fe.Syslook("checkptrConvCLoad"):
 						v = c.Args[0]
 						continue
 					}
