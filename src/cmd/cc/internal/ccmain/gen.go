@@ -34,8 +34,9 @@ type options struct {
 	main   bool   // C's main becomes the program's main
 	prefix string // of every package-level name: "_C23" in a package that
 	// imports "C", so that nothing clashes with the package's own names
-	undef bool   // a call of an undefined function panics, instead of being an error
-	unit  string // the unit's tag, if the Go is of one C file that Go compiles by itself (units.go)
+	undef   bool            // a call of an undefined function panics, instead of being an error
+	noViews map[string]bool // the unions that are no views (view.go)
+	unit    string          // the unit's tag, if the Go is of one C file that Go compiles by itself (units.go)
 	// In a package that the go command builds (PackageUnits): what no
 	// unit defines is not an error, but the linker's to find, in the Go
 	// of the program; with undef, what extern matches is.
@@ -697,6 +698,9 @@ func (g *gen) record(t *ctype) string {
 		keyTag = r.tdName // div_t and ldiv_t are not one mirror
 	}
 	fmt.Fprintf(&key, "%s|%d|%d|%v|%v|", keyTag, r.size, r.align, bytes, r.uptr)
+	if r.view {
+		key.WriteString("view|")
+	}
 	if !bytes || unnamedMember(t) {
 		for _, f := range r.fields {
 			fmt.Fprintf(&key, "%s:%d:%s;", f.name, f.off, typeKey(f.t))
@@ -784,6 +788,8 @@ func (g *gen) record(t *ctype) string {
 				b.WriteString("var _ = " + has + "\n\n")
 			}
 		}
+	} else if r.view {
+		fmt.Fprintf(&b, "// %s is C's %s, as Go sees it: a pointer to one is to any of its members.\ntype %s struct{ b [1]byte }\n\n", name, what, name)
 	} else if bytes {
 		// As cgo does for unions, Go sees the bytes. The tag tells
 		// internal/c23 that they may hold pointers C stores, whose
@@ -814,7 +820,7 @@ func (g *gen) record(t *ctype) string {
 			}
 		}
 	}
-	if g.o.debug {
+	if g.o.debug && !r.view {
 		// Go lays the mirror out as C lays the record out, or the
 		// package does not compile (cc -debug).
 		fmt.Fprintf(&b, "var _ [unsafe.Sizeof(%s{}) - %d]byte\nvar _ [%d - unsafe.Sizeof(%s{})]byte\n\n", name, r.size, r.size, name)

@@ -10,12 +10,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -64,19 +66,21 @@ const unitMarker = "//go:unit\n"
 // unitInfo is what a unit's translation tells the root, kept beside
 // its Go (tag.ccu).
 type unitInfo struct {
-	Tag     string
-	File    string
-	Options string            // the translation's options: another's Go is not this one's
-	Imports []string          // the packages its Go imports
-	Defs    []string          // the functions with external linkage that it defines
-	Undefs  map[string]string // those it calls and does not define: the Go name, and C's
-	Opaques []string          // the types it has only declared
-	Types   map[string]string // the classes it defines: the Go type, and its layout
-	Sigs    map[string]string // its functions and objects with external linkage: the Go name, and its type (unitSig)
-	Recs    map[string]string // the structs and unions of C's that those types name, and their members
-	Main    bool              // it has main
-	Sum     string            // the hash of its Go
-	Inputs  map[string]string // what the translation read, and its hash ("" for a file that was not there)
+	Tag        string
+	File       string
+	Options    string            // the translation's options: another's Go is not this one's
+	Imports    []string          // the packages its Go imports
+	Defs       []string          // the functions with external linkage that it defines
+	Undefs     map[string]string // those it calls and does not define: the Go name, and C's
+	Opaques    []string          // the types it has only declared
+	Types      map[string]string // the classes it defines: the Go type, and its layout
+	Sigs       map[string]string // its functions and objects with external linkage: the Go name, and its type (unitSig)
+	Recs       map[string]string // the structs and unions of C's that those types name, and their members
+	Views      []string          // the unions that are views in it (view.go)
+	ViewValues []string          // those that could be, and that it has objects of
+	Main       bool              // it has main
+	Sum        string            // the hash of its Go
+	Inputs     map[string]string // what the translation read, and its hash ("" for a file that was not there)
 }
 
 func (in *unitInfo) def(name string, dupok bool) {
@@ -418,7 +422,7 @@ func translateUnitFiles(files []unitFile, o options, dir, root string) (translat
 	var count atomic.Int64
 	one := func(i int) {
 		f, tag := files[i].path, files[i].tag
-		opts := fmt.Sprintf("%s|%s|%v|%v|%q|%s|%s|%x", o.pkg, o.prefix, o.debug, o.main && !o.link, files[i].incDirs, root, key, sha256.Sum256([]byte(files[i].pre+predefinedMacros())))
+		opts := fmt.Sprintf("%s|%s|%v|%v|%v|%q|%s|%s|%x", o.pkg, o.prefix, o.debug, o.noViews, o.main && !o.link, files[i].incDirs, root, key, sha256.Sum256([]byte(files[i].pre+predefinedMacros())))
 		goFile, infoFile := filepath.Join(dir, tag+".go"), filepath.Join(dir, tag+".ccu")
 		if old := readUnitInfo(infoFile); old != nil && old.Options == opts && old.File == files[i].name {
 			fresh := true
@@ -456,7 +460,7 @@ func translateUnitFiles(files []unitFile, o options, dir, root string) (translat
 			errs[i] = err
 			return
 		}
-		u, err := parse(f, toks)
+		u, err := parse(f, toks, o.noViews)
 		if err != nil {
 			errs[i] = err
 			return
@@ -475,6 +479,7 @@ func translateUnitFiles(files []unitFile, o options, dir, root string) (translat
 		// not kept with it.)
 		info := new(unitInfo)
 		*info = pg.info
+		info.Views, info.ViewValues = u.viewsUsed(), slices.Sorted(maps.Keys(u.viewValues))
 		info.Tag, info.File, info.Options = tag, files[i].name, opts
 		info.Sum = hash16(src)
 		info.Inputs = map[string]string{}
@@ -526,6 +531,11 @@ func translateUnitFiles(files []unitFile, o options, dir, root string) (translat
 	wg.Wait()
 	if err := errors.Join(firstErrors(errs)...); err != nil {
 		return int(count.Load()), nil, err
+	}
+	if vals := viewsDisagree(infos); vals != nil {
+		maps.Copy(vals, o.noViews)
+		o.noViews = vals
+		return translateUnitFiles(files, o, dir, root)
 	}
 	// The units of files that are no longer the program's: at once, or,
 	// if the directory is several programs' (a package's, with other

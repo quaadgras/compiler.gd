@@ -94,7 +94,8 @@ func parseUnit(path, src string, read ReadFile) (*unit, error) {
 	if err != nil {
 		return nil, err
 	}
-	return parse(path, toks)
+	// (Go may have a value of any type of the preamble's.)
+	return parse(path, toks, map[string]bool{noView: true})
 }
 
 // filePreamble is the C of a Go file's preambles: one translation unit,

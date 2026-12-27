@@ -115,6 +115,10 @@ type record struct {
 	uptr   bool
 	ubytes int64
 
+	viewable bool // a union that may be a view of what begins alike (view.go)
+	view     bool // and is one
+	noView   bool // it is not, whatever it is
+
 	sc   *scope     // C++: the scope it is declared in
 	cls  *classInfo // C++: a class's members that are not fields (cxxclass.go)
 	mtag string     // C++: its name as mangled, if it is a template's instance
@@ -879,7 +883,10 @@ func (r *record) layout() {
 			size++
 		}
 	}
-	if r.unionPtr() {
+	r.viewable = r.viewUnion()
+	if r.viewable && !r.noView {
+		r.view = true
+	} else if r.unionPtr() {
 		// The bytes of the largest member that has no pointer, in
 		// words, and the pointer after them.
 		r.uptr = true

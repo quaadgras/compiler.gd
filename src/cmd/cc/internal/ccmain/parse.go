@@ -6,6 +6,7 @@ package ccmain
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -96,13 +97,14 @@ type parser struct {
 	tids          map[tidKey]tidVal
 	ctorDepth     int // constructAt calls in progress
 
-	direct    bool          // the next call of a virtual function is not virtual: its name is qualified
-	qualified map[expr]bool // the functions named with a qualified name
-	condDepth int           // in an operand that is not always evaluated
-	convType  *ctype        // the type of the conversion function whose name was last parsed
-	exprType  int           // parsing a type specifier in an expression: T(x)
-	declParen bool          // what decltype(auto) is of is in parentheses
-	xvalues   map[expr]bool // lvalues of the tree that are rvalues to C++: temporaries, what T && casts and calls give
+	noViews   map[string]bool // the unions that are no views (view.go)
+	direct    bool            // the next call of a virtual function is not virtual: its name is qualified
+	qualified map[expr]bool   // the functions named with a qualified name
+	condDepth int             // in an operand that is not always evaluated
+	convType  *ctype          // the type of the conversion function whose name was last parsed
+	exprType  int             // parsing a type specifier in an expression: T(x)
+	declParen bool            // what decltype(auto) is of is in parentheses
+	xvalues   map[expr]bool   // lvalues of the tree that are rvalues to C++: temporaries, what T && casts and calls give
 }
 
 type parseError struct{ msg string }
@@ -124,7 +126,29 @@ func (p *parser) here() pos {
 }
 
 // parse parses a translation unit.
-func parse(file string, toks []token) (u *unit, err error) {
+func parse(file string, toks []token, noViews map[string]bool) (u *unit, err error) {
+	for {
+		u, err = parseViews(file, toks, noViews)
+		if err != nil || isCxxFile(file) {
+			return u, err
+		}
+		// (One that is an object where the others are not may be found
+		// to be one of a member, or have a name only now.)
+		again := map[string]bool{}
+		for n := range u.viewValues {
+			if !noViews[n] {
+				again[n] = true
+			}
+		}
+		if len(again) == 0 {
+			return u, nil
+		}
+		maps.Copy(again, noViews)
+		noViews = again
+	}
+}
+
+func parseViews(file string, toks []token, noViews map[string]bool) (u *unit, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			pe, ok := r.(parseError)
@@ -134,7 +158,7 @@ func parse(file string, toks []token) (u *unit, err error) {
 			err = fmt.Errorf("%s", pe.msg)
 		}
 	}()
-	p := &parser{file: file, toks: toks, fe: defaultPragmas, cxx: isCxxFile(file)}
+	p := &parser{file: file, toks: toks, fe: defaultPragmas, cxx: isCxxFile(file), noViews: noViews}
 	if p.cxx {
 		// restrict is no word of C++'s (the headers of C's library,
 		// which are cc's own, have it all the same).
@@ -1238,7 +1262,7 @@ func (p *parser) recordSpec(union bool, kw token) *ctype {
 	if a.packed {
 		r.packed = 1
 	}
-	r.layout()
+	p.layoutView(r)
 	if a.aligned > 0 {
 		r.align = max(r.align, a.aligned)
 		r.size = (r.size + r.align - 1) / r.align * r.align
@@ -2303,6 +2327,7 @@ func (p *parser) declarator2C(name string, t *ctype, s specs, a attrs, at pos) *
 	if s.constx {
 		t = constexprType(t)
 	}
+	p.byValue(t)
 	sym := &symbol{name: name, kind: symVar, t: t, storage: s.storage, global: global, tls: s.tls, p: at, constx: s.constx}
 	if p.fn == nil {
 		sym.linkage = 'e'
@@ -2632,6 +2657,7 @@ func (p *parser) defineFunc(sym *symbol, ft *funcType, name string, at pos, inli
 		if i < len(ft.names) {
 			pn = ft.names[i]
 		}
+		p.byValue(pt)
 		ps := &symbol{name: pn, kind: symVar, t: pt, p: at, isParam: true}
 		if i < len(ft.psyms) && ft.psyms[i] != nil {
 			// The one its parameters' VLA lengths refer to.

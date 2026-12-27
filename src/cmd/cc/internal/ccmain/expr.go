@@ -1656,6 +1656,7 @@ func (p *parser) compoundLiteral(t *ctype, at pos) expr {
 	static := p.typeStorage == sStatic
 	tls, constx := p.typeTLS, p.typeConstx
 	p.typeStorage, p.typeTLS, p.typeConstx = sAuto, false, false
+	p.byValue(t)
 	if p.fn == nil || p.staticInit > 0 || static {
 		p.symN++
 		sym = &symbol{name: "complit." + itoa(int64(p.symN)), kind: symVar, t: t, global: true, storage: sStatic, p: at, defined: true, tls: tls}
@@ -1767,6 +1768,8 @@ func (p *parser) rvalue(e expr) expr {
 		return &decay{node{ptrTo(t), e.at()}, e}
 	case kVoid:
 		p.errorAt(e.at(), "void value not ignored as it ought to be")
+	case kStruct:
+		p.byValue(t)
 	}
 	if c, ok := p.constexprLoad(e); ok {
 		return c

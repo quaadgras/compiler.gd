@@ -206,6 +206,12 @@ func (g *gen) tlv1(e expr, forAddr bool) lval {
 	case *member:
 		xt := e.x.ty()
 		g.mirror(xt) // its record's fields are named
+		if x, ok := g.viewField(e); ok {
+			return lval{x: x, t: e.t}
+		}
+		if xt.rec.view && isLvalue(e.x) && e.f.bits < 0 {
+			return lval{x: g.viewMember(e, firmTo), t: e.t}
+		}
 		if q := punnedStruct(e); q != nil {
 			// ((T *)q)->f, q a pointer to another struct in which f
 			// lies: a common initial sequence (FreeType's

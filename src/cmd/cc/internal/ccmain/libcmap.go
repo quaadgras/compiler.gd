@@ -452,7 +452,7 @@ func libcType(name string) *ctype {
 		if err != nil {
 			panic(err)
 		}
-		u, err := parse("<headers>", toks)
+		u, err := parse("<headers>", toks, nil)
 		if err != nil {
 			panic(err)
 		}

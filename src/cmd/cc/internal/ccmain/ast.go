@@ -417,6 +417,8 @@ type unit struct {
 	scope   map[string]*symbol   // file scope: for cgo's names
 	fenv    map[expr]fenvPragmas // operations under floating-point pragmas (fenv.go)
 
+	viewValues map[string]bool // the unions that could be views that there are objects of (view.go)
+
 	callInto map[*call]expr // C++: the object a call that returns a class constructs
 }
 

@@ -11,10 +11,12 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"runtime"
 	"runtime/debug"
 	"runtime/pprof"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -29,7 +31,7 @@ func Translate(file string, src []byte, pkg string, withMain bool) ([]byte, erro
 	if err != nil {
 		return nil, err
 	}
-	u, err := parse(file, toks)
+	u, err := parse(file, toks, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -162,9 +164,18 @@ func Program(files []string, pkg string, incDirs []string) ([]byte, error) {
 // translateFiles translates files, each a translation unit, to one Go
 // file. What it reads is recorded in in, if in is not nil.
 func translateFiles(files []string, o options, incDirs []string, in *inputs) ([]byte, error) {
-	units, err := parseFiles(files, incDirs, in)
+	units, err := parseFiles(files, incDirs, in, nil)
 	if err != nil {
 		return nil, err
+	}
+	var views []*unitInfo
+	for _, u := range units {
+		views = append(views, &unitInfo{Views: u.viewsUsed(), ViewValues: slices.Sorted(maps.Keys(u.viewValues))})
+	}
+	if vals := viewsDisagree(views); vals != nil {
+		if units, err = parseFiles(files, incDirs, in, vals); err != nil {
+			return nil, err
+		}
 	}
 	out, _, err := generate(files[0], units, o)
 	return out, err
@@ -173,7 +184,7 @@ func translateFiles(files []string, o options, incDirs []string, in *inputs) ([]
 // parseFiles parses each of files, a translation unit: several at a
 // time, since nothing of one is another's until they are linked. The
 // error is that of the first file that has one.
-func parseFiles(files []string, incDirs []string, in *inputs) ([]*unit, error) {
+func parseFiles(files []string, incDirs []string, in *inputs, noViews map[string]bool) ([]*unit, error) {
 	units := make([]*unit, len(files))
 	errs := make([]error, len(files))
 	one := func(i int) {
@@ -188,7 +199,7 @@ func parseFiles(files []string, incDirs []string, in *inputs) ([]*unit, error) {
 			errs[i] = err
 			return
 		}
-		units[i], errs[i] = parse(f, toks)
+		units[i], errs[i] = parse(f, toks, noViews)
 	}
 	if n := min(runtime.GOMAXPROCS(0), len(files)); n > 1 {
 		var next atomic.Int64
