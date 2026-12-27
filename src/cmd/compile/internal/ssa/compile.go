@@ -467,6 +467,7 @@ commas. For example:
 // list of passes for the compiler
 var passes = [...]pass{
 	{name: "number lines", fn: numberLines, required: true},
+	{name: "c types", fn: ctypes}, // the types of C's pointers, before the copies that have them are gone
 	{name: "early phielim and copyelim", fn: copyelim},
 	{name: "early deadcode", fn: deadcode},            // remove generated dead code to avoid doing pointless work during opt
 	{name: "c loops", fn: cloops},                     // a copy of a loop of C's without the checks that one look before it makes

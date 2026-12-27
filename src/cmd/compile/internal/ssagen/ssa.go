@@ -1502,7 +1502,7 @@ func (s *state) checkPtrAlignment(n *ir.ConvExpr, v *ssa.Value, count *ssa.Value
 	// conv: the call gives the pointer.
 	conv := s.gd.CObjects && (fn == ir.Syms(s.gd).CheckPtrAlignmentC || fn == ir.Syms(s.gd).CheckPtrView) && count == nil
 	if conv {
-		defer delete(s.vars, convVar)
+		defer delete(s.vars, s.convVar(v.Type))
 	}
 	call := func() {
 		count := count
@@ -1541,11 +1541,11 @@ func (s *state) checkPtrAlignment(n *ir.ConvExpr, v *ssa.Value, count *ssa.Value
 					// the registers (runtime/ckeep_amd64.s).
 					c := s.newValue4(ssa.OpC23KeepConvLoad, types.NewTuple(v.Type, types.TypeMem), v, rtype, count, s.mem())
 					s.vars[memVar] = s.newValue1(ssa.OpSelect1, types.TypeMem, c)
-					s.vars[convVar] = s.newValue1(ssa.OpSelect0, v.Type, c)
+					s.vars[s.convVar(v.Type)] = s.newValue1(ssa.OpSelect0, v.Type, c)
 					return
 				}
 			}
-			s.vars[convVar] = s.rtcall(fn, true, []*types.Type{v.Type}, v, rtype, count)[0]
+			s.vars[s.convVar(v.Type)] = s.rtcall(fn, true, []*types.Type{v.Type}, v, rtype, count)[0]
 			return
 		}
 		fn := fn
@@ -1587,17 +1587,17 @@ func (s *state) checkPtrAlignment(n *ir.ConvExpr, v *ssa.Value, count *ssa.Value
 		}
 		var fast func()
 		if conv {
-			fast = func() { s.vars[convVar] = v }
+			fast = func() { s.vars[s.convVar(v.Type)] = v }
 		}
 		s.cSlow(s.newValue3I(ssa.OpC23Slow, types.Types[types.TBOOL], ssa.CSlowAux(check, mask, size), v, v, s.mem()), call, fast)
 		if conv {
-			return s.variable(convVar, v.Type)
+			return s.variable(s.convVar(v.Type), v.Type)
 		}
 		return v
 	}
 	call()
 	if conv {
-		return s.variable(convVar, v.Type)
+		return s.variable(s.convVar(v.Type), v.Type)
 	}
 	return v
 }
@@ -1671,7 +1671,7 @@ func (s *state) cStoreKind(left ir.Node) int {
 // stored: v, the pointer, which the runtime may give another for.
 func (s *state) cStoreCheck(check int, addr, v *ssa.Value, size int64) *ssa.Value {
 	if v != nil {
-		defer delete(s.vars, convVar)
+		defer delete(s.vars, s.convVar(v.Type))
 	}
 	call := func() {
 		if v == nil {
@@ -1684,19 +1684,19 @@ func (s *state) cStoreCheck(check int, addr, v *ssa.Value, size int64) *ssa.Valu
 			// pointer that cannot be used for.)
 			fn = ir.Syms(s.gd).CheckPtrStore
 		}
-		s.vars[convVar] = s.rtcall(fn, true, []*types.Type{v.Type}, addr, v)[0]
+		s.vars[s.convVar(v.Type)] = s.rtcall(fn, true, []*types.Type{v.Type}, addr, v)[0]
 	}
 	if !s.cHeaders() || size > ssa.CStoreWords*int64(s.config.PtrSize) {
 		call()
 	} else {
 		var fast func()
 		if v != nil {
-			fast = func() { s.vars[convVar] = v }
+			fast = func() { s.vars[s.convVar(v.Type)] = v }
 		}
 		s.cSlow(s.newValue3I(ssa.OpC23Slow, types.Types[types.TBOOL], ssa.CSlowAux(check, 0, size), addr, addr, s.mem()), call, fast)
 	}
 	if v != nil {
-		return s.variable(convVar, v.Type)
+		return s.variable(s.convVar(v.Type), v.Type)
 	}
 	return nil
 }
@@ -1859,6 +1859,10 @@ type openDeferInfo struct {
 
 type state struct {
 	gd *base.Invocation
+
+	// convVars are the markers of what a conversion of C's gives, by
+	// its type (convVar).
+	convVars map[*types.Type]*ir.Name
 
 	// pools are the sites of the variables that are taken from pools
 	// (localPools).
@@ -2023,6 +2027,23 @@ func (s *state) Debug_checknil() bool                        { return s.f.Fronte
 // ssaMarker always passes a non-nil sym — so the sentinel is never read.
 var markerInvocation = &base.Invocation{}
 
+// convVar is the marker node for what a conversion to t of C's, or a check
+// of a pointer of type t that is stored, gives (checkPtrAlignment,
+// cStoreCheck). There is one for each type: the phis of a variable in a big
+// function are all of one type (phi.go), and the runtime takes a slot of
+// the frame for what the type of the value in it says (crepair.go).
+func (s *state) convVar(t *types.Type) *ir.Name {
+	n := s.convVars[t]
+	if n == nil {
+		n = ssaMarker("conv")
+		if s.convVars == nil {
+			s.convVars = map[*types.Type]*ir.Name{}
+		}
+		s.convVars[t] = n
+	}
+	return n
+}
+
 func ssaMarker(name string) *ir.Name {
 	return ir.NewNameAt(markerInvocation, src.NoXPos, &types.Sym{Name: name}, nil)
 }
@@ -2033,7 +2054,6 @@ var (
 
 	// marker nodes for temporary variables
 	ptrVar       = ssaMarker("ptr")
-	convVar      = ssaMarker("conv") // what a conversion of C's gives (checkPtrAlignment)
 	lenVar       = ssaMarker("len")
 	capVar       = ssaMarker("cap")
 	typVar       = ssaMarker("typ")
