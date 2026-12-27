@@ -37,6 +37,20 @@ import (
 //
 //go:linkname c23Extent
 func c23Extent(p unsafe.Pointer) (before, after uintptr, ok bool) {
+	// What most are: in a small object of C's of a page that was looked up
+	// before. A pointer with a bit that says more of it and an address of
+	// the stack or of the data are of no page that is kept.
+	if pp := getg().m.p.ptr(); pp != nil {
+		a := uintptr(p)
+		he := &pp.cHeaders[a/pageSize%uintptr(len(pp.cHeaders))]
+		if he.page == a/pageSize && he.epoch == cHeaderEpoch.Load() && a < he.limit && !he.large {
+			i := uintptr(uint64(a-he.base) * uint64(he.divMul) >> 32)
+			off := a - he.base - i*he.elemsize
+			if size := uintptr(*(*uint16)(unsafe.Pointer(he.sizes + i*2))); off <= size {
+				return off, size - off, true
+			}
+		}
+	}
 	// (What is looked up is an address: if the stack is copied while
 	// it is, the address is the old stack's, which is no variable now.
 	// What is found is relative to p, which the copy moved: so the

@@ -7,9 +7,11 @@ package c23
 import (
 	"bufio"
 	"bytes"
+	"internal/byteorder"
 	"io"
 	"io/fs"
 	"math"
+	"math/bits"
 	"os"
 	"strconv"
 	"strings"
@@ -51,11 +53,20 @@ func Memcmp(a, b *Void, n uint64) int32 {
 	x, y := BytesFrom(a), BytesFrom(b)
 	k := min(n, uint64(len(x)), uint64(len(y)))
 	x, y = x[:k], y[:k]
-	if !bytes.Equal(x, y) {
-		for i := range x {
-			if x[i] != y[i] {
-				return int32(x[i]) - int32(y[i])
-			}
+	// (Most that differ do so early: a call for the rest only.)
+	i := 0
+	for ; i < 32 && i+8 <= len(x); i += 8 {
+		if d := byteorder.LEUint64(x[i:]) ^ byteorder.LEUint64(y[i:]); d != 0 {
+			i += bits.TrailingZeros64(d) / 8
+			return int32(x[i]) - int32(y[i])
+		}
+	}
+	if len(x)-i >= 8 && bytes.Equal(x[i:], y[i:]) {
+		i = len(x)
+	}
+	for ; i < len(x); i++ {
+		if x[i] != y[i] {
+			return int32(x[i]) - int32(y[i])
 		}
 	}
 	if k < n {

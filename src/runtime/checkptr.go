@@ -540,6 +540,8 @@ func checkptrConvC(p unsafe.Pointer, elem *_type, n uintptr) unsafe.Pointer {
 			return p
 		}
 		tried = true
+	} else if cEnd != 0 && elem.Pointers() && a&(cPtrBits|cPoison) == cEnd && cConvInside(a&^cEnd, elem) {
+		return unsafe.Pointer(a &^ cEnd)
 	}
 	return checkptrConvC1(p, elem, false, tried)
 }
@@ -598,7 +600,7 @@ func checkptrConvCMoved(p unsafe.Pointer, elem *_type, load, tried bool) unsafe.
 	tagged := a&cPtrBits != 0
 	a &^= cPtrBits
 	p = unsafe.Pointer(a)
-	if !tagged && !tried && elem.Pointers() && cConvFast(a, elem, load) {
+	if (tagged || !tried) && elem.Pointers() && cConvFast(a, elem, load) {
 		return p
 	}
 	if tagged {

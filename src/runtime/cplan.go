@@ -260,9 +260,16 @@ func cConvFast(a uintptr, elem *_type, load bool) bool {
 	if a&(word-1) != 0 || getg().m.cprobe {
 		return false
 	}
-	plan := cPlanOf(elem, true)
-	if plan == nil {
-		return false
+	// (cPlanOf's first look, which finds nearly every plan.)
+	var plan *cPlan
+	if table := (*[cPlanSlots]unsafe.Pointer)(atomic.Loadp(unsafe.Pointer(&cPlans))); table != nil {
+		h := uintptr(unsafe.Pointer(elem))>>4 + 1
+		plan = (*cPlan)(atomic.Loadp(unsafe.Pointer(&table[(h^h>>13)%cPlanSlots])))
+	}
+	if plan == nil || plan.elem != elem || !plan.c || plan.unions != (cUnionRefType != nil) {
+		if plan = cPlanOf(elem, true); plan == nil {
+			return false
+		}
 	}
 	// (What cHeaderOf says, without the copies of what it looked up.)
 	he := cHeaderEntOf(a)
@@ -295,7 +302,13 @@ func cConvFast(a uintptr, elem *_type, load bool) bool {
 		}
 	}
 	s := (*mspan)(unsafe.Pointer(hspan))
-	first := cClassesIn(b, w, min(k, cClassPer))
+	var first uint64
+	if goarch.IsAmd64|goarch.IsArm64 != 0 && k >= cClassPer {
+		// (As the compiled code loads them: they are bytes.)
+		first = *(*uint64)(unsafe.Pointer(hbits + w)) & cClassAll
+	} else {
+		first = cClassesIn(b, w, min(k, cClassPer))
+	}
 	if first == 0 {
 		// (If a word after these is claimed, cClaimFresh says so.)
 		return !load && cClaimFresh(s, b, w, a, plan)
@@ -322,6 +335,17 @@ func cConvFast(a uintptr, elem *_type, load bool) bool {
 		return false
 	}
 	return true
+}
+
+// cConvInside is cConvFast for a, the address of a pointer that has cEnd: a
+// variable that was given what the memory did not hold then, and which is
+// converted again wherever it is used (internal/c23's Firm), long after the
+// memory is what its type says. It is to something in the object that a is
+// in, and not to the end of the one before, if a is not where the object
+// begins: that is cEndInside's to say.
+func cConvInside(a uintptr, elem *_type) bool {
+	_, base, size, ok := cHeaderOf(a)
+	return ok && a-base-1 < size && cConvFast(a, elem, false)
 }
 
 // cClassesIn returns the classes of the n words from the w'th, the
