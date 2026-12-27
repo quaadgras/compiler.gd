@@ -180,6 +180,9 @@ func parseViews(file string, toks []token, noViews map[string]bool) (u *unit, er
 	if p.cxx {
 		p.drain(true)
 	}
+	if !p.cxx {
+		p.u.dropArenas()
+	}
 	// A tentative definition with no initializer is a definition.
 	for _, s := range p.u.syms {
 		if s.kind == symVar && s.storage != sExtern && s.t.kind == kArray && s.t.n < 0 {

@@ -1321,10 +1321,35 @@ a `C23Slow` of the kind `CSlowFirm`, which the copy of a loop leaves out
 once the pointer was looked at before it ([cc-loops.md](cc-loops.md)).
 
 Each time a slot becomes something else costs a repair: the world stops
-while the pointers to the old object are taken away. A program that can
-do without its own allocator is faster without: SQLite with
-`SQLITE_OMIT_LOOKASIDE` and `sqlite3GlobalConfig.bSmallMalloc = 1` makes
-48 repairs in a test of 2000 rows, and 9038 with its arenas.
+while the pointers to the old object are taken away. And where the slot is
+given out again for the same type nothing is seen at all: a pointer to the
+object that was given back is one to the new one, which the checks of
+malloc's memory would have found.
+
+### Arenas are left out
+
+So where a program goes on without its arena, `cmd/cc` gives it none
+(`arena.go`), and each object is malloc's. Two shapes are known:
+
+- **A list of slots**: a loop cuts a block by bytes and puts each piece in
+  a list, and does nothing else. The loop is made one of no slots.
+- **A block that objects are put in one after another**, with an `else`
+  that allocates each by itself. The block is not allocated.
+
+An arena is only left out if every place in the file that takes from it
+looks whether there is one or it is empty, and something is called that
+allocates if not, which does not fill the arena itself. A pool with
+nothing behind it, one that is filled again and a list that is no
+allocator are left as they are (`testdata/programs/arena.c`). It is the C
+file that is looked at, not the others of the program. A program that was
+misread runs out of slots; it is checked as any other. Not in C++.
+
+SQLite has three, its lookaside, its page cache and its sorter: a test of
+2000 rows made 9038 repairs with them and makes 48, and one of 200000,
+which did not end in 400 s, takes 7.6. What SQLite says of its lookaside
+(`sqlite3_db_status`) is that it has no slots.
+
+`CCDEBUG=arenas` leaves them in.
 
 ## SIMD
 
