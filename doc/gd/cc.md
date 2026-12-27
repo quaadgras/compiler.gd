@@ -1272,6 +1272,60 @@ What is not C's:
   `union semun`, which the program declares, where it is now.
 - With 4-byte words (wasm) a union is its words, as before.
 
+
+### Unions that are only pointed to
+
+Lua's `union GCObject { GCheader gch; union TString ts; ... }` is no
+object of the program's: it allocates one of the members, at its size,
+and points to it as the union. A box for the pointers would have no
+place there. So a union with a tag that the program only points to, each
+of whose members with a pointer begins with a pointer of one type, is a
+*view* (`cmd/cc`'s `view.go`): `struct{ b [1]byte }` in Go, whose member
+`o->ts` is `(*TString)(unsafe.Pointer(o))`, a conversion that is checked
+as any other. An access to a part of a member asks about that part alone.
+
+If the program has an object of the type anywhere (a variable, a member of
+another, a value that is assigned), in this file or in another
+that is translated with it, the type is a boxed union as above: the files
+are parsed again with that type left out. C++ has no views, and nor has
+the C in a cgo preamble, whose unions Go code may have values of.
+
+A number that is written through one member and read as a pointer through
+another is no pointer, as anywhere (`testdata/unsafe/view_union_*.c`).
+
+## Programs with allocators of their own
+
+SQLite cuts one block of malloc's into slots (its "lookaside"), and Lua
+steps over headers. The runtime is not told when such a slot becomes
+something else: it learns it when the program converts the slot's address
+to another type.
+
+- **An address that is made and not used** (`p++` past the last element,
+  `right = &left[1]`) takes nothing from what is there. A sum that a local
+  variable is given is converted softly, `(*T)(c23.Soft(...))`, which
+  gives a pointer that nothing is loaded through (`cEnd`) if the memory is
+  something else's; and where a pointer is loaded or stored through,
+  `c23.Firm(p)` converts it again, with every check, if it has that bit.
+  `c23.FirmTo(p, n)` is that for the first n bytes, for a struct that was
+  only allocated in part.
+- **A header before a block**, a `long long *` that is stepped over, claims
+  the header (`cmd/cc`'s `header.go`).
+- **A pointer that was copied into a word** that was an integer's is one
+  when the word is claimed for it again (`cCopied`), and moves with its
+  block.
+- **`&a[-1]`** may be stepped back into the array.
+
+The compiler knows both of the first: a soft conversion is compared in
+the compiled code as others are (`ConvExpr.CSoft`), and Firm's question is
+a `C23Slow` of the kind `CSlowFirm`, which the copy of a loop leaves out
+once the pointer was looked at before it ([cc-loops.md](cc-loops.md)).
+
+Each time a slot becomes something else costs a repair: the world stops
+while the pointers to the old object are taken away. A program that can
+do without its own allocator is faster without: SQLite with
+`SQLITE_OMIT_LOOKASIDE` and `sqlite3GlobalConfig.bSmallMalloc = 1` makes
+48 repairs in a test of 2000 rows, and 9038 with its arenas.
+
 ## SIMD
 
 With `GOEXPERIMENT=simd`, on amd64, cc has GCC's vectors

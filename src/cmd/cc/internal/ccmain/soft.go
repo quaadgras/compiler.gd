@@ -87,7 +87,7 @@ func (g *gen) soften(x expr, v string) string {
 	if !strings.HasPrefix(v, pre) || !strings.HasSuffix(v, "))") || !balanced(v[len(pre):len(v)-2]) {
 		return v
 	}
-	return "c23.ConvSoft[" + m + "](unsafe.Add(" + v[len(pre):]
+	return "(*" + m + ")(c23.Soft(unsafe.Add(" + v[len(pre):] + ")"
 }
 
 // firm is the code v of the pointer x that something is loaded or stored

@@ -391,6 +391,12 @@ type ConvExpr struct {
 	// markWholeView).
 	CUnchecked bool
 
+	// CSoft is set for a conversion of a pointer of C's that takes no
+	// memory from what it holds (internal/c23's Soft): the pointer is
+	// one that nothing is loaded through if the memory holds something
+	// else.
+	CSoft bool
+
 	// CRecheck is set for a conversion of a pointer of C's to its own
 	// type that walk put where a pointer whose claims waited is used
 	// for more than a load (walk's deferClaims): it is checked whole.

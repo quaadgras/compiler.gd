@@ -117,6 +117,18 @@ Where only bounds are asked, for what is only loaded, the copy may have
 calls: the pointer it computes from is typed as a pointer to a byte,
 which a repair leaves alone, as it leaves the loop's.
 
+## Pointers that are looked at again
+
+A pointer that is loaded through is first asked whether it has the bit of
+one that nothing is loaded through, and converted again if it does
+(`c23.Firm`, [cc.md](cc.md)). That is a call that may claim memory, with
+which no other check of the loop could be left out. In the copy it is left
+out: the pointer of the first iteration is looked at before the loop, and
+one that steps must also be one that another left-out check covers in every
+iteration, or a phi of the header that begins without the bit. What is
+loaded before the loop through such a pointer is loaded after that look.
+Tests: `testdata/unsafe/loop_firm*.c`.
+
 ## What may go wrong, and why it does not
 
 - **`free` or `realloc` in the loop, or in another thread.** `free` ends

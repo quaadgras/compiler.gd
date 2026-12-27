@@ -144,7 +144,7 @@ func (l *cLoop) copy() {
 	ends := map[*Value]*Value{}
 	byQ := map[*Value]*limit{}
 	for _, s := range l.sites {
-		if s.drop != "" {
+		if s.drop != "" || s.firm() {
 			continue
 		}
 		m := byQ[s.q]
@@ -258,8 +258,25 @@ func (l *cLoop) copy() {
 		m.run = 0
 		return b.NewValue1I(pos, OpSelectN, u64T, 1, call)
 	}
+	firm := map[*Value]bool{}
+	bit := func(s *cSite) bool {
+		if firm[s.q] {
+			return false
+		}
+		firm[s.q] = true
+		q := c.value(s.q)
+		x := c.look.NewValue2(pos, OpConvert, uintptrT, q, c.mem)
+		c.steps(c.bin(OpAnd64, x, c.con(CEnd)), c.con(1), cStride{})
+		return true
+	}
 	c.prove = func(sites []*cSite) {
 		for _, s := range sites {
+			if s.firm() {
+				if bit(s) {
+					c.stage()
+				}
+				continue
+			}
 			m := byQ[s.q]
 			if m == nil || m.root != s.root {
 				f.Fatalf("cloops: no limit for %v", s.v)
@@ -285,6 +302,11 @@ func (l *cLoop) copy() {
 	for _, m := range limits {
 		if !m.done {
 			bound(m)
+		}
+	}
+	for _, s := range l.sites {
+		if s.drop == "" && s.firm() {
+			bit(s)
 		}
 	}
 	for _, p := range phis {

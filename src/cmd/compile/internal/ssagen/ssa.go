@@ -155,6 +155,7 @@ func InitConfig(gd *base.Invocation) {
 		CheckPtrAlignmentC = typecheck.LookupRuntimeFunc(gd, "checkptrAlignmentC")
 	ir.Syms(gd).
 		CheckPtrConvC = typecheck.LookupRuntimeFunc(gd, "checkptrConvC")
+	ir.Syms(gd).C23ConvSoft = typecheck.LookupRuntimeFunc(gd, "c23ConvSoft")
 	ir.Syms(gd).
 		CheckPtrArithmeticC = typecheck.LookupRuntimeFunc(gd, "checkptrArithmeticC")
 	ir.Syms(gd).
@@ -1528,6 +1529,10 @@ func (s *state) checkPtrAlignment(n *ir.ConvExpr, v *ssa.Value, count *ssa.Value
 			}
 		} else {
 			rtype = s.reflectType(elem)
+		}
+		if conv && n.CSoft {
+			s.vars[s.convVar(v.Type)] = s.rtcall(ir.Syms(s.gd).C23ConvSoft, true, []*types.Type{v.Type}, v, rtype)[0]
+			return
 		}
 		if conv {
 			fn := ir.Syms(s.gd).CheckPtrConvC
@@ -10682,6 +10687,8 @@ func (e *ssafn) Syslook(name string) *obj.LSym {
 		return ir.Syms(e.gd).CheckPtrArithmeticC1
 	case "checkptrConvC":
 		return ir.Syms(e.gd).CheckPtrConvC
+	case "c23ConvSoft":
+		return ir.Syms(e.gd).C23ConvSoft
 	case "checkptrConvCLoad":
 		return ir.Syms(e.gd).CheckPtrConvCLoad
 	case "c23PtrStore":

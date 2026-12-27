@@ -29,6 +29,7 @@ func markWholeViews(gd *base.Invocation, fn *ir.Func, ro *ir.ReassignOracle) {
 	if !ir.ShouldCheckPtr(gd, fn, 1) {
 		return
 	}
+	markSoft(gd, fn)
 	stored := markLoadOnly(fn)
 	deferClaims(gd, fn, stored)
 	clipped := make(map[*ir.ConvExpr]bool)
@@ -59,6 +60,33 @@ func markWholeViews(gd *base.Invocation, fn *ir.Func, ro *ir.ReassignOracle) {
 				markWholeView(gd, fn, ro, c, c.Type().Elem().Size())
 			}
 		}
+	})
+}
+
+// markSoft sets the CSoft of the conversions of fn that are of a call of
+// internal/c23's Soft, and takes the call away: (*T)(c23.Soft(p)).
+func markSoft(gd *base.Invocation, fn *ir.Func) {
+	if !gd.CObjects {
+		return
+	}
+	ir.Visit(fn, func(n ir.Node) {
+		c, ok := n.(*ir.ConvExpr)
+		if !ok || c.Op() != ir.OCONVNOP || !c.Type().IsPtr() || c.CheckPtr() {
+			return
+		}
+		x := c.X
+		for x.Op() == ir.OPAREN {
+			x = x.(*ir.ParenExpr).X
+		}
+		call, ok := x.(*ir.CallExpr)
+		if !ok || call.Op() != ir.OCALLFUNC || len(call.Args) != 1 || len(call.Init()) != 0 {
+			return
+		}
+		f := ir.StaticCalleeName(call.Fun)
+		if f == nil || f.Sym().Name != "Soft" || f.Sym().Pkg.Path != "internal/c23" {
+			return
+		}
+		c.X, c.CSoft = call.Args[0], true
 	})
 }
 

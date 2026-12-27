@@ -40,6 +40,7 @@ type SymsStruct struct {
 	CheckPtrAlignment         *obj.LSym
 	CheckPtrAlignmentC        *obj.LSym
 	CheckPtrConvC             *obj.LSym
+	C23ConvSoft               *obj.LSym
 	CheckPtrArithmeticC       *obj.LSym
 	CheckPtrArithmeticC1      *obj.LSym
 	CheckPtrConvCLoad         *obj.LSym

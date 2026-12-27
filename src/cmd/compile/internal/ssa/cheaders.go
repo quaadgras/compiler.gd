@@ -23,6 +23,7 @@ const (
 	CSlowConvClaim          // the same, to any other type: the runtime's, if arg0 is in an object of C's
 	CSlowStoreByte          // bytes are stored at arg0 through a pointer to bytes: runtime.c23ByteStore
 	CSlowStorePtr           // a pointer is stored at arg0 through a pointer to a pointer to anything: runtime.c23PtrStore
+	CSlowFirm               // arg0 is a pointer that nothing is loaded through (CEnd), and is converted again: internal/c23's Firm
 )
 
 // CStoreWords is the number of words of the largest store of bytes
@@ -120,6 +121,21 @@ func cheaders(f *Func) {
 	}
 
 	root := cRoots(f)
+
+	// What Firm asks is in the pointer itself.
+	others := sites[:0]
+	for _, v := range sites {
+		if v.Op != OpC23Slow || v.AuxInt&0xff != CSlowFirm {
+			others = append(others, v)
+			continue
+		}
+		t := f.Config.Types.UInt64
+		x := v.Block.NewValue2(v.Pos, OpConvert, t, v.Args[0], v.Args[2])
+		x = v.Block.NewValue2(v.Pos, OpAnd64, t, x, f.ConstInt64(t, CEnd))
+		v.reset(OpNeq64)
+		v.AddArg2(x, f.ConstInt64(t, 0))
+	}
+	sites = others
 
 	if f.Config.CShadow() {
 		// A root is asked of the shadow if every check of it can
@@ -740,6 +756,25 @@ func cSlowVariable(f *Func, v, r *Value) {
 // again with that known, until none differ.
 func cRoots(f *Func) func(*Value) *Value {
 	same := cSameLoads(f)
+	// The blocks after Firm, whose pointer is the one that it is given,
+	// or that converted again: the way without the call.
+	firm := map[*Block]int{}
+	for _, b := range f.Blocks {
+		if b.Kind != BlockIf || b.Controls[0].Op != OpC23Slow || b.Controls[0].AuxInt&0xff != CSlowFirm {
+			continue
+		}
+		slow, fast := b.Succs[0].b, b.Succs[1]
+		if len(slow.Succs) != 1 || len(slow.Preds) != 1 {
+			continue
+		}
+		join := slow.Succs[0].b
+		if fast.b != join && len(fast.b.Succs) == 1 && len(fast.b.Preds) == 1 {
+			fast = fast.b.Succs[0]
+		}
+		if fast.b == join && len(join.Preds) == 2 {
+			firm[join] = fast.i
+		}
+	}
 	base := func(v *Value) *Value {
 		for {
 			if v.Op == OpLoad {
@@ -750,6 +785,11 @@ func cRoots(f *Func) func(*Value) *Value {
 				return v
 			}
 			switch v.Op {
+			case OpPhi:
+				if i, ok := firm[v.Block]; ok && v.Type.IsPtrShaped() {
+					v = v.Args[i]
+					continue
+				}
 			case OpOffPtr, OpAddPtr, OpPtrIndex, OpCopy, OpNilCheck:
 				v = v.Args[0]
 				continue
@@ -780,7 +820,7 @@ func cRoots(f *Func) func(*Value) *Value {
 				// to check, as any that a comparison stops.)
 				if c := v.Args[0]; v.AuxInt == 0 && c.Op == OpStaticLECall {
 					switch c.Aux.(*AuxCall).Fn {
-					case f.fe.Syslook("c23Run"), f.fe.Syslook("checkptrArithmeticC"), f.fe.Syslook("checkptrArithmeticC1"), f.fe.Syslook("checkptrConvC"), f.fe.Syslook("checkptrConvCLoad"):
+					case f.fe.Syslook("c23Run"), f.fe.Syslook("checkptrArithmeticC"), f.fe.Syslook("checkptrArithmeticC1"), f.fe.Syslook("checkptrConvC"), f.fe.Syslook("c23ConvSoft"), f.fe.Syslook("checkptrConvCLoad"):
 						v = c.Args[0]
 						continue
 					}

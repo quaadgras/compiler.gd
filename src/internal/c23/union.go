@@ -321,6 +321,23 @@ func ConvSoft[T any](p unsafe.Pointer) *T {
 	return (*T)(convSoft(p, abi.TypeFor[T]()))
 }
 
+// Soft marks the conversion of p to a pointer as ConvSoft's, for the
+// compiler, which takes the call away: (*T)(Soft(p)) is ConvSoft[T](p), with
+// what is compared in the compiled code for any other conversion compared
+// there (cmd/compile's markSoft).
+//
+//go:noinline
+func Soft(p unsafe.Pointer) unsafe.Pointer { return p }
+
+// firmSlow reports whether p has the bit of a pointer that nothing is loaded
+// through. The compiler has its own of it, a check that a loop may make once
+// (cmd/compile's cloops).
+//
+//go:nocheckptr
+func firmSlow(p unsafe.Pointer) bool {
+	return unsafe.Sizeof(uintptr(0)) == 8 && uint64(uintptr(p))&(1<<54) != 0
+}
+
 // Firm is p, a pointer that ConvSoft made and that is to be used: if the
 // memory there held something else when p was made (cEnd), it is claimed for
 // a T now, as (*T)(p) would have claimed it then. cmd/cc writes it where a
@@ -328,7 +345,7 @@ func ConvSoft[T any](p unsafe.Pointer) *T {
 //
 //go:nocheckptr
 func Firm[T any](p *T) *T {
-	if unsafe.Sizeof(uintptr(0)) == 8 && uint64(uintptr(unsafe.Pointer(p)))&(1<<54) != 0 {
+	if firmSlow(unsafe.Pointer(p)) {
 		return firm[T](uintptr(unsafe.Pointer(p)))
 	}
 	return p
@@ -339,7 +356,7 @@ func Firm[T any](p *T) *T {
 //
 //go:nocheckptr
 func FirmTo[T any](p *T, n uintptr) *T {
-	if unsafe.Sizeof(uintptr(0)) == 8 && uint64(uintptr(unsafe.Pointer(p)))&(1<<54) != 0 {
+	if firmSlow(unsafe.Pointer(p)) {
 		return firmTo[T](uintptr(unsafe.Pointer(p)), n)
 	}
 	return p

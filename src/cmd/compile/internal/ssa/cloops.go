@@ -629,7 +629,9 @@ func (l *cLoop) analyze(root func(*Value) *Value) string {
 		claims := l.calls
 		for _, s := range l.sites {
 			if s.drop == "" {
-				l.args[l.resolve(s.v.Args[0])] = true
+				if !s.firm() {
+					l.args[l.resolve(s.v.Args[0])] = true
+				}
 			} else if s.call || s.join == nil {
 				claims = true
 			}
@@ -662,6 +664,10 @@ func (l *cLoop) analyze(root func(*Value) *Value) string {
 	}
 }
 
+// firm reports whether the check is Firm's: whether the pointer has the
+// bit of one that nothing is loaded through.
+func (s *cSite) firm() bool { return s.v.AuxInt&0xff == CSlowFirm }
+
 // elem returns the type that the check, a conversion, is to: what its
 // call is given.
 func (s *cSite) elem() *Value {
@@ -677,6 +683,21 @@ func (s *cSite) elem() *Value {
 func (l *cLoop) site(s *cSite, root func(*Value) *Value, claims bool) string {
 	v := s.v
 	check, mask, size := v.AuxInt&0xff, v.AuxInt>>8&0xff, v.AuxInt>>16
+	if check == CSlowFirm {
+		// The pointer of the first iteration is looked at, and each
+		// after it has the bit only if that has, or if another check,
+		// which is left out as well, says that it may.
+		s.q = l.resolve(v.Args[0])
+		st, ok := l.aff(s.q)
+		switch {
+		case !ok:
+			return "not a step"
+		case !st.zero() && !l.clean(s.q):
+			return "not known to be firm"
+		}
+		s.s = st
+		return ""
+	}
 	r := root(v.Args[1])
 	if r == nil || !r.Type.IsPtrShaped() || r.Op == OpConstNil {
 		return "root"

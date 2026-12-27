@@ -182,6 +182,21 @@ func initIntrinsicsBody(gd *base.Invocation, cfg *intrinsicBuildConfig) {
 			return s.newValue3I(ssa.OpC23Slow, types.Types[types.TBOOL], ssa.CSlowArith, args[0], args[1], s.mem())
 		},
 		all...)
+	// Whether a pointer of C's is one that nothing is loaded through:
+	// what internal/c23's Firm asks before it converts it again.
+	add("internal/c23", "firmSlow",
+		func(s *state, n *ir.CallExpr, args []*ssa.Value) *ssa.Value {
+			if s.gd.CObjects && s.cHeaders() {
+				return s.newValue3I(ssa.OpC23Slow, types.Types[types.TBOOL], ssa.CSlowFirm, args[0], args[0], s.mem())
+			}
+			if s.config.PtrSize != 8 {
+				return s.constBool(false)
+			}
+			t := types.Types[types.TUINT64]
+			a := s.newValue2(ssa.OpConvert, t, args[0], s.mem())
+			return s.newValue2(ssa.OpNeq64, types.Types[types.TBOOL], s.newValue2(ssa.OpAnd64, t, a, s.constInt64(t, ssa.CEnd)), s.constInt64(t, 0))
+		},
+		all...)
 	// The check of pointer arithmetic that the runtime makes, as a
 	// call that keeps the registers where it can be.
 	add("runtime", "checkptrArithmeticC1",

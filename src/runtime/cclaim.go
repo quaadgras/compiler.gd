@@ -519,6 +519,13 @@ func cConvProbeType(v uintptr, t *_type, c bool) uintptr {
 //
 //go:linkname c23ConvSoft
 func c23ConvSoft(p unsafe.Pointer, elem *_type) unsafe.Pointer {
+	if a := uintptr(p); elem.Pointers() && a >= minLegalPointer && a&(cPtrBits|cPoison) == 0 {
+		// (What checkptrConvC asks first: it takes nothing from
+		// anything either.)
+		if cConvPureDataHas(a, elem, false) || cConvFast(a, elem, false) || cConvRangeHas(a, elem, false) {
+			return p
+		}
+	}
 	return unsafe.Pointer(cConvProbeElem(uintptr(p), elem, true))
 }
 
