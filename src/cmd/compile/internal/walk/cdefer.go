@@ -119,15 +119,24 @@ func deferClaims(gd *base.Invocation, fn *ir.Func, stored map[ir.Node]bool) {
 		return false
 	}
 	var edit func(n ir.Node) ir.Node
+	// call edits an inlined call: its arguments are assigned to the
+	// parameters in its Init, before its body.
+	call := func(c *ir.InlinedCallExpr) {
+		init := c.Init()
+		for i, s := range init {
+			init[i] = edit(s)
+		}
+		for i, s := range c.Body {
+			c.Body[i] = edit(s)
+		}
+	}
 	// inside edits what is in n, which is used as it is.
 	inside := func(n ir.Node) {
 		for n.Op() == ir.OPAREN {
 			n = n.(*ir.ParenExpr).X
 		}
 		if c, ok := n.(*ir.InlinedCallExpr); ok {
-			for i, s := range c.Body {
-				c.Body[i] = edit(s)
-			}
+			call(c)
 		}
 	}
 	recheck := func(n ir.Node) ir.Node {
@@ -151,9 +160,7 @@ func deferClaims(gd *base.Invocation, fn *ir.Func, stored map[ir.Node]bool) {
 		case *ir.Decl:
 			return n
 		case *ir.InlinedCallExpr:
-			for i, s := range n.Body {
-				n.Body[i] = edit(s)
-			}
+			call(n)
 			if held(n) {
 				return recheck(n)
 			}
