@@ -820,8 +820,16 @@ TEXT runtime·cSetGS(SB),NOSPLIT,$0-8
 	WRGSBASEQ	AX
 	RET
 
-// func cGetGS() uintptr
-TEXT runtime·cGetGS(SB),NOSPLIT,$0-8
-	RDGSBASEQ	AX
-	MOVQ	AX, ret+0(FP)
+// func cSetFS(v uintptr): FS, with the processor's instruction if it
+// may be used (cFSGSBase).
+TEXT runtime·cSetFS(SB),NOSPLIT,$0-8
+	MOVQ	v+0(FP), SI
+	CMPB	runtime·cFSGSBase(SB), $0
+	JEQ	syscall
+	WRFSBASEQ	SI
+	RET
+syscall:
+	MOVQ	$0x1002, DI	// ARCH_SET_FS
+	MOVQ	$SYS_arch_prctl, AX
+	SYSCALL
 	RET

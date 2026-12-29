@@ -975,9 +975,14 @@ callback (`needm`) and takes the M back after (`dropm`), as it does C's
 threads with cgo. Without cgo there are extra Ms once a callback is
 made, as on Windows. The thread's FS is the borrowed libc's, where Go's g
 is not, so the entry points FS at a word of its own frame, which needm
-puts the M's g0 in, and puts the libc's back after. The thread's
-signals stay as native code left them: blocked if it was made in a call
-of native code, which blocks them.
+puts the M's g0 in, and puts the libc's back after, and what the thread
+had in GS. While the callback runs, Go's FS is the M's `tls`, as on every
+thread of Go's, and what it calls of native code has the thread's own
+thread pointer (`cNativeThreadEnter`), so that `errno`, `pthread_self`
+and thread variables are that thread's, and a callback in such a call is
+on the same M (`TestNativeThread`). The thread's signals stay as native
+code left them: blocked if it was made in a call of native code that
+blocks them.
 
 A goroutine that calls native code stays on its thread from the first
 call on (LockOSThread in `c23NativeCall`): native code keeps the

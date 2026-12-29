@@ -312,9 +312,12 @@ func cNativeStackAlloc() uintptr {
 // back after (dropm). Without cgo's, there are extra Ms once a callback
 // is made (as on Windows without cgo), and the thread's FS is its libc's
 // (the borrowed loader's, cdl.go), in which Go's g is not: the entry
-// points FS at a word of its frame for the callback, which needm puts
-// the M's g0 in, and puts the libc's back after. The thread's signals
-// are as native code left them: blocked, if it was made in a call
+// points FS at a word of its frame, which needm puts the M's g0 in, and
+// puts the libc's back after. While the callback runs it is the thread of
+// its M as any other is: Go's FS is the M's tls, where a call of native
+// code puts it back from (cdlGoFS), and the thread pointer that the M calls
+// native code with is the thread's own (cNativeThreadEnter). The thread's
+// signals are as native code left them: blocked, if it was made in a call
 // (cNativeTramp blocks them), which the M keeps (minitSignalMask).
 
 // cNativeCallbackFrame is what cNativeCallbackEntry gives the callback:
@@ -333,6 +336,7 @@ type cNativeCallbackFrame struct {
 	// FS points after (where Go keeps g, which needm sets) meanwhile.
 	foreignFS uintptr
 	gslot     uintptr
+	foreignGS uintptr // what the thread had in GS, put back after (cFSGSBase)
 }
 
 // cNativeCallbackEntry is what the entry points jump to (cnative_amd64.s).
@@ -481,24 +485,59 @@ func cNativeCallbackGo(frame unsafe.Pointer) {
 		done = true
 		return
 	}
-	// A thread that native code made: GS is the FS that the thread
-	// has meanwhile, Go's, which is how sigtramp knows that FS is
-	// not a libc's and lets the handler run (the signal that
-	// preempts the callback, which needm unblocked).
-	var gs uintptr
-	if cFSGSBase {
-		gs = cGetGS()
-		cSetGS(uintptr(unsafe.Pointer(&f.gslot)) + 8)
-	}
+	mp := getg().m
+	tls := mp.cForeignTLS
+	mp.cForeignTLS = f.foreignFS
+	cNativeThreadEnter(mp)
 	h(frame)
-	if cFSGSBase {
-		cSetGS(gs)
-	}
+	cNativeThreadExit(f)
+	mp.cForeignTLS = tls
 	done = true
 }
 
-// cGetGS returns GS, read with the processor's instruction.
-func cGetGS() uintptr
+// cNativeThreadEnter makes a thread that native code made, which needm gave
+// mp for a callback, the thread of mp to what looks for Go's FS: from the
+// word of the callback's frame it is moved to mp's tls, where it is on every
+// thread of Go's, and to GS, by which sigtramp finds it if it comes while a
+// library's function runs.
+//
+// Without that a call of native code from the callback put FS back to mp's
+// tls, in which there was no g (or an old one): a callback in that call was
+// taken for one on a thread with no M, got another M, and left the thread
+// with no signal stack and nothing in GS as that M was given back, and the
+// next signal ended the program.
+//
+// The callback's goroutine is locked to the thread (cgocallbackg), so that
+// what is the thread's stays right for it if it is stopped and goes on.
+//
+//go:nosplit
+func cNativeThreadEnter(mp *m) {
+	mp.tls[0] = uintptr(unsafe.Pointer(getg()))
+	fs := cdlGoFS(mp)
+	cSetFS(fs)
+	if cFSGSBase {
+		cSetGS(fs)
+	}
+}
+
+// cNativeThreadExit undoes cNativeThreadEnter, for dropm, which gives mp to
+// other threads while this one still runs: nothing of it may be found by FS
+// or GS then. (cNativeCallbackEntry puts the thread's own back.)
+//
+//go:nosplit
+func cNativeThreadExit(f *cNativeCallbackFrame) {
+	gp := getg()
+	f.gslot = uintptr(unsafe.Pointer(gp))
+	cSetFS(uintptr(unsafe.Pointer(&f.gslot)) + 8)
+	if cFSGSBase {
+		cSetGS(0)
+	}
+	gp.m.tls[0] = 0
+}
+
+// cSetFS sets FS, with the processor's instruction if it may be used and
+// with the system call if not. Go's g is found by it from then on.
+func cSetFS(v uintptr)
 
 // cNativeUnwind ends the call of native code that a callback that
 // panics is in: the panic goes on past it (as past C's frames, with

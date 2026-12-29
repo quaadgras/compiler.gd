@@ -108,3 +108,52 @@ func TestNativeSignals(t *testing.T) {
 		})
 	}
 }
+
+// TestNativeThread runs a program that a thread of a library's own calls
+// back, and that calls the library again from there, with signals coming to
+// the thread meanwhile, and compares what it prints with gcc's.
+func TestNativeThread(t *testing.T) {
+	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
+		t.Skip("native code is called on linux/amd64 only")
+	}
+	gcc, err := exec.LookPath("gcc")
+	if err != nil {
+		t.Skip("no gcc")
+	}
+	testenv.MustHaveGoRun(t)
+	dir := t.TempDir()
+	lib, bin := filepath.Join(dir, "libnative.so"), filepath.Join(dir, "want")
+	for _, args := range [][]string{
+		{"-w", "-O1", "-shared", "-fPIC", "-o", lib, "testdata/nativethread/lib.c", "-lpthread"},
+		{"-w", "-o", bin, "testdata/nativethread/main.c", "-ldl"},
+	} {
+		if out, err := exec.Command(gcc, args...).CombinedOutput(); err != nil {
+			t.Fatalf("gcc: %v\n%s", err, out)
+		}
+	}
+	cmd := exec.Command(bin)
+	cmd.Env = append(os.Environ(), "NATIVE_LIB="+lib)
+	want, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("gcc's program: %v\n%s", err, want)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module cctest\n\ngo 1.27\n"), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	var stderr bytes.Buffer
+	if st, err := host.Run([]string{"-main", "-o", filepath.Join(dir, "c.go"), "testdata/nativethread/main.c"}, &stderr, &stderr); err != nil || st != 0 {
+		t.Fatalf("cc: status %d %v\n%s", st, err, &stderr)
+	}
+	for _, cgo := range []string{"0", "1"} {
+		if cgo == "1" {
+			if err := os.WriteFile(filepath.Join(dir, "cgo.go"), []byte("package main\n\nimport \"C\"\n"), 0o666); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, mode := range []string{"0", "1"} {
+			if got := goRun(t, dir, "CGO_ENABLED="+cgo, "GODEBUG=cnativesyscall="+mode, "NATIVE_LIB="+lib); got != string(want) {
+				t.Errorf("CGO_ENABLED=%s cnativesyscall=%s: output differs from gcc's\ngot:\n%s\nwant:\n%s", cgo, mode, got, want)
+			}
+		}
+	}
+}

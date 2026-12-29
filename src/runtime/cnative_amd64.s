@@ -136,7 +136,7 @@ done:
 // results.
 //
 // The frame: cgocallback's arguments at 0(SP), the callback's frame at
-// 32(SP), 184 bytes.
+// 32(SP), 192 bytes, and 8 that keep the stack aligned.
 TEXT runtime·cNativeCallbackEntry(SB),NOSPLIT|NOFRAME,$0
 	PUSHQ	BP
 	MOVQ	SP, BP
@@ -145,7 +145,7 @@ TEXT runtime·cNativeCallbackEntry(SB),NOSPLIT|NOFRAME,$0
 	PUSHQ	R13
 	PUSHQ	R14
 	PUSHQ	R15
-	SUBQ	$216, SP
+	SUBQ	$232, SP
 	MOVQ	DI, (32+cNativeCallbackFrame_ints+0)(SP)
 	MOVQ	SI, (32+cNativeCallbackFrame_ints+8)(SP)
 	MOVQ	DX, (32+cNativeCallbackFrame_ints+16)(SP)
@@ -208,9 +208,16 @@ gofs:
 other:
 	// A thread that native code made, which cgocallback gives an M.
 	// With cgo's, its FS is its libc's, which has Go's g. Without,
-	// Go's FS is the gslot of the frame meanwhile, with no g in it.
+	// Go's FS is the gslot of the frame until it has an M, with no g
+	// in it. What GS holds is kept too, since needm clears it (minit's
+	// cMInit).
 	CMPB	runtime·iscgo(SB), $0
 	JNE	call
+	CMPB	runtime·cFSGSBase(SB), $0
+	JEQ	getfs
+	RDGSBASEQ	AX
+	MOVQ	AX, (32+cNativeCallbackFrame_foreignGS)(SP)
+getfs:
 	MOVQ	$0x1003, DI		// ARCH_GET_FS
 	LEAQ	(32+cNativeCallbackFrame_foreignFS)(SP), SI
 	MOVQ	$158, AX
@@ -231,7 +238,15 @@ call:
 	MOVQ	(32+cNativeCallbackFrame_foreignFS)(SP), SI
 	TESTQ	SI, SI
 	JZ	incall
-	MOVQ	$0x1002, DI		// ARCH_SET_FS: the thread's libc's
+	// The thread's own GS, by which sigtramp knows that it is no M's,
+	// and then its FS, its libc's. (With nothing in GS sigtramp would
+	// look for Go's g by the libc's.)
+	CMPB	runtime·cFSGSBase(SB), $0
+	JEQ	setfs
+	MOVQ	(32+cNativeCallbackFrame_foreignGS)(SP), AX
+	WRGSBASEQ	AX
+setfs:
+	MOVQ	$0x1002, DI		// ARCH_SET_FS
 	MOVQ	$158, AX
 	SYSCALL
 	JMP	results
@@ -263,7 +278,7 @@ results:
 	MOVQ	(32+cNativeCallbackFrame_r1)(SP), DX
 	MOVQ	(32+cNativeCallbackFrame_f0)(SP), X0
 	MOVQ	(32+cNativeCallbackFrame_f1)(SP), X1
-	ADDQ	$216, SP
+	ADDQ	$232, SP
 	POPQ	R15
 	POPQ	R14
 	POPQ	R13

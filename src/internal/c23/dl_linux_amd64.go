@@ -530,7 +530,7 @@ type callbackFrame struct {
 	f0, f1 uint64
 	call   uintptr
 
-	foreignFS, gslot uintptr
+	foreignFS, gslot, foreignGS uintptr
 }
 
 //go:linkname rtNewCallback runtime.c23NewCallback
