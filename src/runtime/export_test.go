@@ -2380,6 +2380,15 @@ func CMemmove(dst, src unsafe.Pointer, n uintptr) { c23Memmove(dst, src, n) }
 
 func CMemset(dst unsafe.Pointer, c byte, n uintptr) { c23Memset(dst, c, n) }
 
+// CByteOver reports whether one of the n bytes at p is part of a pointer,
+// CPtrStore is the check of a store of v at p, and CExtent says how much of
+// what p points into is before p, and how much after.
+func CByteOver(p unsafe.Pointer, n uintptr) bool { return cByteOverAt(p, n) }
+
+func CPtrStore(p, v unsafe.Pointer) unsafe.Pointer { return c23PtrStore(p, v) }
+
+func CExtent(p unsafe.Pointer) (before, after uintptr, ok bool) { return c23Extent(p) }
+
 // CheckptrVarOf returns what checkptrVarOf says of the variable of the
 // stack or of the data that p is in: where p is in it, its size, and
 // its type, which is "" for a variable that is bytes to the program.

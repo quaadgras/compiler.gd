@@ -1508,6 +1508,50 @@ func c23IntPtr(v uintptr) unsafe.Pointer {
 // code where it has the header of what the pointer points into, and
 // asks here for what that does not let through.
 
+// The checks here look a variable of the stack up by its address, an
+// integer, and any function that they call may be the one that grows the
+// stack, or that is stopped so that the collector shrinks it: the address is
+// the old stack's then, where nothing is that is known, or something else
+// by now. The pointers that they were given are adjusted, so what was
+// asked while the stack was copied (g.stackMoves) is asked again, before
+// anything is made of the answer.
+
+// cByteOverAt is cByteOver for the n bytes that p points to.
+func cByteOverAt(p unsafe.Pointer, n uintptr) bool {
+	for {
+		gp := getg()
+		moves := gp.stackMoves
+		over := cByteOver(uintptr(p)&^cPtrBits, n)
+		if gp.stackMoves == moves {
+			return over
+		}
+	}
+}
+
+// cStackRoomBytes is the stack that c23Memmove1 and what it calls need, with
+// some to spare.
+const cStackRoomBytes = 4 << 10
+
+// cStackRoom grows the stack of gp, which is running, if it has less than
+// cStackRoomBytes left: after it a caller that has the m knows that the stack
+// is not copied until it used as much.
+func cStackRoom(gp *g) {
+	if gp != gp.m.g0 && gp != gp.m.gsignal && sys.GetCallerSP()-gp.stack.lo < cStackRoomBytes+stackGuard {
+		cStackGrow()
+	}
+}
+
+// cStackGrow has a frame of cStackRoomBytes, which is what grows the stack.
+//
+//go:noinline
+func cStackGrow() {
+	var room [cStackRoomBytes]byte
+	cStackUse(&room)
+}
+
+//go:noinline
+func cStackUse(room *[cStackRoomBytes]byte) { room[0] = 1 }
+
 // cByteOver reports whether one of the n bytes at a is part of a word
 // that holds a pointer, of an object of the heap.
 func cByteOver(a, n uintptr) bool {
@@ -1571,7 +1615,7 @@ func c23ByteStore(p unsafe.Pointer, n uintptr) {
 	if a < minLegalPointer || a&(cPoison|cEnd) != 0 {
 		return // the store faults
 	}
-	if cByteOver(a&^cPtrBits, n) && !cStoreReclaim(a&^cPtrBits, n, cUnclaimed) {
+	if cByteOverAt(p, n) && !cStoreReclaim(uintptr(p)&^cPtrBits, n, cUnclaimed) {
 		throw("checkptr: bytes stored over a pointer")
 	}
 }
@@ -1641,16 +1685,28 @@ func c23PtrStore(p unsafe.Pointer, v unsafe.Pointer) unsafe.Pointer {
 	if gp := getg(); s == nil || gp.stack.lo <= a && a < gp.stack.hi {
 		// A variable of the stack or of the data: what its type
 		// has there.
-		if _, _, _, typed, state := checkptrVar(a); state != varFound || !typed || a&(word-1) != 0 {
-			return v
+		for {
+			gp := getg()
+			moves := gp.stackMoves
+			a := uintptr(p) &^ cPtrBits
+			r, ok := uintptr(v), true
+			if _, _, _, typed, state := checkptrVar(a); state == varFound && typed && a&(word-1) == 0 {
+				switch c, id := cWordOf(a); {
+				case c == cUntyped || c == cUnknown:
+				case c == cTyped && id != 0 && id < cGoID:
+					r = cConvProbe(uintptr(v), id)
+				default:
+					ok = false
+				}
+			}
+			if gp.stackMoves != moves {
+				continue
+			}
+			if !ok {
+				throw("checkptr: pointer stored over a word that holds none, or part of something else")
+			}
+			return unsafe.Pointer(r)
 		}
-		switch c, id := cWordOf(a); {
-		case c == cUntyped || c == cUnknown:
-			return v
-		case c == cTyped && id != 0 && id < cGoID:
-			return unsafe.Pointer(cConvProbe(uintptr(v), id))
-		}
-		throw("checkptr: pointer stored over a word that holds none, or part of something else")
 	}
 	if s.isUserArenaChunk || a&(word-1) != 0 {
 		return v
@@ -1982,10 +2038,18 @@ func cRevive(p unsafe.Pointer) unsafe.Pointer {
 	if a&cEnd == 0 || a&cPoison != 0 {
 		return p
 	}
-	if cEndInside(a) {
-		return unsafe.Pointer(a &^ cPtrBits)
+	for {
+		gp := getg()
+		moves := gp.stackMoves
+		inside := cEndInside(uintptr(p))
+		if gp.stackMoves != moves {
+			continue
+		}
+		if inside {
+			return unsafe.Pointer(uintptr(p) &^ cPtrBits)
+		}
+		return p
 	}
-	return p
 }
 
 // cEndInside reports whether a, a pointer with cEnd, is to something in an
@@ -2023,10 +2087,20 @@ func cMoveBounds(p unsafe.Pointer, n uintptr) *mspan {
 	a &^= cPtrBits
 	if gp := getg(); gp.stack.lo <= a && a < gp.stack.hi {
 		// A variable of a frame (stackvar.go).
-		if base, size, _ := cObjectOf(a); n > size-(a-base) {
-			throw("checkptr: memory copied or set past the end of its object")
+		for {
+			gp := getg()
+			moves := gp.stackMoves
+			a := uintptr(p) &^ cPtrBits
+			base, size, _ := cObjectOf(a)
+			past := n > size-(a-base)
+			if gp.stackMoves != moves {
+				continue
+			}
+			if past {
+				throw("checkptr: memory copied or set past the end of its object")
+			}
+			return nil
 		}
-		return nil
 	}
 	if s := spanOfHeap(a); s != nil && !s.isUserArenaChunk {
 		i := s.objIndex(a)
@@ -2104,13 +2178,18 @@ func cNoAddress(v uintptr) bool {
 // else that is not zero. It reports whether there is such a word; if
 // apply is set the bytes were copied, and it puts in those words what
 // they are to hold.
-func cMoveCheck(d, sr, n uintptr, apply bool) (fix bool) {
+//
+// (The stack may be copied while a word is asked about: it is asked about
+// again then, and what is stored is stored where the word is.)
+func cMoveCheck(dst, src unsafe.Pointer, n uintptr, apply bool) (fix bool) {
 	const word = goarch.PtrSize
+	d, sr := uintptr(dst), uintptr(src)
 	if d < minLegalPointer || d&(cPoison|cEnd) != 0 {
 		return false
 	}
 	ds := spanOfHeap(d)
-	if gp := getg(); gp.stack.lo <= d && d < gp.stack.hi {
+	gp := getg()
+	if gp.stack.lo <= d && d < gp.stack.hi {
 		ds = nil
 	}
 	if ds != nil && (ds.isUserArenaChunk || !ds.spanclass.c() && ds.spanclass.noscan()) {
@@ -2118,13 +2197,15 @@ func cMoveCheck(d, sr, n uintptr, apply bool) (fix bool) {
 	}
 	wlo, whi := alignUp(d, word), alignDown(d+n, word)
 	if (d^sr)&(word-1) != 0 || wlo >= whi {
-		if !apply && cByteOver(d, n) && !cStoreReclaim(d, n, cUnclaimed) {
+		if !apply && cByteOverAt(dst, n) && !cStoreReclaim(uintptr(dst), n, cUnclaimed) {
 			throw("checkptr: bytes copied over a pointer")
 		}
 		return false
 	}
-	if !apply && (d < wlo && cByteOver(d, wlo-d) && !cStoreReclaim(d, wlo-d, cUnclaimed) ||
-		whi < d+n && cByteOver(whi, d+n-whi) && !cStoreReclaim(whi, d+n-whi, cUnclaimed)) {
+	// first and end are where the words that are copied whole are, from d.
+	first, end := wlo-d, whi-d
+	if !apply && (first > 0 && cByteOverAt(dst, first) && !cStoreReclaim(uintptr(dst), first, cUnclaimed) ||
+		end < n && cByteOverAt(add(dst, end), n-end) && !cStoreReclaim(uintptr(dst)+end, n-end, cUnclaimed)) {
 		throw("checkptr: bytes copied over a pointer")
 	}
 	if ds != nil && !ds.spanclass.c() {
@@ -2141,8 +2222,12 @@ func cMoveCheck(d, sr, n uintptr, apply bool) (fix bool) {
 	// The words from the first to the last that bytes are copied to which
 	// are the address of nothing and could be taken for one.
 	var blo, bhi uintptr
-	for a := wlo; a < whi; a += word {
+	for off, moves := first, gp.stackMoves; off < end; off, moves = cMoveNext(gp, off, moves) {
+		a, from := uintptr(dst)+off, uintptr(src)+off
 		dc, did := cWordOf(a)
+		if gp.stackMoves != moves {
+			continue // the same word again
+		}
 		if dc < cUntyped {
 			// No pointer, or nothing yet: it takes the claim
 			// of what is copied.
@@ -2150,14 +2235,17 @@ func cMoveCheck(d, sr, n uintptr, apply bool) (fix bool) {
 		}
 		// (What was copied, if it was: the words that it was
 		// copied from may be the ones it was copied to.)
-		v := *(*uintptr)(unsafe.Pointer(sr + (a - d)))
+		v := *(*uintptr)(unsafe.Pointer(from))
 		if apply {
 			v = *(*uintptr)(unsafe.Pointer(a))
 		}
 		if v == 0 || v&cPoison != 0 {
 			continue
 		}
-		sc, sid := cWordOf(sr + (a - d))
+		sc, sid := cWordOf(from)
+		if gp.stackMoves != moves {
+			continue
+		}
 		nv := v
 		switch {
 		case sc == cUnknown:
@@ -2201,7 +2289,7 @@ func cMoveCheck(d, sr, n uintptr, apply bool) (fix bool) {
 				// C's gave again: it stays what it is, and a
 				// pointer that is loaded there is to nothing.
 				continue
-			case !apply && dc != cUnknown:
+			case !apply && dc != cUnknown && ds != nil:
 				if _, _, kind := cObjectOf(v &^ cPtrBits); kind == cObjNone {
 					if blo == 0 {
 						blo = a
@@ -2210,7 +2298,8 @@ func cMoveCheck(d, sr, n uintptr, apply bool) (fix bool) {
 				}
 			}
 			nv = v&^cPtrBits | cPoison
-		case dc == cUntyped:
+		case dc == cUntyped || dc == cUnknown:
+			// (The latter is a variable that nothing is known of.)
 		case did >= cUnionStartID:
 			// What says where a union is, in memory that an
 			// allocator of C's gave again: what is copied is a
@@ -2226,16 +2315,19 @@ func cMoveCheck(d, sr, n uintptr, apply bool) (fix bool) {
 		default:
 			nv = cConvProbe(v, did)
 		}
+		if gp.stackMoves != moves {
+			continue
+		}
 		if nv != v {
 			fix = true
 			if apply {
-				if nv == v|cEnd {
-					cCopiedAdd(a, v)
-				}
 				if nv&cPoison != 0 {
 					cClaimStats.forged.Add(1)
 				}
 				*(*uintptr)(unsafe.Pointer(a)) = nv
+				if nv == v|cEnd {
+					cCopiedAdd(a, v)
+				}
 			}
 		}
 	}
@@ -2249,6 +2341,15 @@ func cMoveCheck(d, sr, n uintptr, apply bool) (fix bool) {
 	return fix
 }
 
+// cMoveNext returns the word after the one at off, for cMoveCheck, or the same
+// one if the stack was copied since moves.
+func cMoveNext(gp *g, off, moves uintptr) (uintptr, uintptr) {
+	if gp.stackMoves != moves {
+		return off, gp.stackMoves
+	}
+	return off + goarch.PtrSize, moves
+}
+
 // c23Memmove is memmove for C. The bytes are in the objects that the
 // two pointers point into, or the program stops; and what is copied
 // into an object of the heap is what its words may hold (cMoveCheck).
@@ -2259,35 +2360,54 @@ func c23Memmove(dst, src unsafe.Pointer, n uintptr) {
 		return
 	}
 	dst, src = cRevive(dst), cRevive(src)
-	moving := cCopied.t.Load() != nil && n >= goarch.PtrSize && cCopiedMove(uintptr(dst)&^cPtrBits, uintptr(src)&^cPtrBits, n)
-	if cMoveFast(uintptr(dst), uintptr(src), n) {
+	gp := getg()
+	for {
+		moves := gp.stackMoves
+		moving := cCopied.t.Load() != nil && n >= goarch.PtrSize && cCopiedMove(uintptr(dst)&^cPtrBits, uintptr(src)&^cPtrBits, n)
+		if cMoveFast(uintptr(dst), uintptr(src), n) {
+			if moving {
+				cCopied.moving.Add(-1)
+			}
+			return
+		}
+		ds := cMoveBounds(dst, n)
+		ss := cMoveBounds(src, n)
+		// (Nothing to ask where no word that is copied to holds a
+		// pointer: bytes, and words that take the claims of what is
+		// copied.)
+		fix := (ds != nil && cMovePtrs(ds, uintptr(dst), n) || ds == nil && cByteOverAt(dst, n)) && cMoveCheck(dst, src, n, false)
+		if ds != nil && ss != nil && ds.spanclass.c() && ds.cBitsOf() != nil && ds.cIDsOf() == nil &&
+			(ss.spanclass.c() && ss.cIDsOf() != nil || !ss.spanclass.c() && !ss.spanclass.noscan()) ||
+			ds != nil && ss == nil && ds.spanclass.c() && ds.cBitsOf() != nil && ds.cIDsOf() == nil {
+			// For the types of the pointers that are copied.
+			ds.newCIDs()
+		}
+		// The collector does not come between what it is shown and
+		// the copy. Nor is the stack copied: it is not shrunk while
+		// the m is held, and has the room not to grow.
+		mp := acquirem()
+		if ds == nil || ss == nil {
+			cStackRoom(gp)
+		}
+		if gp.stackMoves == moves {
+			c23Memmove1(dst, src, n, ds, ss)
+			if gp.stackMoves != moves && (ds == nil || ss == nil) {
+				throw("checkptr: the stack was copied while C copied memory")
+			}
+			if fix {
+				cMoveCheck(dst, src, n, true)
+			}
+			releasem(mp)
+			if moving {
+				cCopied.moving.Add(-1)
+			}
+			return
+		}
+		// (cCopied and the checks went by where a variable was.)
+		releasem(mp)
 		if moving {
 			cCopied.moving.Add(-1)
 		}
-		return
-	}
-	ds := cMoveBounds(dst, n)
-	ss := cMoveBounds(src, n)
-	// (Nothing to ask where no word that is copied to holds a
-	// pointer: bytes, and words that take the claims of what is
-	// copied.)
-	fix := (ds != nil && cMovePtrs(ds, uintptr(dst), n) || ds == nil && cByteOver(uintptr(dst)&^cPtrBits, n)) && cMoveCheck(uintptr(dst), uintptr(src), n, false)
-	if ds != nil && ss != nil && ds.spanclass.c() && ds.cBitsOf() != nil && ds.cIDsOf() == nil &&
-		(ss.spanclass.c() && ss.cIDsOf() != nil || !ss.spanclass.c() && !ss.spanclass.noscan()) ||
-		ds != nil && ss == nil && ds.spanclass.c() && ds.cBitsOf() != nil && ds.cIDsOf() == nil {
-		// For the types of the pointers that are copied.
-		ds.newCIDs()
-	}
-	// The collector does not come between what it is shown and the
-	// copy.
-	mp := acquirem()
-	c23Memmove1(dst, src, n, ds, ss)
-	if fix {
-		cMoveCheck(uintptr(dst), uintptr(src), n, true)
-	}
-	releasem(mp)
-	if moving {
-		cCopied.moving.Add(-1)
 	}
 }
 

@@ -168,6 +168,20 @@ func checkptrVarOf(addr uintptr) (base, size uintptr, typ *_type, ok bool) {
 	return base, size, typ, state == varFound
 }
 
+// checkptrVarAt is checkptrVar for the address that p is, which is another
+// if the stack is copied while it is looked up: base is of the stack as it
+// is when this returns, as p is.
+func checkptrVarAt(p unsafe.Pointer) (base, size uintptr, typ *_type, typed bool, state int) {
+	for {
+		gp := getg()
+		moves := gp.stackMoves
+		base, size, typ, typed, state = checkptrVar(uintptr(p))
+		if gp.stackMoves == moves {
+			return
+		}
+	}
+}
+
 // checkptrVar is checkptrVarOf, and says more: state is varFound for a
 // variable, varUnknown for an address of the stack or of the data that
 // is in no variable that is known, and varNone for any other address.

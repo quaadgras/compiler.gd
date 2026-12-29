@@ -252,7 +252,7 @@ func cObjectOf(a uintptr) (base, size uintptr, kind int) {
 // an object of the heap. A variable that has no type is bytes: it has
 // no pointer. If c is set the conversion is one of a package of C's.
 func checkptrAlignVar(p unsafe.Pointer, elem *_type, size uintptr, load, c bool) bool {
-	base, vsize, typ, typed, state := checkptrVar(uintptr(p))
+	base, vsize, typ, typed, state := checkptrVarAt(p)
 	if state != varFound {
 		return false
 	}
@@ -823,7 +823,7 @@ func checkptrViewKept(p unsafe.Pointer, elem *_type, n uintptr) {
 	if s == nil {
 		// A variable of the stack or of the data has its type
 		// (stackvar.go).
-		if base, vsize, typ, typed, state := checkptrVar(uintptr(p)); state == varFound {
+		if base, vsize, typ, typed, state := checkptrVarAt(p); state == varFound {
 			checkptrConvVar(uintptr(p)-base, vsize, typ, typed, elem, n*elem.Size_, false, false)
 		}
 		return
@@ -1107,11 +1107,11 @@ func checkptrStraddles(ptr unsafe.Pointer, size uintptr) bool {
 	// says (stackvar.go). What is in no variable that is known is not
 	// known to straddle anything, if its end is no more known.
 	if gp := getg(); gp.stack.lo <= uintptr(ptr) && uintptr(ptr) < gp.stack.hi || spanOfHeap(uintptr(ptr)) == nil {
-		switch base, vsize, _, _, state := checkptrVar(uintptr(ptr)); state {
+		switch base, vsize, _, _, state := checkptrVarAt(ptr); state {
 		case varFound:
 			return size > vsize-(uintptr(ptr)-base)
 		case varUnknown:
-			_, _, _, _, state := checkptrVar(uintptr(end))
+			_, _, _, _, state := checkptrVarAt(end)
 			return state != varUnknown
 		}
 	}
@@ -1173,7 +1173,7 @@ func checkptrArithmetic(p unsafe.Pointer, originals []unsafe.Pointer) {
 		// gd: a variable of the stack or of the data is one
 		// allocation (stackvar.go): p is in the variable that an
 		// original is in, or at its end.
-		switch base, size, _, _, state := checkptrVar(uintptr(p)); state {
+		switch base, size, _, _, state := checkptrVarAt(p); state {
 		case varNone:
 			// Memory that is not Go's: what arithmetic on a
 			// pointer to a variable does not give.
@@ -1264,7 +1264,7 @@ func checkptrArithmetic(p unsafe.Pointer, originals []unsafe.Pointer) {
 // the variable, which is in another one or in none.
 func checkptrVarEnd(p unsafe.Pointer, originals []unsafe.Pointer) bool {
 	for _, original := range originals {
-		if base, size, _, _, state := checkptrVar(uintptr(original)); state == varFound && uintptr(p)-base == size {
+		if base, size, _, _, state := checkptrVarAt(original); state == varFound && uintptr(p)-base == size {
 			return true
 		}
 	}
@@ -1439,7 +1439,7 @@ func checkptrBase(p unsafe.Pointer) uintptr {
 			return s.base() + s.objIndex(uintptr(p))*s.elemsize
 		}
 	}
-	switch base, _, _, _, state := checkptrVar(uintptr(p)); state {
+	switch base, _, _, _, state := checkptrVarAt(p); state {
 	case varFound:
 		return base
 	case varUnknown:
@@ -1522,8 +1522,19 @@ func c23Whole(p unsafe.Pointer, n uintptr) {
 	if a < minLegalPointer || a&(cPoison|cEnd) != 0 {
 		return // the copy faults
 	}
-	if base, size, kind := cObjectOf(a); kind != cObjNone && (a-base > size || n > size-(a-base)) {
-		throw("checkptr: a value is copied that its object does not have all of")
+	for {
+		gp := getg()
+		moves := gp.stackMoves
+		a = uintptr(p) &^ cPtrBits
+		base, size, kind := cObjectOf(a)
+		part := kind != cObjNone && (a-base > size || n > size-(a-base))
+		if gp.stackMoves != moves {
+			continue // (asked again: cByteOverAt)
+		}
+		if part {
+			throw("checkptr: a value is copied that its object does not have all of")
+		}
+		return
 	}
 }
 
